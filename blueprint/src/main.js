@@ -10,7 +10,7 @@ import { renderMaterialsStage } from './ui/stage-materials.js?v=7';
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
   excludedBom: 'wallspec_excluded_bom_v1',
-  config: 'wallspec_last_config_v4',
+  config: 'wallspec_last_config_v5',
   theme: 'wallspec_theme_v1',
   unit: 'wallspec_unit_v1'
 };

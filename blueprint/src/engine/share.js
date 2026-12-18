@@ -1,5 +1,5 @@
-import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=9';
-import { normalizeUnit } from './units.js?v=9';
+import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=10';
+import { normalizeUnit } from './units.js?v=10';
 
 const ADV_PARAM_MAP = [
   ['pp', 'pipeProfileId', 'str'],
@@ -10,6 +10,7 @@ const ADV_PARAM_MAP = [
   ['gp', 'gridPattern', 'str'],
   ['lh', 'ledsPerHole', 'num'],
   ['em', 'gridEdgeMarginMm', 'num'],
+  ['emy', 'gridEdgeMarginYMm', 'num'],
   ['hh', 'hingeHeightMm', 'num'],
   ['wh', 'winchHeightMm', 'num'],
   ['wp', 'wastagePct', 'num'],

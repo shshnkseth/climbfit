@@ -91,7 +91,8 @@ export function resolveConfig(rawConfig = {}) {
     studSpacingMm: clampNumber(adv.studSpacingMm, 300, 1220, 610),
     gridPitchXMm: clampNumber(adv.gridPitchXMm, 100, 400, 172.72),
     gridPitchYMm: clampNumber(adv.gridPitchYMm, 100, 400, 172.72),
-    gridEdgeMarginMm: clampNumber(adv.gridEdgeMarginMm, 50, 300, 100),
+    gridEdgeMarginMm: clampNumber(adv.gridEdgeMarginMm, 50, 400, 100),
+    gridEdgeMarginYMm: clampNumber(adv.gridEdgeMarginYMm, 50, 500, 275.52),
     seamClearanceMm: clampNumber(adv.seamClearanceMm, 15, 80, 35),
     gridPattern: adv.gridPattern === 'staggered' ? 'staggered' : 'square',
     ledsPerHole: clampNumber(adv.ledsPerHole, 0, 4, 1),
@@ -322,15 +323,16 @@ export function calculateDrillingGrid(spec, panelLayout) {
     gridPitchXMm,
     gridPitchYMm,
     gridEdgeMarginMm,
+    gridEdgeMarginYMm,
     seamClearanceMm,
     gridPattern
   } = spec;
 
   const usableW = Math.max(0, widthMm - 2 * gridEdgeMarginMm);
-  const usableH = Math.max(0, heightMm - 2 * gridEdgeMarginMm);
+  const usableH = Math.max(0, heightMm - 2 * gridEdgeMarginYMm);
 
-  const cols = usableW >= 0 ? Math.floor(usableW / gridPitchXMm) + 1 : 0;
-  const rows = usableH >= 0 ? Math.floor(usableH / gridPitchYMm) + 1 : 0;
+  const cols = usableW >= 0 ? Math.floor((usableW + 0.01) / gridPitchXMm) + 1 : 0;
+  const rows = usableH >= 0 ? Math.floor((usableH + 0.01) / gridPitchYMm) + 1 : 0;
 
   const spanX = (cols - 1) * gridPitchXMm;
   const spanY = (rows - 1) * gridPitchYMm;

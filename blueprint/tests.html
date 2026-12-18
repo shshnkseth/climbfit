@@ -129,15 +129,17 @@
       `${pdfBytes.length} bytes`
     );
 
-    // 6. LED Series Serpentine ordering check (LED 0 bottom-left, col 1 up, col 2 down)
+    // 6. LED Series Serpentine ordering check (LED 0 bottom-left, col 1 up, col 2 down) & 19 rows
     const col1Nodes = modBp.ledLayout.seriesChain.filter((n) => n.col === 1);
     const col2Nodes = modBp.ledLayout.seriesChain.filter((n) => n.col === 2);
     assert(
-      'LED Series order: LED 0 bottom-left, col 1 up, col 2 down',
-      modBp.ledLayout.seriesChain[0].ledIndex === 0 &&
+      '19-row padding & LED Series order: LED 0 bottom-left, col 1 up, col 2 down',
+      modBp.drillingGrid.wallRows === 19 &&
+        Math.abs(modBp.drillingGrid.actualStartYMm - 275.52) < 0.05 &&
+        modBp.ledLayout.seriesChain[0].ledIndex === 0 &&
         col1Nodes[0].y < col1Nodes[col1Nodes.length - 1].y &&
         col2Nodes[0].y > col2Nodes[col2Nodes.length - 1].y,
-      `Col1: 0..${col1Nodes.length - 1}, Col2: ${col2Nodes[0].ledIndex}..${col2Nodes[col2Nodes.length - 1].ledIndex}`
+      `Rows: ${modBp.drillingGrid.wallRows}, PadY: ${modBp.drillingGrid.actualStartYMm} mm, Col1: 0..${col1Nodes.length - 1}`
     );
 
     summaryEl.innerHTML = `<span class="${passed === total ? 'pass' : 'fail'}">${passed} / ${total} checks passed</span>`;

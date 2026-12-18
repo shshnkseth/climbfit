@@ -2,13 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=9';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=9';
-import { buildAllViews } from '../drawings/views.js?v=9';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=9';
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=9';
-import { buildShareUrl } from '../engine/share.js?v=9';
-import { ICONS } from './icons.js?v=9';
+} from '../engine/constants.js?v=10';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=10';
+import { buildAllViews } from '../drawings/views.js?v=10';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=10';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=10';
+import { buildShareUrl } from '../engine/share.js?v=10';
+import { ICONS } from './icons.js?v=10';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -213,9 +213,15 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             </div>
 
             <div class="field">
-              <label for="adv-edge-margin">Edge Margin (mm)</label>
-              <input id="adv-edge-margin" class="input input--mono" type="number" min="50" max="300" step="10"
+              <label for="adv-edge-margin">Pad X (mm)</label>
+              <input id="adv-edge-margin" class="input input--mono" type="number" min="50" max="400" step="1"
                 value="${spec.gridEdgeMarginMm}" />
+            </div>
+
+            <div class="field">
+              <label for="adv-edge-margin-y">Pad Y (mm · 19 rows)</label>
+              <input id="adv-edge-margin-y" class="input input--mono" type="number" min="50" max="500" step="0.01"
+                value="${spec.gridEdgeMarginYMm}" />
             </div>
 
             <div class="field">
@@ -431,6 +437,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
   bindAdvNum('adv-stud-spacing', 'studSpacingMm');
   bindAdvNum('adv-leds-per-hole', 'ledsPerHole');
   bindAdvNum('adv-edge-margin', 'gridEdgeMarginMm');
+  bindAdvNum('adv-edge-margin-y', 'gridEdgeMarginYMm');
   bindAdvNum('adv-hinge-height', 'hingeHeightMm');
   bindAdvNum('adv-winch-height', 'winchHeightMm');
   bindAdvNum('adv-wastage', 'wastagePct');
@@ -611,9 +618,9 @@ function renderBottomKpis(tabId, blueprint, unit) {
     const pitchIn = Math.round((spec.gridPitchXMm / 25.4) * 100) / 100;
     items = [
       ['Rows × Cols', `${drillingGrid.actualRows} × ${drillingGrid.actualCols}`],
-      ['Holes / M10 T-Nuts / LEDs', `${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}`],
+      ['Holes / T-Nuts / LEDs', `${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}`],
       ['Pitch (c/c)', `${formatDims2D(spec.gridPitchXMm, spec.gridPitchYMm, unit)} (${pitchIn}")`],
-      ['Edge Margin', uLen(spec.gridEdgeMarginMm)]
+      ['Pad X / Y', `${uLen(drillingGrid.actualStartXMm)} / ${uLen(drillingGrid.actualStartYMm)}`]
     ];
   } else {
     items = [

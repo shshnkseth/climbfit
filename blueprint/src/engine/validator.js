@@ -1,5 +1,5 @@
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=9';
-import { roundTo } from './calculator.js?v=9';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=10';
+import { roundTo } from './calculator.js?v=10';
 
 /**
  * Automated validation for dimensions, drilling coordinates, panel boundaries, and material totals.
@@ -118,8 +118,8 @@ export function validateBlueprint(blueprint) {
     (h) =>
       h.x >= spec.gridEdgeMarginMm - 0.5 &&
       h.x <= spec.widthMm - spec.gridEdgeMarginMm + 0.5 &&
-      h.y >= spec.gridEdgeMarginMm - 0.5 &&
-      h.y <= spec.heightMm - spec.gridEdgeMarginMm + 0.5
+      h.y >= spec.gridEdgeMarginYMm - 0.5 &&
+      h.y <= spec.heightMm - spec.gridEdgeMarginYMm + 0.5
   );
   const kickerHolesOk = (drillingGrid.kickerHoles || []).every(
     (h) =>

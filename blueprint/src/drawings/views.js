@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=9';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=9';
-import { roundTo } from '../engine/calculator.js?v=9';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=9';
+import { DrawingScene } from './primitives.js?v=10';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=10';
+import { roundTo } from '../engine/calculator.js?v=10';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=10';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
@@ -706,7 +706,7 @@ export function buildPanelLayoutView(blueprint, unit = 'mm') {
  */
 export function buildDrillingGridView(blueprint, unit = 'mm') {
   const { spec, panelLayout, drillingGrid } = blueprint;
-  const { widthMm, heightMm, gridEdgeMarginMm, seamClearanceMm } = spec;
+  const { widthMm, heightMm, gridEdgeMarginMm, gridEdgeMarginYMm, seamClearanceMm } = spec;
   const uLen = (mm) => formatLength(mm, unit);
   const uNum = (mm) => formatLength(mm, unit, { withUnit: false });
 
@@ -749,9 +749,9 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
 
   scene.rect(
     gridEdgeMarginMm,
-    gridEdgeMarginMm,
+    gridEdgeMarginYMm,
     Math.max(0, widthMm - 2 * gridEdgeMarginMm),
-    Math.max(0, heightMm - 2 * gridEdgeMarginMm),
+    Math.max(0, heightMm - 2 * gridEdgeMarginYMm),
     {
       fill: 'none',
       stroke: '#8d8d8d',
