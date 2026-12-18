@@ -2,12 +2,12 @@
  * Intractive Studio — Entrypoint.
  */
 
-import { StudioTransport } from './engine/transport.js?v=6';
-import { SharedPlaybackEngine } from './engine/playback.js?v=6';
-import { createStudioStore } from './state/store.js?v=6';
-import { renderExplorer } from './ui/explorer.js?v=6';
-import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=6';
-import { renderInspector } from './ui/inspector.js?v=6';
+import { StudioTransport } from './engine/transport.js?v=7';
+import { SharedPlaybackEngine } from './engine/playback.js?v=7';
+import { createStudioStore } from './state/store.js?v=7';
+import { renderExplorer } from './ui/explorer.js?v=7';
+import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=7';
+import { renderInspector } from './ui/inspector.js?v=7';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);
@@ -19,9 +19,26 @@ const explorerEl = document.getElementById('explorer-sidebar');
 const canvasWrapEl = document.getElementById('center-canvas-wrap');
 const inspectorEl = document.getElementById('inspector-sidebar');
 const hdrGridBadgeEl = document.getElementById('hdr-grid-badge');
+const hdrPlayBtnEl = document.getElementById('hdr-btn-play');
 const footerLeftEl = document.getElementById('footer-left-status');
 const footerRightEl = document.getElementById('footer-right-status');
 const themeBtnEl = document.getElementById('hdr-btn-theme');
+
+function playActiveOnWall() {
+  const st = actions.getState();
+  const pSt = playback.getState();
+  if (pSt.status === 'playing') {
+    playback.stop(false);
+    return;
+  }
+  if (st.activeStudioSection === 'animations' && st.activeAnimation) {
+    playback.startAnimation(st.activeAnimation, st.activeLayout);
+  } else if (st.activeStudioSection === 'games' && st.activeGame) {
+    playback.startGame(st.activeGame, st.activeLayout);
+  } else if (st.activeRoute) {
+    playback.previewRoute(st.activeRoute, st.activeLayout);
+  }
+}
 
 function updateHeaderAndStatus(state) {
   document.documentElement.setAttribute('data-theme', state.theme);
@@ -33,14 +50,15 @@ function updateHeaderAndStatus(state) {
     titleInputEl.style.width = `${Math.max(10, Math.min(28, (titleInputEl.value || state.docTitle).length + 2))}ch`;
   }
 
-  document.querySelectorAll('[data-view-mode]').forEach((b) => {
-    b.classList.toggle('is-active', b.dataset.viewMode === state.viewMode);
-  });
-
   const l = state.activeLayout;
   const totalLeds = l.totalLeds || l.holds.length * (l.ledsPerHold || 1);
   if (hdrGridBadgeEl) {
     hdrGridBadgeEl.textContent = `${l.presetKey} · ${totalLeds} LEDs`;
+  }
+
+  const pSt = playback.getState();
+  if (hdrPlayBtnEl) {
+    hdrPlayBtnEl.textContent = pSt.status === 'playing' ? 'Stop Wall' : 'Play on Wall';
   }
 
   if (footerLeftEl) {
@@ -48,11 +66,13 @@ function updateHeaderAndStatus(state) {
   }
   if (footerRightEl) {
     footerRightEl.textContent =
-      state.viewMode === 'simulate'
-        ? `Game: ${state.activeGame?.name || ''}`
-        : state.viewMode === 'animations'
-          ? `Animation: ${state.activeAnimation?.name || ''}`
-          : `Route: ${state.activeRoute?.name || ''}`;
+      pSt.status === 'playing'
+        ? `Playing: ${pSt.targetName}`
+        : state.activeStudioSection === 'games'
+          ? `Game: ${state.activeGame?.name || ''}`
+          : state.activeStudioSection === 'animations'
+            ? `Animation: ${state.activeAnimation?.name || ''}`
+            : `Route: ${state.activeRoute?.name || ''}`;
   }
 }
 
@@ -90,23 +110,13 @@ transport.subscribe(() => {
     const statusChip = canvasWrapEl.querySelector('#tel-sim-status');
     if (statusChip) {
       const pSt = playback.getState();
-      statusChip.textContent =
-        pSt.status === 'playing'
-          ? `Playing ${pSt.targetName}`
-          : pSt.status === 'paused'
-            ? `Paused`
-            : 'Ready';
+      statusChip.textContent = pSt.status === 'playing' ? `Playing ${pSt.targetName}` : 'Ready';
     }
   });
 });
 
-playback.subscribe((pState) => {
-  const badge = canvasWrapEl.querySelector('.playback-badge');
-  if (badge) {
-    badge.textContent = `${pState.targetName}${pState.gameStatusLabel ? ` · ${pState.gameStatusLabel}` : ''}`;
-  } else {
-    renderCanvasWorkspace(canvasWrapEl, actions.getState(), actions, transport, playback);
-  }
+playback.subscribe(() => {
+  updateHeaderAndStatus(actions.getState());
 });
 
 actions.subscribe(() => fullRender());
@@ -129,10 +139,7 @@ if (titleInputEl) {
 document.getElementById('btn-toggle-left')?.addEventListener('click', () => actions.toggleLeftSidebar());
 document.getElementById('hdr-btn-theme')?.addEventListener('click', () => actions.toggleTheme());
 document.getElementById('hdr-btn-export')?.addEventListener('click', () => actions.setViewMode('export'));
-
-document.querySelectorAll('[data-view-mode]').forEach((b) => {
-  b.addEventListener('click', () => actions.setViewMode(b.dataset.viewMode));
-});
+hdrPlayBtnEl?.addEventListener('click', playActiveOnWall);
 
 document.addEventListener('keydown', (e) => {
   const tag = (document.activeElement?.tagName || '').toLowerCase();
@@ -154,13 +161,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === ' ' && !inField) {
     e.preventDefault();
-    const ps = playback.getState();
-    const st = actions.getState();
-    if (ps.status === 'playing') playback.pause();
-    else if (ps.status === 'paused') playback.resume();
-    else if (st.viewMode === 'animations' && st.activeAnimation) playback.startAnimation(st.activeAnimation, st.activeLayout);
-    else if (st.viewMode === 'simulate' && st.activeGame) playback.startGame(st.activeGame, st.activeLayout);
-    else if (st.activeRoute) playback.previewRoute(st.activeRoute, st.activeLayout);
+    playActiveOnWall();
   }
 });
 

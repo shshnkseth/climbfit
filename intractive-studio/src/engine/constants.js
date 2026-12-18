@@ -39,7 +39,8 @@ export const DEFAULT_ANIMATIONS = [
     name: 'Rainbow',
     type: 'rainbow',
     color: '#8b5cf6',
-    speed: 'normal', // 'slow' | 'normal' | 'fast'
+    speed: 'normal',
+    durationSec: 30,
     isPreloaded: true
   },
   {
@@ -48,6 +49,7 @@ export const DEFAULT_ANIMATIONS = [
     type: 'wave',
     color: '#3b82f6',
     speed: 'normal',
+    durationSec: 30,
     isPreloaded: true
   },
   {
@@ -56,6 +58,7 @@ export const DEFAULT_ANIMATIONS = [
     type: 'pulse',
     color: '#22c55e',
     speed: 'normal',
+    durationSec: 20,
     isPreloaded: true
   },
   {
@@ -64,6 +67,7 @@ export const DEFAULT_ANIMATIONS = [
     type: 'chase',
     color: '#eab308',
     speed: 'fast',
+    durationSec: 20,
     isPreloaded: true
   },
   {
@@ -72,6 +76,7 @@ export const DEFAULT_ANIMATIONS = [
     type: 'blink',
     color: '#ef4444',
     speed: 'normal',
+    durationSec: 15,
     isPreloaded: true
   }
 ];
@@ -104,6 +109,7 @@ export const DEFAULT_GAMES = [
     finishArea: 'top',
     dynamicLava: false,
     stepMs: 1100,
+    durationSec: 45,
     rules: 'Step on safe holds; avoid lava holds.'
   },
   {
@@ -122,6 +128,7 @@ export const DEFAULT_GAMES = [
     successColor: '#22c55e',
     errorColor: '#ef4444',
     stepMs: 650,
+    durationSec: 60,
     rules: 'Watch the lit sequence order and repeat it.'
   },
   {
@@ -146,6 +153,7 @@ export const DEFAULT_GAMES = [
     targetColor: '#eab308',
     collisionColor: '#ef4444',
     stepMs: 320,
+    durationSec: 60,
     rules: 'Guide the moving chain to target holds.'
   }
 ];

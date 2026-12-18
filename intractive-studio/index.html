@@ -12,13 +12,14 @@
     href="https://fonts.googleapis.com/css2?family=Geist+Pixel&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="stylesheet" href="./styles.css?v=7" />
 </head>
 <body>
   <div id="studio-app" class="app-shell">
+    <!-- Header with Global Actions -->
     <header class="top-bar">
       <div class="top-bar__brand">
-        <button id="btn-toggle-left" type="button" class="btn btn--header btn--xs" title="Hide/show menu" aria-label="Toggle sidebar">
+        <button id="btn-toggle-left" type="button" class="btn btn--header btn--xs" title="Hide/show navigation" aria-label="Toggle navigation">
           <svg class="icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
             <rect x="2.5" y="3" width="15" height="14"/><line x1="7.5" y1="3" x2="7.5" y2="17"/>
           </svg>
@@ -42,25 +43,20 @@
         />
       </div>
 
-      <nav id="view-mode-nav" class="top-view-modes" aria-label="Main sections">
-        <button type="button" class="mode-tab is-active" data-view-mode="edit">Routes</button>
-        <button type="button" class="mode-tab" data-view-mode="simulate">Games</button>
-        <button type="button" class="mode-tab" data-view-mode="animations">Animations</button>
-        <button type="button" class="mode-tab" data-view-mode="export">Export</button>
-      </nav>
-
       <div class="top-bar__right">
         <span id="hdr-grid-badge" class="ctrl-pill mono">M · 228 LEDs</span>
-        <button id="hdr-btn-export" type="button" class="btn btn--primary btn--sm">Export</button>
-        <button id="hdr-btn-theme" type="button" class="btn btn--header btn--sm">Light</button>
+        <button id="hdr-btn-play" type="button" class="btn btn--primary btn--sm touch-btn">Play on Wall</button>
+        <button id="hdr-btn-export" type="button" class="btn btn--header btn--sm touch-btn">Export</button>
+        <button id="hdr-btn-theme" type="button" class="btn btn--header btn--sm touch-btn">Light</button>
       </div>
     </header>
 
+    <!-- 3-Panel Workspace: Left Navigation | Middle Telemetry + Grid + Holds | Right Controls -->
     <main class="studio-main">
       <div id="studio-grid" class="studio-grid">
-        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Library & Wall Grid"></aside>
+        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Navigation & Buckets"></aside>
 
-        <section class="center-column" aria-label="Climbing Wall Preview">
+        <section class="center-column" aria-label="Telemetry, Grid and Holds">
           <div id="center-canvas-wrap" class="center-canvas-wrap"></div>
         </section>
 
@@ -74,6 +70,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=6"></script>
+  <script type="module" src="./src/main.js?v=7"></script>
 </body>
 </html>

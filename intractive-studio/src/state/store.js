@@ -3,14 +3,14 @@
  * Role Presets (Start, Mid, Foot, End), 16-Color Palette, Global Grid & LED Order.
  */
 
-import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=6';
+import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=7';
 import {
   buildLayoutForGrid,
   importFromPurplePrintStorage,
   remapLayoutLedAddresses
-} from '../engine/layouts.js?v=6';
-import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=6';
-import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=6';
+} from '../engine/layouts.js?v=7';
+import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=7';
+import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=7';
 
 const STORAGE_KEY = 'climbfit_intractive_studio_v4';
 
@@ -86,8 +86,9 @@ export function createStudioStore(transport) {
     expandedFolders: {
       wallSetup: false,
       routes: true,
-      games: true,
+      shapes: true,
       animations: true,
+      games: true,
       ...(saved?.expandedFolders || {})
     },
 
@@ -123,17 +124,19 @@ export function createStudioStore(transport) {
     selectedHoldIds: [],
 
     aiDockOpen: Boolean(saved?.aiDockOpen),
+    conceptPlaceholder: 'Type any concept (e.g. Rainbow spiral, Easy Lava 35%, Diagonal path)...',
     aiMessages: [
       {
         id: 'ai_welcome',
         role: 'assistant',
-        text: 'Tell me what game to build (e.g. "Lava 30% safe holds").'
+        text: 'Type any LED concept to create a Draft map.'
       }
     ],
 
     canvas: {
       showGrid: saved?.canvas?.showGrid !== false,
       showHoldIds: Boolean(saved?.canvas?.showHoldIds),
+      showRowColIds: Boolean(saved?.canvas?.showRowColIds),
       showLedOrder: Boolean(saved?.canvas?.showLedOrder),
       zoom: 1,
       panX: 0,
@@ -199,6 +202,7 @@ export function createStudioStore(transport) {
           canvas: {
             showGrid: state.canvas.showGrid,
             showHoldIds: state.canvas.showHoldIds,
+            showRowColIds: state.canvas.showRowColIds,
             showLedOrder: state.canvas.showLedOrder
           },
           leftSidebarCollapsed: state.leftSidebarCollapsed
@@ -785,7 +789,63 @@ export function createStudioStore(transport) {
       notify();
     },
 
-    // ---- AI Assistant ----
+    // ---- Draft & AI Concept Management ----
+    openConceptInput(hint = 'Type any LED concept (route, shape, animation, or game)...') {
+      state.aiDockOpen = true;
+      state.conceptPlaceholder = hint;
+      notify();
+    },
+
+    addConceptDraft(kind, draftObj) {
+      pushUndo();
+      if (kind === 'game') {
+        state.stagedGame = null;
+        state.games.push(draftObj);
+        state.activeGameId = draftObj.id;
+        state.activeStudioSection = 'games';
+        state.viewMode = 'simulate';
+      } else if (kind === 'animation') {
+        state.animations.push(draftObj);
+        state.activeAnimationId = draftObj.id;
+        state.activeStudioSection = 'animations';
+        state.viewMode = 'animations';
+      } else {
+        state.routes.push(draftObj);
+        state.activeRouteId = draftObj.id;
+        state.activeStudioSection = 'route_editor';
+        state.viewMode = 'edit';
+      }
+      state.selectedHoldIds = [];
+      notify();
+    },
+
+    saveDraftItem(kind, id) {
+      pushUndo();
+      if (kind === 'game') {
+        state.games = state.games.map((g) => (g.id === id ? { ...g, isDraft: false } : g));
+      } else if (kind === 'animation') {
+        state.animations = state.animations.map((a) => (a.id === id ? { ...a, isDraft: false } : a));
+      } else if (kind === 'route') {
+        state.routes = state.routes.map((r) => (r.id === id ? { ...r, isDraft: false } : r));
+      }
+      notify();
+    },
+
+    discardDraftItem(kind, id) {
+      pushUndo();
+      if (kind === 'game') {
+        state.games = state.games.filter((g) => g.id !== id);
+        if (state.activeGameId === id) state.activeGameId = state.games[0]?.id;
+      } else if (kind === 'animation') {
+        state.animations = state.animations.filter((a) => a.id !== id);
+        if (state.activeAnimationId === id) state.activeAnimationId = state.animations[0]?.id;
+      } else if (kind === 'route' && state.routes.length > 1) {
+        state.routes = state.routes.filter((r) => r.id !== id);
+        if (state.activeRouteId === id) state.activeRouteId = state.routes[0]?.id;
+      }
+      notify();
+    },
+
     toggleAiDock(open = null) {
       state.aiDockOpen = open !== null ? open : !state.aiDockOpen;
       notify();
@@ -801,7 +861,7 @@ export function createStudioStore(transport) {
         {
           id: 'ai_welcome',
           role: 'assistant',
-          text: 'Tell me what game to build (e.g. "Lava 30% safe holds").'
+          text: 'Type any LED concept to create a Draft map.'
         }
       ];
       notify();
