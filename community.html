@@ -555,33 +555,58 @@
       color: var(--accent-cyan);
     }
 
-    .role-badge {
-      font-size: 0.65rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      padding: 0.12rem 0.48rem;
-      border-radius: 999px;
-      border: 1px solid rgba(0, 229, 255, 0.3);
-      color: var(--accent-cyan);
-      background: rgba(0, 229, 255, 0.08);
-    }
-
-    .role-badge.role-coach {
-      border-color: rgba(245, 208, 0, 0.35);
-      color: var(--accent-yellow);
-      background: rgba(245, 208, 0, 0.08);
-    }
-
-    .role-badge.role-setter {
-      border-color: rgba(177, 79, 255, 0.35);
-      color: var(--accent-purple);
-      background: rgba(177, 79, 255, 0.08);
-    }
-
     .thread-submeta {
       font-size: 0.76rem;
       color: var(--text-muted);
+    }
+
+    .thread-circle-label {
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.01em;
+    }
+
+    /* Subtle Vertical Social List (Community Sidebar) */
+    .social-vertical-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .social-vertical-link {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.42rem 0.35rem;
+      border-radius: var(--r-s);
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color 0.18s, background 0.18s;
+    }
+
+    .social-vertical-link:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .social-vertical-link svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      opacity: 0.78;
+    }
+
+    .social-vertical-link:hover svg {
+      opacity: 1;
+      color: var(--accent-cyan);
+    }
+
+    [data-theme="light"] .social-vertical-link:hover,
+    body.light-theme .social-vertical-link:hover {
+      color: #0e1017;
+      background: rgba(0, 0, 0, 0.04);
     }
 
     .thread-title {
@@ -1373,10 +1398,8 @@
       <div class="container">
         <div class="community-header-top">
           <div class="community-title-wrap">
-            <span class="tag tag-cyan">ClimbFit Community · Forum</span>
             <h1 id="community-heading">Climb, Share, <span class="gradient-text">Progress.</span></h1>
-            <p>Post a thread, log board sends, read workshop blogs, and discover climbers, coaches, and setters across
-              India.</p>
+            <p>Post a thread, log board sends, read workshop blogs, and connect with climbers across India.</p>
           </div>
           <div class="community-header-actions">
             <button type="button" class="btn btn-primary" data-open-composer="thread">
@@ -1464,6 +1487,7 @@
                 <button type="button" class="quick-mode-btn" data-open-composer="thread">💬 New Thread</button>
                 <button type="button" class="quick-mode-btn" data-open-composer="progress">⚡ Log Board Send</button>
                 <button type="button" class="quick-mode-btn" data-open-composer="question">❓ Ask Q&amp;A</button>
+                <button type="button" id="auth-status-btn" style="margin-left:auto;font-size:0.78rem;color:var(--accent-cyan);font-weight:600;">Join / Sign in</button>
               </div>
             </div>
 
@@ -1506,10 +1530,8 @@
             <!-- First Session CTA Box -->
             <div class="spotlight-banner" role="region" aria-label="Community welcome">
               <div class="spotlight-copy">
-                <span class="tag tag-yellow" style="font-size:0.68rem;">First Session · Welcome</span>
-                <h2>Start Your ClimbFit Journey — Log Your First Send or Thread</h2>
-                <p>Introduce yourself, share what grade or drill you are working on, or ask questions about Standard
-                  Wall &amp; app setup.</p>
+                <h2 style="margin-top:0;">Start Your ClimbFit Journey</h2>
+                <p>Introduce yourself, log your first send, or ask questions about Standard Wall &amp; app setup.</p>
               </div>
               <button type="button" class="btn btn-primary" data-open-composer="progress"
                 style="padding:0.55rem 1.15rem;font-size:0.84rem;">
@@ -1520,13 +1542,47 @@
             <!-- External Community & Social Channels -->
             <div class="cf-panel">
               <div class="cf-panel-title">
-                <span>Also Connect On</span>
+                <span>Channels</span>
               </div>
-              <div class="footer-social">
-                <a href="https://www.reddit.com/r/climbfitwall/" target="_blank" rel="noopener noreferrer" class="footer-social-link">r/climbfitwall</a>
-                <a href="https://www.reddit.com/r/interactiveclimbing/" target="_blank" rel="noopener noreferrer" class="footer-social-link">r/interactiveclimbing</a>
-                <a href="https://www.instagram.com/climbfit.walls/" target="_blank" rel="noopener noreferrer" class="footer-social-link">@climbfit.walls</a>
-                <a href="https://www.linkedin.com/company/145566906/" target="_blank" rel="noopener noreferrer" class="footer-social-link">LinkedIn</a>
+              <div class="social-vertical-list">
+                <a href="https://www.reddit.com/r/climbfitwall/" target="_blank" rel="noopener noreferrer" class="social-vertical-link">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="13" r="7" />
+                    <path d="M12 6l1.5-3.5L17 3.5" />
+                    <circle cx="17.5" cy="3.5" r="1" fill="currentColor" stroke="none" />
+                    <circle cx="9.5" cy="12" r="1" fill="currentColor" stroke="none" />
+                    <circle cx="14.5" cy="12" r="1" fill="currentColor" stroke="none" />
+                    <path d="M9.5 15.5c1.2 1 3.8 1 5 0" />
+                  </svg>
+                  <span>r/climbfitwall</span>
+                </a>
+                <a href="https://www.reddit.com/r/interactiveclimbing/" target="_blank" rel="noopener noreferrer" class="social-vertical-link">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="13" r="7" />
+                    <path d="M12 6l1.5-3.5L17 3.5" />
+                    <circle cx="17.5" cy="3.5" r="1" fill="currentColor" stroke="none" />
+                    <circle cx="9.5" cy="12" r="1" fill="currentColor" stroke="none" />
+                    <circle cx="14.5" cy="12" r="1" fill="currentColor" stroke="none" />
+                    <path d="M9.5 15.5c1.2 1 3.8 1 5 0" />
+                  </svg>
+                  <span>r/interactiveclimbing</span>
+                </a>
+                <a href="https://www.instagram.com/climbfit.walls/" target="_blank" rel="noopener noreferrer" class="social-vertical-link">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                  </svg>
+                  <span>@climbfit.walls</span>
+                </a>
+                <a href="https://www.linkedin.com/company/145566906/" target="_blank" rel="noopener noreferrer" class="social-vertical-link">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+                    <rect x="2" y="9" width="4" height="12" />
+                    <circle cx="4" cy="4" r="2" />
+                  </svg>
+                  <span>LinkedIn</span>
+                </a>
               </div>
             </div>
 
@@ -1658,35 +1714,28 @@
     </div>
   </div>
 
-  <!-- ── Edit Profile Modal ─────────────────────────────────── -->
+  <!-- ── Sign In / Join Community Modal ─────────────────────── -->
   <div class="cf-modal-backdrop" id="profile-modal" role="dialog" aria-modal="true"
     aria-labelledby="profile-modal-title">
     <div class="cf-modal-sheet" style="max-width:460px;">
       <button type="button" class="cf-modal-close" data-close-modal="profile-modal"
-        aria-label="Close profile editor">✕</button>
+        aria-label="Close sign in">✕</button>
       <h2 id="profile-modal-title"
-        style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;margin-bottom:0.35rem;">Edit Climber
-        Profile</h2>
-      <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:1rem;">Personalize how your name and home board
-        appear when you post threads or replies.</p>
+        style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;margin-bottom:0.35rem;">Join ClimbFit Community</h2>
+      <p id="profile-modal-desc" style="font-size:0.84rem;color:var(--text-muted);margin-bottom:1rem;">Sign in with your name and email to start posting threads, sharing sends, and replying.</p>
       <form id="profile-editor-form">
         <div class="cf-field">
-          <label for="profile-name">Display Name *</label>
+          <label for="profile-name">Full Name *</label>
           <input type="text" id="profile-name" required maxlength="36" placeholder="e.g. Aarav Sharma">
         </div>
         <div class="cf-field">
-          <label for="profile-handle">Handle</label>
-          <input type="text" id="profile-handle" maxlength="24" placeholder="e.g. @aarav_climbs">
+          <label for="profile-email">Email Address *</label>
+          <input type="email" id="profile-email" required maxlength="80" placeholder="you@example.com">
         </div>
         <div class="cf-form-grid">
           <div class="cf-field">
-            <label for="profile-role">Role</label>
-            <select id="profile-role">
-              <option value="Climber">Climber</option>
-              <option value="Route Setter">Route Setter</option>
-              <option value="PE Coach">PE Coach</option>
-              <option value="Gym Owner">Gym Owner</option>
-            </select>
+            <label for="profile-handle">Handle</label>
+            <input type="text" id="profile-handle" maxlength="24" placeholder="@aarav_climbs">
           </div>
           <div class="cf-field">
             <label for="profile-board">Home Wall</label>
@@ -1698,11 +1747,13 @@
             </select>
           </div>
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:0.65rem;margin-top:0.4rem;">
-          <button type="button" class="btn btn-outline" data-close-modal="profile-modal"
-            style="padding:0.5rem 1rem;font-size:0.85rem;">Cancel</button>
-          <button type="submit" class="btn btn-primary" style="padding:0.5rem 1.25rem;font-size:0.85rem;">Save
-            Profile</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.65rem;margin-top:0.4rem;">
+          <button type="button" id="sign-out-btn" hidden style="font-size:0.8rem;color:var(--text-muted);">Sign out</button>
+          <div style="display:flex;gap:0.65rem;margin-left:auto;">
+            <button type="button" class="btn btn-outline" data-close-modal="profile-modal"
+              style="padding:0.5rem 1rem;font-size:0.85rem;">Cancel</button>
+            <button type="submit" id="profile-submit-btn" class="btn btn-primary" style="padding:0.5rem 1.25rem;font-size:0.85rem;">Join &amp; Continue →</button>
+          </div>
         </div>
       </form>
     </div>

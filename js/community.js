@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'cf_community_state_v2';
+  const STORAGE_KEY = 'cf_community_state_v3';
 
   const CIRCLE_META = {
     progress: { label: 'Progress & Sends', tagClass: 'tag-cyan' },
@@ -115,8 +115,8 @@
 
   const DEFAULT_PROFILE = {
     name: 'Guest Climber',
+    email: '',
     handle: '@climber',
-    role: 'Climber',
     board: 'Standard Wall M',
     avatarClass: 'avatar-cyan'
   };
@@ -155,6 +155,7 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         return {
+          signedIn: Boolean(parsed.signedIn),
           profile: { ...DEFAULT_PROFILE, ...(parsed.profile || {}) },
           posts: Array.isArray(parsed.posts) && parsed.posts.length ? parsed.posts : [...SEED_POSTS],
           upvotedIds: Array.isArray(parsed.upvotedIds) ? parsed.upvotedIds : [],
@@ -166,6 +167,7 @@
       // Fall back cleanly if localStorage is unavailable or malformed
     }
     return {
+      signedIn: false,
       profile: { ...DEFAULT_PROFILE },
       posts: [...SEED_POSTS],
       upvotedIds: [],
@@ -189,6 +191,8 @@
   let activeUserId = null;
   let activeTag = null;
   let activeModalPostId = null;
+  let pendingComposerMode = null;
+  let pendingReply = null;
   let toastTimer = null;
 
   // DOM Elements
@@ -266,12 +270,43 @@
   }
 
   function renderProfileSidebar() {
-    const initials = getInitials(state.profile.name);
+    const initials = getInitials(state.signedIn ? state.profile.name : 'Guest Climber');
     const av1 = document.getElementById('composer-user-avatar');
     if (av1) av1.textContent = initials;
 
     const postingAs = document.getElementById('composer-posting-as');
     if (postingAs) postingAs.textContent = state.profile.name;
+
+    const authStatusBtn = document.getElementById('auth-status-btn');
+    if (authStatusBtn) {
+      authStatusBtn.textContent = state.signedIn
+        ? `${state.profile.name} · Profile`
+        : 'Join / Sign in';
+    }
+  }
+
+  function openJoinOrProfileModal(isEditing = false) {
+    if (!profileModal) return;
+    const titleEl = document.getElementById('profile-modal-title');
+    const descEl = document.getElementById('profile-modal-desc');
+    const submitBtn = document.getElementById('profile-submit-btn');
+    const signOutBtn = document.getElementById('sign-out-btn');
+
+    const showEdit = isEditing && state.signedIn;
+    if (titleEl) titleEl.textContent = showEdit ? 'Edit Climber Profile' : 'Join ClimbFit Community';
+    if (descEl) {
+      descEl.textContent = showEdit
+        ? 'Update how your name and home wall appear on your posts.'
+        : 'Sign in with your name and email to start posting threads, sharing sends, and replying.';
+    }
+    if (submitBtn) submitBtn.textContent = showEdit ? 'Save Profile' : 'Join & Continue →';
+    if (signOutBtn) signOutBtn.hidden = !state.signedIn;
+
+    document.getElementById('profile-name').value = state.signedIn ? state.profile.name : '';
+    document.getElementById('profile-email').value = state.signedIn ? (state.profile.email || '') : '';
+    document.getElementById('profile-handle').value = state.signedIn ? state.profile.handle : '';
+    document.getElementById('profile-board').value = state.profile.board || 'Standard Wall M';
+    openModal(profileModal);
   }
 
   function renderStatsAndCircleCounts() {
@@ -454,12 +489,11 @@
                   <button type="button" class="thread-author-name" data-filter-user="${escapeHtml(post.authorId)}">
                     ${escapeHtml(post.authorName)}
                   </button>
-                  ${post.authorRole ? `<span class="role-badge ${escapeHtml(post.authorBadgeClass || '')}">${escapeHtml(post.authorRole)}</span>` : ''}
                 </div>
                 <span class="thread-submeta">${escapeHtml(post.authorHandle)} · ${escapeHtml(formatRelativeTime(post.createdAt))}</span>
               </div>
             </div>
-            <span class="tag ${escapeHtml(circleInfo.tagClass)}" style="font-size:0.68rem;">${escapeHtml(circleInfo.label)}</span>
+            <span class="thread-circle-label">${escapeHtml(circleInfo.label)}</span>
           </header>
 
           <h3 class="thread-title" data-open-thread="${escapeHtml(post.id)}">${escapeHtml(post.title)}</h3>
@@ -470,12 +504,6 @@
           ${post.image ? `
             <div class="thread-media-wrap" data-open-thread="${escapeHtml(post.id)}">
               <img src="${escapeHtml(post.image)}" alt="${escapeHtml(post.title)}" loading="lazy">
-            </div>
-          ` : ''}
-
-          ${Array.isArray(post.tags) && post.tags.length ? `
-            <div class="thread-tags">
-              ${post.tags.map(t => `<button type="button" class="thread-tag-chip" data-filter-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('')}
             </div>
           ` : ''}
 
@@ -520,8 +548,8 @@
 
     threadModalBody.innerHTML = `
       <div style="display:flex;align-items:center;gap:0.65rem;margin-bottom:0.85rem;padding-right:2rem;flex-wrap:wrap;">
-        <span class="tag ${escapeHtml(circleInfo.tagClass)}" style="font-size:0.7rem;">${escapeHtml(circleInfo.label)}</span>
-        <span style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(formatRelativeTime(post.createdAt))}</span>
+        <span class="thread-circle-label">${escapeHtml(circleInfo.label)}</span>
+        <span style="font-size:0.8rem;color:var(--text-muted);">· ${escapeHtml(formatRelativeTime(post.createdAt))}</span>
       </div>
 
       <h2 style="font-family:var(--font-display);font-size:1.45rem;font-weight:700;line-height:1.3;margin-bottom:0.75rem;color:var(--text);">
@@ -535,7 +563,6 @@
         <div class="thread-author-meta">
           <div class="thread-author-name-row">
             <span style="font-weight:600;font-size:0.9rem;color:var(--text);">${escapeHtml(post.authorName)}</span>
-            ${post.authorRole ? `<span class="role-badge ${escapeHtml(post.authorBadgeClass || '')}">${escapeHtml(post.authorRole)}</span>` : ''}
           </div>
           <span class="thread-submeta">${escapeHtml(post.authorHandle)}</span>
         </div>
@@ -578,7 +605,7 @@
 
         <form id="thread-reply-form" style="margin-top:0.85rem;">
           <div class="cf-field" style="margin-bottom:0.6rem;">
-            <label for="reply-input">Add a reply as ${escapeHtml(state.profile.name)}</label>
+            <label for="reply-input">${state.signedIn ? `Add a reply as ${escapeHtml(state.profile.name)}` : 'Add a reply (sign in required)'}</label>
             <textarea id="reply-input" rows="2" required maxlength="600" placeholder="Share beta, encouragement, or setup advice..."></textarea>
           </div>
           <div style="display:flex;justify-content:flex-end;">
@@ -637,24 +664,47 @@
     });
   });
 
-  // Edit profile button
+  // Auth / Edit profile triggers
   const editProfileBtn = document.getElementById('edit-profile-btn');
   if (editProfileBtn) {
     editProfileBtn.addEventListener('click', () => {
-      document.getElementById('profile-name').value = state.profile.name;
-      document.getElementById('profile-handle').value = state.profile.handle;
-      document.getElementById('profile-role').value = state.profile.role;
-      document.getElementById('profile-board').value = state.profile.board;
-      openModal(profileModal);
+      pendingComposerMode = null;
+      pendingReply = null;
+      openJoinOrProfileModal(true);
     });
   }
 
-  // Save profile
+  const authStatusBtn = document.getElementById('auth-status-btn');
+  if (authStatusBtn) {
+    authStatusBtn.addEventListener('click', () => {
+      pendingComposerMode = null;
+      pendingReply = null;
+      openJoinOrProfileModal(state.signedIn);
+    });
+  }
+
+  const signOutBtn = document.getElementById('sign-out-btn');
+  if (signOutBtn) {
+    signOutBtn.addEventListener('click', () => {
+      state.signedIn = false;
+      state.profile = { ...DEFAULT_PROFILE };
+      pendingComposerMode = null;
+      pendingReply = null;
+      saveState();
+      refreshAll();
+      closeModal(profileModal);
+      showToast('Signed out');
+    });
+  }
+
+  // Join / Save profile
   if (profileForm) {
     profileForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = document.getElementById('profile-name').value.trim();
-      if (!name) return;
+      const email = document.getElementById('profile-email').value.trim();
+      if (!name || !email) return;
+
       let handle = document.getElementById('profile-handle').value.trim();
       if (!handle) {
         handle = '@' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -662,17 +712,48 @@
         handle = '@' + handle;
       }
 
+      const wasSignedIn = state.signedIn;
+      state.signedIn = true;
       state.profile = {
         ...state.profile,
         name,
+        email,
         handle,
-        role: document.getElementById('profile-role').value,
         board: document.getElementById('profile-board').value
       };
+
+      if (pendingReply) {
+        const targetPost = state.posts.find(p => p.id === pendingReply.postId);
+        if (targetPost) {
+          if (!Array.isArray(targetPost.replies)) targetPost.replies = [];
+          targetPost.replies.push({
+            id: 'rep-' + Date.now(),
+            authorName: state.profile.name,
+            authorHandle: state.profile.handle,
+            createdAt: Date.now(),
+            text: pendingReply.text
+          });
+        }
+      }
+
       saveState();
       refreshAll();
       closeModal(profileModal);
-      showToast('Climber profile updated');
+
+      if (pendingComposerMode) {
+        const modeToOpen = pendingComposerMode;
+        pendingComposerMode = null;
+        setComposerMode(modeToOpen);
+        openModal(composerModal);
+        showToast(`Welcome, ${name}!`);
+      } else if (pendingReply) {
+        const postId = pendingReply.postId;
+        pendingReply = null;
+        renderThreadModal(postId);
+        showToast(`Welcome, ${name}! Reply added`);
+      } else {
+        showToast(wasSignedIn ? 'Profile updated' : `Welcome to ClimbFit Community, ${name}!`);
+      }
     });
   }
 
@@ -680,6 +761,12 @@
   if (composerForm) {
     composerForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!state.signedIn) {
+        pendingComposerMode = composerModeInput.value || 'thread';
+        closeModal(composerModal);
+        openJoinOrProfileModal(false);
+        return;
+      }
       const mode = composerModeInput.value === 'progress' ? 'progress' : 'thread';
       const title = composerTitleInput.value.trim();
       const body = document.getElementById('composer-body').value.trim();
@@ -698,8 +785,6 @@
         authorId: 'me',
         authorName: state.profile.name,
         authorHandle: state.profile.handle,
-        authorRole: state.profile.role,
-        authorBadgeClass: state.profile.role === 'PE Coach' ? 'role-coach' : (state.profile.role === 'Route Setter' ? 'role-setter' : ''),
         avatarClass: state.profile.avatarClass,
         createdAt: Date.now(),
         title,
@@ -747,7 +832,13 @@
   document.addEventListener('click', (e) => {
     const openCompBtn = e.target.closest('[data-open-composer]');
     if (openCompBtn) {
-      setComposerMode(openCompBtn.getAttribute('data-open-composer'));
+      const mode = openCompBtn.getAttribute('data-open-composer') || 'thread';
+      if (!state.signedIn) {
+        pendingComposerMode = mode;
+        openJoinOrProfileModal(false);
+        return;
+      }
+      setComposerMode(mode);
       openModal(composerModal);
       return;
     }
@@ -859,6 +950,13 @@
       const input = document.getElementById('reply-input');
       const text = input ? input.value.trim() : '';
       if (!text) return;
+
+      if (!state.signedIn) {
+        pendingReply = { postId: activeModalPostId, text };
+        closeModal(threadModal);
+        openJoinOrProfileModal(false);
+        return;
+      }
 
       const post = state.posts.find(p => p.id === activeModalPostId);
       if (!post) return;
