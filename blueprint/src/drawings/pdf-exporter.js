@@ -4,8 +4,8 @@
  * Page format: A4 Landscape (841.89 x 595.28 pt), Y-up PDF user space.
  */
 
-import { buildAllViews } from './views.js?v=8';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=8';
+import { buildAllViews } from './views.js?v=7';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=7';
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -34,7 +34,12 @@ function pdfStr(raw) {
     .replace(/≈/g, '~')
     .replace(/•/g, '*')
     .replace(/≥/g, '>=')
-    .replace(/≤/g, '<=');
+    .replace(/≤/g, '<=')
+    .replace(/Ω/g, 'Ohm')
+    .replace(/µ/g, 'u')
+    .replace(/↑/g, '^')
+    .replace(/↓/g, 'v')
+    .replace(/→/g, '->');
 
   let out = '';
   for (let i = 0; i < s.length; i += 1) {
@@ -283,8 +288,7 @@ function drawPageChrome(page, pageNum, totalPages, spec, sheetTitle) {
   page.text(
     m + 10,
     PAGE_H - m - 26,
-    `Size: ${spec.sizePreset} (${spec.widthFt}x${spec.heightFt} ft / ${spec.widthMm}x${spec.heightMm} mm) | Frame: ${
-      spec.frameConfig === 'modular' ? 'Modular (8ft/4ft)' : 'Fixed Perimeter'
+    `Size: ${spec.sizePreset} (${spec.widthFt}x${spec.heightFt} ft / ${spec.widthMm}x${spec.heightMm} mm) | Frame: ${spec.frameConfig === 'modular' ? 'Modular (8ft/4ft)' : 'Fixed Perimeter'
     } | Overhang: ${spec.angleDeg} deg`,
     { size: 8, color: '#525252', mono: true }
   );
@@ -350,9 +354,9 @@ function drawTable(page, x, yTop, colWidths, headers, rows, { rowH = 16, fontSiz
  * Generate a multi-page vector PDF Uint8Array from blueprint & validation data.
  */
 export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm') {
-  const { spec, angleGeometry, frame, bom, comparison, panelLayout, drillingGrid } = blueprint;
+  const { spec, angleGeometry, frame, bom, comparison, panelLayout, drillingGrid, ledLayout } = blueprint;
   const views = buildAllViews(blueprint, unit);
-  const totalPages = 5;
+  const totalPages = 6;
   const uLen = (mm) => formatLength(mm, unit);
 
   // PAGE 1: Engineering Summary, Angle/Winch Coordinates, Frame Comparison, Validation
@@ -557,7 +561,19 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm') {
     });
   }
 
-  return assemblePdfBytes([p1, p2, p3, p4, p5]);
+  // PAGE 6: LED Wiring & Circuit Diagram
+  const p6 = new PdfPageCanvas();
+  drawPageChrome(p6, 6, totalPages, spec, 'LED WIRING ORDER & CIRCUIT DIAGRAM');
+  p6.drawSceneInBox(
+    views.led,
+    28,
+    48,
+    PAGE_W - 56,
+    PAGE_H - 110,
+    `LED CONFIG (${ledLayout.wiringMode === 'parallel' ? 'PARALLEL ROWS' : 'SERIES COL SERPENTINE'}) - ${ledLayout.totalLeds} LEDs`
+  );
+
+  return assemblePdfBytes([p1, p2, p3, p4, p5, p6]);
 }
 
 function assemblePdfBytes(pages) {

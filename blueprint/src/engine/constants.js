@@ -111,6 +111,7 @@ export const DEFAULT_ADVANCED_PARAMS = {
   seamClearanceMm: 35,
   gridPattern: 'square',      // 'square' | 'staggered'
   ledsPerHole: 1,
+  ledWiringMode: 'series',    // 'series' | 'parallel'
   includeKicker: false,
   hingeHeightMm: 300,         // 300 mm kickboard/base clearance
   hingeOffsetXMm: 250,        // distance from rear support post face

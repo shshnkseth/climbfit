@@ -69,6 +69,11 @@ export const ICONS = {
       '<rect x="3" y="3" width="14" height="14"/><circle cx="7" cy="7" r="0.9" fill="currentColor"/><circle cx="13" cy="7" r="0.9" fill="currentColor"/><circle cx="7" cy="13" r="0.9" fill="currentColor"/><circle cx="13" cy="13" r="0.9" fill="currentColor"/><circle cx="10" cy="10" r="0.9" fill="currentColor"/>',
       15
     ),
+  led: () =>
+    svgIcon(
+      '<polyline points="4 16 4 4 10 4 10 16 16 16 16 4"/><circle cx="4" cy="16" r="1.2" fill="currentColor"/><circle cx="16" cy="4" r="1.2" fill="currentColor"/>',
+      15
+    ),
   zoomIn: () =>
     svgIcon('<circle cx="9" cy="9" r="5.5"/><line x1="13" y1="13" x2="17" y2="17"/><line x1="9" y1="6.5" x2="9" y2="11.5"/><line x1="6.5" y1="9" x2="11.5" y2="9"/>', 15),
   zoomOut: () =>

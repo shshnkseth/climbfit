@@ -13,7 +13,7 @@ import {
   STANDARD_PIPE_STOCK_MM,
   STEEL_DENSITY_KG_M3,
   WALL_SIZE_PRESETS
-} from './constants.js?v=8';
+} from './constants.js?v=7';
 
 export function roundTo(value, decimals = 2) {
   const factor = 10 ** decimals;
@@ -95,6 +95,7 @@ export function resolveConfig(rawConfig = {}) {
     seamClearanceMm: clampNumber(adv.seamClearanceMm, 15, 80, 35),
     gridPattern: adv.gridPattern === 'staggered' ? 'staggered' : 'square',
     ledsPerHole: clampNumber(adv.ledsPerHole, 0, 4, 1),
+    ledWiringMode: rawConfig.ledWiringMode === 'parallel' || adv.ledWiringMode === 'parallel' ? 'parallel' : 'series',
     hingeHeightMm,
     hingeOffsetXMm: clampNumber(adv.hingeOffsetXMm, 120, 800, 250),
     sheaveHeightAboveWallMm: clampNumber(adv.sheaveHeightAboveWallMm, 100, 1200, 250),
@@ -232,9 +233,9 @@ function packPartialPanels(partials, sheetW, sheetH) {
       piece.w === piece.h
         ? [{ w: piece.w, h: piece.h, rotated: false }]
         : [
-            { w: piece.w, h: piece.h, rotated: false },
-            { w: piece.h, h: piece.w, rotated: true }
-          ];
+          { w: piece.w, h: piece.h, rotated: false },
+          { w: piece.h, h: piece.w, rotated: true }
+        ];
 
     for (const sheet of sheets) {
       for (const orient of orientations) {
@@ -439,6 +440,103 @@ export function calculateDrillingGrid(spec, panelLayout) {
     actualStartXMm: roundTo(startX, 2),
     actualStartYMm: roundTo(startY, 2),
     holeDiameterMm: 12 // M10 T-nut bore
+  };
+}
+
+/**
+ * Compute LED indexing, serpentine column order, parallel row branches, and preliminary circuit metrics.
+ * Default series order: LED 0 at bottom-left, moving up col 1 to top row, then down col 2, up col 3, etc.
+ */
+export function calculateLedLayout(spec, drillingGrid) {
+  const combined = [
+    ...(drillingGrid.kickerHoles || []).map((h) => ({ ...h, isKicker: true })),
+    ...drillingGrid.holes.map((h) => ({ ...h, isKicker: false }))
+  ];
+
+  // Group by column index (sorted left -> right by X)
+  const colMap = new Map();
+  for (const h of combined) {
+    const colKey = h.col;
+    if (!colMap.has(colKey)) colMap.set(colKey, []);
+    colMap.get(colKey).push(h);
+  }
+  const sortedColKeys = Array.from(colMap.keys()).sort((a, b) => a - b);
+
+  const seriesChain = [];
+  sortedColKeys.forEach((colKey, seqColIdx) => {
+    const goingUp = seqColIdx % 2 === 0; // Col 0 (leftmost): bottom -> top; Col 1: top -> bottom; ...
+    const colNodes = colMap
+      .get(colKey)
+      .slice()
+      .sort((a, b) => (goingUp ? a.y - b.y : b.y - a.y));
+
+    for (const node of colNodes) {
+      const idx = seriesChain.length;
+      seriesChain.push({
+        ledIndex: idx,
+        x: node.x,
+        y: node.y,
+        col: seqColIdx + 1,
+        row: node.row,
+        isKicker: Boolean(node.isKicker),
+        direction: goingUp ? 'up' : 'down'
+      });
+    }
+  });
+
+  // Group by Y coordinate (bottom -> top) for Parallel Rows wiring
+  const rowMap = new Map();
+  for (const h of combined) {
+    const yKey = h.y.toFixed(2);
+    if (!rowMap.has(yKey)) rowMap.set(yKey, { y: h.y, isKicker: Boolean(h.isKicker), nodes: [] });
+    rowMap.get(yKey).nodes.push(h);
+  }
+  const sortedRows = Array.from(rowMap.values()).sort((a, b) => a.y - b.y);
+
+  const parallelBranches = [];
+  let pIndex = 0;
+  sortedRows.forEach((rGroup, rIdx) => {
+    const rowNodes = rGroup.nodes.slice().sort((a, b) => a.x - b.x);
+    const startLedIndex = pIndex;
+    const mapped = rowNodes.map((n) => {
+      const idx = pIndex;
+      pIndex += 1;
+      return {
+        ledIndex: idx,
+        x: n.x,
+        y: n.y,
+        col: n.col,
+        row: rIdx + 1,
+        isKicker: rGroup.isKicker
+      };
+    });
+    parallelBranches.push({
+      branchIndex: rIdx + 1,
+      label: rGroup.isKicker ? `K${rIdx + 1}` : `R${rIdx + 1}`,
+      y: rGroup.y,
+      isKicker: rGroup.isKicker,
+      startLedIndex,
+      endLedIndex: pIndex - 1,
+      count: mapped.length,
+      nodes: mapped
+    });
+  });
+
+  const totalNodes = combined.length;
+  const totalLeds = totalNodes * spec.ledsPerHole;
+  const powerInjectionCount = Math.max(1, Math.ceil(totalLeds / 150));
+
+  return {
+    wiringMode: spec.ledWiringMode,
+    ledsPerHole: spec.ledsPerHole,
+    totalNodes,
+    totalLeds,
+    columnsCount: sortedColKeys.length,
+    rowsCount: sortedRows.length,
+    seriesChain,
+    parallelBranches,
+    powerInjectionCount,
+    estimatedPeakAmps5V: roundTo(totalLeds * 0.05, 1)
   };
 }
 
@@ -1204,6 +1302,7 @@ export function calculateBlueprint(rawConfig = {}, unitPrices = {}, excludedKeys
   const spec = resolveConfig(rawConfig);
   const panelLayout = calculatePanelLayout(spec);
   const drillingGrid = calculateDrillingGrid(spec, panelLayout);
+  const ledLayout = calculateLedLayout(spec, drillingGrid);
   const angleGeometry = calculateAngleGeometry(spec);
 
   const modularSpec =
@@ -1259,6 +1358,7 @@ export function calculateBlueprint(rawConfig = {}, unitPrices = {}, excludedKeys
     spec,
     panelLayout,
     drillingGrid,
+    ledLayout,
     angleGeometry,
     frame: activeFrame,
     bom: activeBom,

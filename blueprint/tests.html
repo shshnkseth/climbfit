@@ -52,8 +52,8 @@
 
           const views = buildAllViews(bp);
           assert(
-            `Matrix ${sizePreset}/${frameConfig}/${angleDeg}° 5 drawing scenes`,
-            Object.keys(views).length === 5 &&
+            `Matrix ${sizePreset}/${frameConfig}/${angleDeg}° 6 drawing scenes`,
+            Object.keys(views).length === 6 &&
               Object.values(views).every((sc) => sc.items.length > 5 && Number.isFinite(sc.bounds.minX))
           );
         }
@@ -117,16 +117,27 @@
       `${partialBp.bom.includedCount}/${partialBp.bom.totalItemCount} included`
     );
 
-    // 5. Vector PDF 1.4 generation check (header, 5 pages, xref, EOF)
+    // 5. Vector PDF 1.4 generation check (header, 6 pages, xref, EOF)
     const pdfBytes = generateBlueprintPdfBytes(modBp, validateBlueprint(modBp));
     const pdfText = new TextDecoder('latin1').decode(pdfBytes);
     assert(
-      'Vector PDF 1.4 header, 5 pages, xref & EOF intact',
+      'Vector PDF 1.4 header, 6 pages, xref & EOF intact',
       pdfText.startsWith('%PDF-1.4') &&
-        pdfText.includes('/Count 5') &&
+        pdfText.includes('/Count 6') &&
         pdfText.includes('xref') &&
         pdfText.trim().endsWith('%%EOF'),
       `${pdfBytes.length} bytes`
+    );
+
+    // 6. LED Series Serpentine ordering check (LED 0 bottom-left, col 1 up, col 2 down)
+    const col1Nodes = modBp.ledLayout.seriesChain.filter((n) => n.col === 1);
+    const col2Nodes = modBp.ledLayout.seriesChain.filter((n) => n.col === 2);
+    assert(
+      'LED Series order: LED 0 bottom-left, col 1 up, col 2 down',
+      modBp.ledLayout.seriesChain[0].ledIndex === 0 &&
+        col1Nodes[0].y < col1Nodes[col1Nodes.length - 1].y &&
+        col2Nodes[0].y > col2Nodes[col2Nodes.length - 1].y,
+      `Col1: 0..${col1Nodes.length - 1}, Col2: ${col2Nodes[0].ledIndex}..${col2Nodes[col2Nodes.length - 1].ledIndex}`
     );
 
     summaryEl.innerHTML = `<span class="${passed === total ? 'pass' : 'fail'}">${passed} / ${total} checks passed</span>`;

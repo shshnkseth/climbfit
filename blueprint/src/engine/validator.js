@@ -1,12 +1,12 @@
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=8';
-import { roundTo } from './calculator.js?v=8';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=9';
+import { roundTo } from './calculator.js?v=9';
 
 /**
  * Automated validation for dimensions, drilling coordinates, panel boundaries, and material totals.
  * Returns { valid, passedCount, totalCount, checks: [{ id, category, label, passed, detail }] }.
  */
 export function validateBlueprint(blueprint) {
-  const { spec, panelLayout, drillingGrid, angleGeometry, frame, bom } = blueprint;
+  const { spec, panelLayout, drillingGrid, ledLayout, angleGeometry, frame, bom } = blueprint;
   const checks = [];
 
   const pushCheck = (id, category, label, passed, detail) => {
@@ -149,6 +149,19 @@ export function validateBlueprint(blueprint) {
     'Zero holes collide with plywood panel seams',
     holesClearSeams,
     `Min seam clearance ${spec.seamClearanceMm} mm (${drillingGrid.skippedNearSeam.length} grid point(s) filtered)`
+  );
+
+  const seriesIndicesOk =
+    Boolean(ledLayout) &&
+    ledLayout.seriesChain.length === drillingGrid.totalHoles &&
+    ledLayout.seriesChain.every((n, i) => n.ledIndex === i);
+  const parallelCount = (ledLayout?.parallelBranches || []).reduce((s, b) => s + b.count, 0);
+  pushCheck(
+    'led-order-integrity',
+    'Drilling Coordinates',
+    'LED series & parallel ordering contiguous (0..N-1)',
+    seriesIndicesOk && parallelCount === drillingGrid.totalHoles,
+    `${ledLayout?.totalLeds ?? 0} LEDs indexed 0..${Math.max(0, (ledLayout?.totalNodes ?? 1) - 1)} (${ledLayout?.wiringMode || 'series'})`
   );
 
   // 4. Material Totals

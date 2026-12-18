@@ -1,5 +1,5 @@
-import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=8';
-import { normalizeUnit } from './units.js?v=8';
+import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=9';
+import { normalizeUnit } from './units.js?v=9';
 
 const ADV_PARAM_MAP = [
   ['pp', 'pipeProfileId', 'str'],
@@ -31,6 +31,9 @@ export function buildShareUrl(state, baseHref = window.location.href) {
   }
   if (cfg.includeKicker) {
     params.set('k', '1');
+  }
+  if (cfg.ledWiringMode === 'parallel') {
+    params.set('lw', 'parallel');
   }
   if (cfg.useCustomDimensions) {
     params.set('cd', '1');
@@ -73,6 +76,9 @@ export function parseShareSearch(searchStr) {
   if (params.get('k') === '1') {
     configPatch.includeKicker = true;
   }
+  if (params.get('lw') === 'parallel' || params.get('lw') === 'series') {
+    configPatch.ledWiringMode = params.get('lw');
+  }
 
   if (params.get('cd') === '1') {
     configPatch.useCustomDimensions = true;
@@ -96,7 +102,7 @@ export function parseShareSearch(searchStr) {
   }
 
   const v = params.get('v');
-  const validTabs = ['front', 'rear', 'side', 'panels', 'drilling'];
+  const validTabs = ['front', 'rear', 'side', 'panels', 'drilling', 'led'];
   const blueprintTab = validTabs.includes(v) ? v : null;
   const unit = params.has('u') ? normalizeUnit(params.get('u')) : null;
 

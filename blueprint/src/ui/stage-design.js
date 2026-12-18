@@ -2,25 +2,26 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=8';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=8';
-import { buildAllViews } from '../drawings/views.js?v=8';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=8';
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=8';
-import { buildShareUrl } from '../engine/share.js?v=8';
-import { ICONS } from './icons.js?v=8';
+} from '../engine/constants.js?v=9';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=9';
+import { buildAllViews } from '../drawings/views.js?v=9';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=9';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=9';
+import { buildShareUrl } from '../engine/share.js?v=9';
+import { ICONS } from './icons.js?v=9';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
   { id: 'rear', label: 'Rear', icon: 'rear' },
   { id: 'side', label: 'Side', icon: 'side' },
   { id: 'panels', label: 'Panel layout', icon: 'panels' },
-  { id: 'drilling', label: 'Drilling grid', icon: 'drilling' }
+  { id: 'drilling', label: 'Drilling grid', icon: 'drilling' },
+  { id: 'led', label: 'LED config', icon: 'led' }
 ];
 
 export function renderDesignStage(container, state, blueprint, validation, handlers) {
   const { config, unit } = state;
-  const { spec, frame, angleGeometry, panelLayout, drillingGrid } = blueprint;
+  const { spec, frame, angleGeometry, panelLayout, drillingGrid, ledLayout } = blueprint;
   const uLen = (mm) => formatLength(mm, unit);
 
   const activeTab = VIEW_TABS.some((t) => t.id === state.blueprintTab) ? state.blueprintTab : 'front';
@@ -304,6 +305,25 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           <span id="bp-export-status" class="mono bp-status-msg" aria-live="polite"></span>
         </div>
 
+        ${
+          activeTab === 'led'
+            ? `
+              <div class="led-mode-bar" role="group" aria-label="LED circuit wiring mode">
+                <span class="export-bar__label">${ICONS.led()} Circuit Topology</span>
+                <div class="led-mode-switch">
+                  <button type="button" class="seg-btn seg-btn--sm ${ledLayout.wiringMode === 'series' ? 'is-selected' : ''}" data-led-mode="series">
+                    Series (Col Serpentine · 0 bottom-left ↑↓)
+                  </button>
+                  <button type="button" class="seg-btn seg-btn--sm ${ledLayout.wiringMode === 'parallel' ? 'is-selected' : ''}" data-led-mode="parallel">
+                    Parallel Rows (1 channel / row)
+                  </button>
+                </div>
+                <span class="mono section-hint">${ledLayout.totalLeds} LEDs · ${ledLayout.powerInjectionCount} pwr tap(s)</span>
+              </div>
+            `
+            : ''
+        }
+
         <div id="svg-viewport" class="svg-viewport">
           <svg id="blueprint-svg" class="svg-canvas" role="img" aria-label="${activeScene.meta.title}"></svg>
         </div>
@@ -502,6 +522,12 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     });
   });
 
+  container.querySelectorAll('[data-led-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      handlers.updateConfig({ ledWiringMode: btn.dataset.ledMode });
+    });
+  });
+
   // Export PNG / PDF / Shareable Link
   const statusEl = container.querySelector('#bp-export-status');
   const showStatus = (msg) => {
@@ -549,11 +575,18 @@ export function renderDesignStage(container, state, blueprint, validation, handl
 }
 
 function renderBottomKpis(tabId, blueprint, unit) {
-  const { spec, frame, angleGeometry, panelLayout, drillingGrid } = blueprint;
+  const { spec, frame, angleGeometry, panelLayout, drillingGrid, ledLayout } = blueprint;
   const uLen = (mm) => formatLength(mm, unit);
 
   let items;
-  if (tabId === 'rear') {
+  if (tabId === 'led') {
+    items = [
+      ['Total LEDs', `${ledLayout.totalLeds} (${ledLayout.ledsPerHole}/hole)`],
+      ['LED Numbers', `0 → ${Math.max(0, ledLayout.totalNodes - 1)}`],
+      ['Wiring Mode', ledLayout.wiringMode === 'parallel' ? `Parallel (${ledLayout.rowsCount} rows)` : `Series (${ledLayout.columnsCount} cols ↑↓)`],
+      ['Power / Est. Peak', `${ledLayout.powerInjectionCount} tap(s) · ~${ledLayout.estimatedPeakAmps5V} A`]
+    ];
+  } else if (tabId === 'rear') {
     items = [
       ['Pipe Spec', `${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm`],
       ['Pipe Length', uLen(frame.totalPipeLengthMm)],
@@ -604,8 +637,54 @@ function renderBottomKpis(tabId, blueprint, unit) {
 }
 
 function renderDetailPopover(tabId, blueprint, unit) {
-  const { frame, angleGeometry } = blueprint;
+  const { frame, angleGeometry, ledLayout } = blueprint;
   const uLen = (mm) => formatLength(mm, unit);
+
+  if (tabId === 'led') {
+    let rowsHtml = '';
+    if (ledLayout.wiringMode === 'parallel') {
+      rowsHtml = ledLayout.parallelBranches
+        .map(
+          (br) => `
+            <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:11px; padding:2px 0; border-bottom:1px solid var(--border-subtle);">
+              <span>${br.label} (${br.count} LEDs)</span>
+              <span>#${br.startLedIndex} → #${br.endLedIndex}</span>
+            </div>
+          `
+        )
+        .join('');
+    } else {
+      const colGroups = new Map();
+      for (const n of ledLayout.seriesChain) {
+        if (!colGroups.has(n.col)) colGroups.set(n.col, { col: n.col, dir: n.direction, start: n.ledIndex, end: n.ledIndex, count: 0 });
+        const g = colGroups.get(n.col);
+        g.end = n.ledIndex;
+        g.count += 1;
+      }
+      rowsHtml = Array.from(colGroups.values())
+        .map(
+          (g) => `
+            <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:11px; padding:2px 0; border-bottom:1px solid var(--border-subtle);">
+              <span>Col ${g.col} (${g.dir === 'up' ? '↑ Bot→Top' : '↓ Top→Bot'})</span>
+              <span>#${g.start} → #${g.end}</span>
+            </div>
+          `
+        )
+        .join('');
+    }
+
+    return `
+      <details class="validation-details validation-details--up">
+        <summary class="btn btn--ghost btn--sm">LED Order ▾</summary>
+        <div class="validation-popover" style="width:290px;">
+          <div style="font-weight:600; font-size:11px; margin-bottom:6px;">
+            ${ledLayout.wiringMode === 'parallel' ? 'Parallel Row Branches' : 'Series Column Serpentine Order'}
+          </div>
+          ${rowsHtml}
+        </div>
+      </details>
+    `;
+  }
 
   if (tabId === 'rear') {
     return `

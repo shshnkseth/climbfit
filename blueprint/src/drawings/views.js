@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=8';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=8';
-import { roundTo } from '../engine/calculator.js?v=8';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=8';
+import { DrawingScene } from './primitives.js?v=9';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=9';
+import { roundTo } from '../engine/calculator.js?v=9';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=9';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
@@ -826,12 +826,346 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
   return scene;
 }
 
+/**
+ * Helper to draw a small arrowhead at (mx, my) pointing along unit direction (ux, uy).
+ */
+function drawFlowArrow(scene, mx, my, ux, uy, size = 55, color = '#0f62fe') {
+  const nx = -uy;
+  const ny = ux;
+  scene.polygon(
+    [
+      [mx + ux * size * 0.65, my + uy * size * 0.65],
+      [mx - ux * size * 0.45 + nx * size * 0.42, my - uy * size * 0.45 + ny * size * 0.42],
+      [mx - ux * size * 0.45 - nx * size * 0.42, my - uy * size * 0.45 - ny * size * 0.42]
+    ],
+    { fill: color, stroke: color, width: 0.4 }
+  );
+}
+
+/**
+ * 6. LED CONFIG & CIRCUIT DIAGRAM: Series (col serpentine) and Parallel Rows wiring + schematic.
+ */
+export function buildLedConfigView(blueprint, unit = 'mm') {
+  const { spec, panelLayout, ledLayout } = blueprint;
+  const { widthMm, heightMm } = spec;
+  const isParallel = ledLayout.wiringMode === 'parallel';
+  const uLen = (mm) => formatLength(mm, unit);
+
+  const scene = new DrawingScene({
+    id: 'led',
+    title: isParallel
+      ? `LED CIRCUIT — PARALLEL ROWS (${ledLayout.rowsCount} BRANCHES)`
+      : `LED CIRCUIT — SERIES COLUMN SERPENTINE (${ledLayout.totalLeds} LEDs)`,
+    subtitle: `${ledLayout.totalLeds} LEDs (${ledLayout.totalNodes} nodes · ${ledLayout.ledsPerHole}/hole) | LED 0 bottom-left -> LED ${Math.max(0, ledLayout.totalNodes - 1)} | ~${ledLayout.powerInjectionCount} power feed(s)`,
+    scaleNote: isParallel
+      ? 'PARALLEL ROW DATA CHANNELS + SHARED +V/GND BUS'
+      : 'SERIES DAISY-CHAIN (UP COL 1, DOWN COL 2, UP COL 3...) + PARALLEL POWER'
+  });
+
+  // Main wall + kicker backing
+  scene.rect(0, 0, widthMm, heightMm, {
+    fill: '#ffffff',
+    stroke: '#161616',
+    width: 1.8
+  });
+  if (spec.includeKicker && spec.kickerHeightMm > 0) {
+    scene.rect(0, -spec.kickerHeightMm, widthMm, spec.kickerHeightMm, {
+      fill: '#edf5ff',
+      stroke: '#161616',
+      width: 1.6
+    });
+  }
+
+  for (const sx of panelLayout.xSeamsMm) {
+    scene.line(sx, 0, sx, heightMm, { stroke: '#c6c6c6', width: 0.8, dash: '5 4' });
+  }
+  for (const sy of panelLayout.ySeamsMm) {
+    scene.line(0, sy, widthMm, sy, { stroke: '#c6c6c6', width: 0.8, dash: '5 4' });
+  }
+
+  const minY = spec.includeKicker ? -spec.kickerHeightMm : 0;
+
+  if (!isParallel) {
+    // SERIES (Column Serpentine)
+    const chain = ledLayout.seriesChain;
+    for (let i = 0; i < chain.length - 1; i += 1) {
+      const a = chain[i];
+      const b = chain[i + 1];
+      const sameCol = a.col === b.col;
+      scene.line(a.x, a.y, b.x, b.y, {
+        stroke: sameCol ? '#0f62fe' : '#da1e28',
+        width: sameCol ? 1.5 : 1.2,
+        dash: sameCol ? null : '5 3'
+      });
+
+      // Draw directional flow arrow roughly every 4th segment + on column transitions
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1 && (!sameCol || i % 4 === 1)) {
+        drawFlowArrow(scene, (a.x + b.x) / 2, (a.y + b.y) / 2, dx / dist, dy / dist, 48, sameCol ? '#0f62fe' : '#da1e28');
+      }
+    }
+
+    // Power injection bus along bottom edge
+    const pwrBusY = minY - 190;
+    scene.line(0, pwrBusY, widthMm, pwrBusY, { stroke: '#da1e28', width: 2.0 });
+    scene.line(0, pwrBusY - 55, widthMm, pwrBusY - 55, { stroke: '#161616', width: 2.0 });
+    scene.text(-40, pwrBusY, '+V', { color: '#da1e28', size: 8, align: 'right', baseline: 'middle', bold: true, mono: true });
+    scene.text(-40, pwrBusY - 55, 'GND', { color: '#161616', size: 8, align: 'right', baseline: 'middle', bold: true, mono: true });
+
+    // Injection tap points every ~150 LEDs
+    const tapStep = Math.max(1, Math.floor(chain.length / ledLayout.powerInjectionCount));
+    for (let t = 0; t < chain.length; t += tapStep) {
+      const node = chain[t];
+      scene.line(node.x, pwrBusY, node.x, minY, { stroke: '#da1e28', width: 0.9, dash: '3 3' });
+      scene.circle(node.x, pwrBusY, 16, { fill: '#da1e28', stroke: '#161616', width: 0.7 });
+    }
+
+    // Draw numbered LED nodes
+    for (let i = 0; i < chain.length; i += 1) {
+      const n = chain[i];
+      const isStart = i === 0;
+      const isEnd = i === chain.length - 1;
+      scene.circle(n.x, n.y, isStart || isEnd ? 44 : 35, {
+        fill: isStart ? '#defbe6' : isEnd ? '#fff1f1' : '#ffffff',
+        stroke: isStart ? '#198038' : isEnd ? '#da1e28' : '#0f62fe',
+        width: isStart || isEnd ? 1.8 : 1.0
+      });
+      scene.text(n.x, n.y, String(n.ledIndex), {
+        color: isStart ? '#198038' : isEnd ? '#da1e28' : '#161616',
+        size: 6.5,
+        align: 'center',
+        baseline: 'middle',
+        bold: true,
+        mono: true
+      });
+    }
+
+    if (chain.length > 0) {
+      const first = chain[0];
+      const last = chain[chain.length - 1];
+      scene.text(first.x, first.y - 72, 'IN (LED 0)', {
+        color: '#198038',
+        size: 7.5,
+        align: 'center',
+        bold: true,
+        mono: true
+      });
+      scene.text(last.x, last.y + (last.direction === 'up' ? 75 : -75), `END (${last.ledIndex})`, {
+        color: '#da1e28',
+        size: 7.5,
+        align: 'center',
+        bold: true,
+        mono: true
+      });
+    }
+  } else {
+    // PARALLEL ROWS
+    const busX = -320;
+    const pwrX = -460;
+    const branches = ledLayout.parallelBranches;
+    const topBusY = branches.length ? branches[branches.length - 1].y : heightMm;
+    const botBusY = branches.length ? branches[0].y : minY;
+
+    // Vertical Data Manifold + Power Bus on left
+    scene.line(busX, botBusY - 120, busX, topBusY + 80, { stroke: '#0f62fe', width: 2.2 });
+    scene.line(pwrX, botBusY - 120, pwrX, topBusY + 80, { stroke: '#da1e28', width: 2.0 });
+    scene.line(pwrX - 65, botBusY - 120, pwrX - 65, topBusY + 80, { stroke: '#161616', width: 2.0 });
+
+    scene.text(busX, topBusY + 145, 'DATA\nMANIFOLD', {
+      color: '#0f62fe',
+      size: 7.5,
+      align: 'center',
+      bold: true,
+      mono: true
+    });
+    scene.text(pwrX - 30, topBusY + 145, '+V / GND\nBUS', {
+      color: '#da1e28',
+      size: 7.5,
+      align: 'center',
+      bold: true,
+      mono: true
+    });
+
+    for (const br of branches) {
+      if (!br.nodes.length) continue;
+      const first = br.nodes[0];
+      const last = br.nodes[br.nodes.length - 1];
+
+      // Feed line from manifold to first LED in row + row data line across
+      scene.line(busX, br.y, first.x, first.y, { stroke: '#0f62fe', width: 1.3 });
+      scene.line(pwrX, br.y - 25, 0, br.y - 25, { stroke: '#da1e28', width: 0.8, dash: '3 3' });
+      scene.line(first.x, first.y, last.x, last.y, { stroke: '#0f62fe', width: 1.4 });
+      drawFlowArrow(scene, (busX + first.x) / 2, br.y, 1, 0, 42, '#0f62fe');
+      if (br.nodes.length > 2) {
+        const mid = br.nodes[Math.floor(br.nodes.length / 2)];
+        drawFlowArrow(scene, mid.x - 86, mid.y, 1, 0, 42, '#0f62fe');
+      }
+
+      // Row branch label
+      scene.text(busX - 28, br.y, `${br.label} [${br.startLedIndex}-${br.endLedIndex}]`, {
+        color: '#525252',
+        size: 6.8,
+        align: 'right',
+        baseline: 'middle',
+        mono: true
+      });
+
+      // LED nodes in row
+      for (let i = 0; i < br.nodes.length; i += 1) {
+        const n = br.nodes[i];
+        const isFirstInRow = i === 0;
+        const isLastInRow = i === br.nodes.length - 1;
+        scene.circle(n.x, n.y, isFirstInRow ? 40 : 34, {
+          fill: isFirstInRow ? '#defbe6' : isLastInRow ? '#edf5ff' : '#ffffff',
+          stroke: isFirstInRow ? '#198038' : '#0f62fe',
+          width: isFirstInRow ? 1.6 : 1.0
+        });
+        scene.text(n.x, n.y, String(n.ledIndex), {
+          color: isFirstInRow ? '#198038' : '#161616',
+          size: 6.5,
+          align: 'center',
+          baseline: 'middle',
+          bold: true,
+          mono: true
+        });
+      }
+    }
+  }
+
+  // Right-side Circuit Schematic Block (Controller, 330R Resistor, 1000uF Cap, PSU, Fuse)
+  const sx = widthMm + 480;
+  const syTop = heightMm;
+  const boxW = 1480;
+  const boxH = Math.max(1800, heightMm * 0.72);
+  const syBot = syTop - boxH;
+
+  scene.rect(sx, syBot, boxW, boxH, { fill: '#f9f9fb', stroke: '#8d8d8d', width: 1.2 });
+  scene.rect(sx, syTop - 190, boxW, 190, { fill: '#ededf0', stroke: '#8d8d8d', width: 1.0 });
+  scene.text(sx + 70, syTop - 95, `CIRCUIT SCHEMATIC (${isParallel ? 'PARALLEL ROWS' : 'SERIES DAISY-CHAIN'})`, {
+    color: '#161616',
+    size: 9,
+    align: 'left',
+    baseline: 'middle',
+    bold: true,
+    mono: true
+  });
+
+  // Controller block
+  const ctrlX = sx + 90;
+  const ctrlY = syTop - 620;
+  scene.rect(ctrlX, ctrlY, 440, 320, { fill: '#edf5ff', stroke: '#0f62fe', width: 1.5 });
+  scene.text(ctrlX + 220, ctrlY + 195, 'PIXEL CONTROLLER', {
+    color: '#0f62fe',
+    size: 8.5,
+    align: 'center',
+    bold: true,
+    mono: true
+  });
+  scene.text(ctrlX + 220, ctrlY + 105, isParallel ? `CH1..CH${ledLayout.rowsCount} OUT` : 'GPIO DATA OUT', {
+    color: '#525252',
+    size: 7.5,
+    align: 'center',
+    mono: true
+  });
+
+  // 330 ohm resistor symbol
+  const resX1 = ctrlX + 440;
+  const resY = ctrlY + 160;
+  scene.line(resX1, resY, resX1 + 110, resY, { stroke: '#0f62fe', width: 1.5 });
+  scene.rect(resX1 + 110, resY - 36, 170, 72, { fill: '#ffffff', stroke: '#161616', width: 1.3 });
+  scene.text(resX1 + 195, resY, '330 Ω', { color: '#161616', size: 7.5, align: 'center', baseline: 'middle', bold: true, mono: true });
+  scene.line(resX1 + 280, resY, sx + boxW - 100, resY, { stroke: '#0f62fe', width: 1.5 });
+  scene.text(resX1 + 490, resY + 55, isParallel ? 'TO ROW CHANNELS' : 'DIN -> LED 0', {
+    color: '#0f62fe',
+    size: 7.5,
+    align: 'center',
+    bold: true,
+    mono: true
+  });
+
+  // DC PSU + Fuse + 1000uF Capacitor block
+  const psuX = sx + 90;
+  const psuY = ctrlY - 560;
+  scene.rect(psuX, psuY, 440, 320, { fill: '#fff1f1', stroke: '#da1e28', width: 1.5 });
+  scene.text(psuX + 220, psuY + 195, 'DC POWER SUPPLY', {
+    color: '#da1e28',
+    size: 8.5,
+    align: 'center',
+    bold: true,
+    mono: true
+  });
+  scene.text(psuX + 220, psuY + 105, `5V/12V · ~${ledLayout.estimatedPeakAmps5V} A`, {
+    color: '#525252',
+    size: 7.5,
+    align: 'center',
+    mono: true
+  });
+
+  // +V Fuse -> Bus
+  const vY = psuY + 230;
+  const gY = psuY + 90;
+  scene.line(psuX + 440, vY, psuX + 550, vY, { stroke: '#da1e28', width: 1.8 });
+  scene.rect(psuX + 550, vY - 32, 160, 64, { fill: '#ffffff', stroke: '#da1e28', width: 1.3 });
+  scene.text(psuX + 630, vY, 'FUSE', { color: '#da1e28', size: 7.5, align: 'center', baseline: 'middle', bold: true, mono: true });
+  scene.line(psuX + 710, vY, sx + boxW - 100, vY, { stroke: '#da1e28', width: 1.8 });
+
+  // GND bus + 1000uF decoupling cap between +V and GND
+  scene.line(psuX + 440, gY, sx + boxW - 100, gY, { stroke: '#161616', width: 1.8 });
+  const capX = psuX + 860;
+  scene.line(capX, vY, capX, vY - 45, { stroke: '#161616', width: 1.2 });
+  scene.line(capX, gY, capX, gY + 45, { stroke: '#161616', width: 1.2 });
+  scene.line(capX - 42, vY - 45, capX + 42, vY - 45, { stroke: '#161616', width: 2.0 });
+  scene.line(capX - 42, gY + 45, capX + 42, gY + 45, { stroke: '#161616', width: 2.0 });
+  scene.text(capX + 65, (vY + gY) / 2, '1000 µF', {
+    color: '#161616',
+    size: 7.5,
+    align: 'left',
+    baseline: 'middle',
+    bold: true,
+    mono: true
+  });
+
+  // Circuit notes inside schematic box
+  const noteY = psuY - 130;
+  scene.text(sx + 80, noteY, `• Total LEDs: ${ledLayout.totalLeds} (${ledLayout.rowsCount} rows × ${ledLayout.columnsCount} cols)`, {
+    color: '#161616',
+    size: 7.8,
+    align: 'left',
+    mono: true
+  });
+  scene.text(sx + 80, noteY - 130, `• Mode: ${isParallel ? 'Parallel rows (1 branch/row, low latency)' : 'Series col serpentine (0 bottom-left -> up/down)'}`, {
+    color: '#161616',
+    size: 7.8,
+    align: 'left',
+    mono: true
+  });
+  scene.text(sx + 80, noteY - 260, `• Power Injection: ${ledLayout.powerInjectionCount} parallel tap(s) along +V / GND`, {
+    color: '#161616',
+    size: 7.8,
+    align: 'left',
+    mono: true
+  });
+  scene.text(sx + 80, noteY - 390, '• Common GND shared between controller & PSU', {
+    color: '#525252',
+    size: 7.8,
+    align: 'left',
+    mono: true
+  });
+
+  scene.dimension(0, heightMm, widthMm, heightMm, 230, `W = ${uLen(widthMm)} (${ledLayout.columnsCount} cols)`);
+
+  return scene;
+}
+
 export function buildAllViews(blueprint, unit = 'mm') {
   return {
     front: buildFrontView(blueprint, unit),
     rear: buildRearView(blueprint, unit),
     side: buildSideView(blueprint, unit),
     panels: buildPanelLayoutView(blueprint, unit),
-    drilling: buildDrillingGridView(blueprint, unit)
+    drilling: buildDrillingGridView(blueprint, unit),
+    led: buildLedConfigView(blueprint, unit)
   };
 }

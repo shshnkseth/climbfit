@@ -1,11 +1,11 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js?v=8';
-import { calculateBlueprint } from './engine/calculator.js?v=8';
-import { parseShareSearch } from './engine/share.js?v=8';
-import { formatDims2D } from './engine/units.js?v=8';
-import { validateBlueprint } from './engine/validator.js?v=8';
-import { ICONS } from './ui/icons.js?v=8';
-import { renderDesignStage } from './ui/stage-design.js?v=8';
-import { renderMaterialsStage } from './ui/stage-materials.js?v=8';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js?v=7';
+import { calculateBlueprint } from './engine/calculator.js?v=7';
+import { parseShareSearch } from './engine/share.js?v=7';
+import { formatDims2D } from './engine/units.js?v=7';
+import { validateBlueprint } from './engine/validator.js?v=7';
+import { ICONS } from './ui/icons.js?v=7';
+import { renderDesignStage } from './ui/stage-design.js?v=7';
+import { renderMaterialsStage } from './ui/stage-materials.js?v=7';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
@@ -61,6 +61,7 @@ const baseConfig = {
   sizePreset: savedConfig.sizePreset || 'M',
   frameConfig: savedConfig.frameConfig || 'modular',
   angleDeg: savedConfig.angleDeg ?? 20,
+  ledWiringMode: savedConfig.ledWiringMode === 'parallel' ? 'parallel' : 'series',
   includeKicker: Boolean(savedConfig.includeKicker),
   useCustomDimensions: Boolean(savedConfig.useCustomDimensions),
   advanced: {
@@ -130,9 +131,8 @@ function updateContextBar(blueprint, validation) {
     <span class="context-chip"><strong>${frameLabel}</strong> · ${spec.angleDeg}°</span>
   `;
 
-  validationFooterEl.textContent = `${validation.passedCount}/${validation.totalCount} ${
-    validation.valid ? 'OK' : 'CHECK'
-  }`;
+  validationFooterEl.textContent = `${validation.passedCount}/${validation.totalCount} ${validation.valid ? 'OK' : 'CHECK'
+    }`;
   validationFooterEl.style.color = validation.valid ? 'var(--success)' : 'var(--danger)';
 }
 

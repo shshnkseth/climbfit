@@ -1399,6 +1399,31 @@ body {
   flex-wrap: wrap;
 }
 
+.led-mode-bar {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.led-mode-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, auto);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-shell);
+}
+
+.seg-btn--sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
 .svg-viewport {
   flex: 1;
   min-height: 420px;
