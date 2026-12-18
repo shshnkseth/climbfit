@@ -1,13 +1,14 @@
 /**
- * Intractive Studio — Entrypoint.
+ * Intractive Studio — Entrypoint with Unified Top Playback State Machine, Toast & 3-Panel Sync.
  */
 
-import { StudioTransport } from './engine/transport.js?v=7';
-import { SharedPlaybackEngine } from './engine/playback.js?v=7';
-import { createStudioStore } from './state/store.js?v=7';
-import { renderExplorer } from './ui/explorer.js?v=7';
-import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=7';
-import { renderInspector } from './ui/inspector.js?v=7';
+import { StudioTransport } from './engine/transport.js?v=8';
+import { SharedPlaybackEngine } from './engine/playback.js?v=8';
+import { createStudioStore } from './state/store.js?v=8';
+import { renderExplorer } from './ui/explorer.js?v=8';
+import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=8';
+import { renderInspector } from './ui/inspector.js?v=8';
+import { ICONS } from './ui/icons.js?v=8';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);
@@ -18,26 +19,65 @@ const gridEl = document.getElementById('studio-grid');
 const explorerEl = document.getElementById('explorer-sidebar');
 const canvasWrapEl = document.getElementById('center-canvas-wrap');
 const inspectorEl = document.getElementById('inspector-sidebar');
-const hdrGridBadgeEl = document.getElementById('hdr-grid-badge');
-const hdrPlayBtnEl = document.getElementById('hdr-btn-play');
+const topPlaybackEl = document.getElementById('top-playback-bar');
+const toastEl = document.getElementById('studio-toast');
 const footerLeftEl = document.getElementById('footer-left-status');
 const footerRightEl = document.getElementById('footer-right-status');
 const themeBtnEl = document.getElementById('hdr-btn-theme');
 
-function playActiveOnWall() {
-  const st = actions.getState();
+async function startContextualPlayback(state) {
+  const sec = state.activeStudioSection;
+  if (sec === 'animations' && state.activeAnimation) {
+    await playback.startAnimation(state.activeAnimation, state.activeLayout);
+  } else if (sec === 'games' || state.viewMode === 'simulate') {
+    await playback.startGame(state.activeGame, state.activeLayout);
+  } else if (state.activeRoute) {
+    await playback.previewRoute(state.activeRoute, state.activeLayout);
+  }
+}
+
+function renderTopPlaybackBar(state) {
+  if (!topPlaybackEl) return;
   const pSt = playback.getState();
-  if (pSt.status === 'playing') {
-    playback.stop(false);
-    return;
+  const s = pSt.status;
+
+  let html = '';
+  if (s === 'playing') {
+    html = `
+      <button type="button" id="top-pb-pause" class="btn btn--primary btn--sm" title="Pause">${ICONS.pause()} <span>Pause</span></button>
+      <button type="button" id="top-pb-stop" class="btn btn--header btn--sm" title="Stop">${ICONS.stop()} <span>Stop</span></button>
+    `;
+  } else if (s === 'paused') {
+    html = `
+      <button type="button" id="top-pb-resume" class="btn btn--primary btn--sm" title="Resume">${ICONS.play()} <span>Resume</span></button>
+      <button type="button" id="top-pb-restart" class="btn btn--header btn--sm" title="Restart">${ICONS.restart()} <span>Restart</span></button>
+      <button type="button" id="top-pb-stop" class="btn btn--header btn--sm" title="Stop">${ICONS.stop()}</button>
+    `;
+  } else if (s === 'completed') {
+    html = `
+      <button type="button" id="top-pb-restart" class="btn btn--primary btn--sm" title="Play again">${ICONS.restart()} <span>Play Again</span></button>
+      <button type="button" id="top-pb-stop" class="btn btn--header btn--sm" title="Reset">${ICONS.stop()}</button>
+    `;
+  } else if (s === 'error') {
+    html = `
+      <button type="button" id="top-pb-restart" class="btn btn--primary btn--sm" title="${pSt.errorMessage || 'Retry'}">Retry</button>
+    `;
+  } else {
+    html = `
+      <button type="button" id="top-pb-play" class="btn btn--primary btn--sm" title="Play active route, animation, or game">${ICONS.play()} <span>Play</span></button>
+    `;
   }
-  if (st.activeStudioSection === 'animations' && st.activeAnimation) {
-    playback.startAnimation(st.activeAnimation, st.activeLayout);
-  } else if (st.activeStudioSection === 'games' && st.activeGame) {
-    playback.startGame(st.activeGame, st.activeLayout);
-  } else if (st.activeRoute) {
-    playback.previewRoute(st.activeRoute, st.activeLayout);
-  }
+
+  topPlaybackEl.innerHTML = html;
+
+  topPlaybackEl.querySelector('#top-pb-play')?.addEventListener('click', () => startContextualPlayback(actions.getState()));
+  topPlaybackEl.querySelector('#top-pb-pause')?.addEventListener('click', () => playback.pause());
+  topPlaybackEl.querySelector('#top-pb-resume')?.addEventListener('click', () => playback.resume());
+  topPlaybackEl.querySelector('#top-pb-restart')?.addEventListener('click', () => {
+    if (playback.getState().activeTarget) playback.restart();
+    else startContextualPlayback(actions.getState());
+  });
+  topPlaybackEl.querySelector('#top-pb-stop')?.addEventListener('click', () => playback.stop(false));
 }
 
 function updateHeaderAndStatus(state) {
@@ -50,29 +90,31 @@ function updateHeaderAndStatus(state) {
     titleInputEl.style.width = `${Math.max(10, Math.min(28, (titleInputEl.value || state.docTitle).length + 2))}ch`;
   }
 
+  document.querySelectorAll('[data-view-mode]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.viewMode === state.viewMode);
+  });
+
+  renderTopPlaybackBar(state);
+
+  if (toastEl) {
+    if (state.toast?.text) {
+      toastEl.hidden = false;
+      toastEl.className = `studio-toast studio-toast--${state.toast.type || 'info'}`;
+      toastEl.textContent = state.toast.text;
+    } else {
+      toastEl.hidden = true;
+    }
+  }
+
   const l = state.activeLayout;
   const totalLeds = l.totalLeds || l.holds.length * (l.ledsPerHold || 1);
-  if (hdrGridBadgeEl) {
-    hdrGridBadgeEl.textContent = `${l.presetKey} · ${totalLeds} LEDs`;
-  }
-
   const pSt = playback.getState();
-  if (hdrPlayBtnEl) {
-    hdrPlayBtnEl.textContent = pSt.status === 'playing' ? 'Stop Wall' : 'Play on Wall';
-  }
 
   if (footerLeftEl) {
-    footerLeftEl.textContent = `Wall: ${l.presetKey} (${l.rows}×${l.columns}) · ${l.holds.length} holds · ${totalLeds} LEDs`;
+    footerLeftEl.textContent = `Wall: ${l.presetKey} (${l.rows}×${l.columns}) · ${l.holds.length} holds · ${totalLeds} LEDs · ${transport.mode.toUpperCase()}`;
   }
   if (footerRightEl) {
-    footerRightEl.textContent =
-      pSt.status === 'playing'
-        ? `Playing: ${pSt.targetName}`
-        : state.activeStudioSection === 'games'
-          ? `Game: ${state.activeGame?.name || ''}`
-          : state.activeStudioSection === 'animations'
-            ? `Animation: ${state.activeAnimation?.name || ''}`
-            : `Route: ${state.activeRoute?.name || ''}`;
+    footerRightEl.textContent = `Playback: ${pSt.status.toUpperCase()}${pSt.targetName ? ` (${pSt.targetName})` : ''}`;
   }
 }
 
@@ -110,7 +152,7 @@ transport.subscribe(() => {
     const statusChip = canvasWrapEl.querySelector('#tel-sim-status');
     if (statusChip) {
       const pSt = playback.getState();
-      statusChip.textContent = pSt.status === 'playing' ? `Playing ${pSt.targetName}` : 'Ready';
+      statusChip.textContent = pSt.status.charAt(0).toUpperCase() + pSt.status.slice(1);
     }
   });
 });
@@ -138,8 +180,11 @@ if (titleInputEl) {
 
 document.getElementById('btn-toggle-left')?.addEventListener('click', () => actions.toggleLeftSidebar());
 document.getElementById('hdr-btn-theme')?.addEventListener('click', () => actions.toggleTheme());
-document.getElementById('hdr-btn-export')?.addEventListener('click', () => actions.setViewMode('export'));
-hdrPlayBtnEl?.addEventListener('click', playActiveOnWall);
+document.getElementById('hdr-btn-export')?.addEventListener('click', () => actions.openSection('export'));
+
+document.querySelectorAll('[data-view-mode]').forEach((b) => {
+  b.addEventListener('click', () => actions.setViewMode(b.dataset.viewMode));
+});
 
 document.addEventListener('keydown', (e) => {
   const tag = (document.activeElement?.tagName || '').toLowerCase();
@@ -161,7 +206,10 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === ' ' && !inField) {
     e.preventDefault();
-    playActiveOnWall();
+    const ps = playback.getState();
+    if (ps.status === 'playing') playback.pause();
+    else if (ps.status === 'paused') playback.resume();
+    else startContextualPlayback(actions.getState());
   }
 });
 

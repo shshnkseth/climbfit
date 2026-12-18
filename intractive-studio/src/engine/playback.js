@@ -5,7 +5,7 @@
  * StudioTransport -> Virtual ESP or Physical Hardware.
  */
 
-import { createProtocolCommand, hexToRgb } from './protocol.js?v=7';
+import { createProtocolCommand, hexToRgb } from './protocol.js?v=8';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -39,11 +39,13 @@ export class SharedPlaybackEngine {
   constructor(transport) {
     this.transport = transport;
     this.timerId = null;
-    this.status = 'stopped'; // 'stopped' | 'playing' | 'paused'
-    this.kind = 'animation'; // 'animation' | 'game'
+    this.status = 'idle'; // 'idle' | 'playing' | 'paused' | 'stopped' | 'completed' | 'error'
+    this.kind = 'route'; // 'route' | 'animation' | 'game'
+    this.errorMessage = '';
     this.stepIndex = 0;
     this.totalSteps = 24;
     this.elapsedMs = 0;
+    this.maxDurationMs = 0;
     this.stepIntervalMs = 150;
     this.loop = true;
     this.speedMultiplier = 1;
@@ -72,9 +74,11 @@ export class SharedPlaybackEngine {
     return {
       status: this.status,
       kind: this.kind,
+      errorMessage: this.errorMessage,
       stepIndex: this.stepIndex,
       totalSteps: this.totalSteps,
       elapsedMs: this.elapsedMs,
+      maxDurationMs: this.maxDurationMs,
       remainingMs: Math.max(0, (this.totalSteps - this.stepIndex) * this.stepIntervalMs),
       speedMultiplier: this.speedMultiplier,
       loop: this.loop,
@@ -104,7 +108,8 @@ export class SharedPlaybackEngine {
   }
 
   async startAnimation(animation, layout, { speedMultiplier = this.speedMultiplier || 1, loop = true } = {}) {
-    this.stop(true);
+    await this.stop(true);
+    this.errorMessage = '';
     this.kind = 'animation';
     this.activeTarget = animation;
     this.currentLayout = layout;
@@ -114,6 +119,7 @@ export class SharedPlaybackEngine {
     this.loop = loop ?? true;
     this.stepIndex = 0;
     this.elapsedMs = 0;
+    this.maxDurationMs = animation.durationSec ? Number(animation.durationSec) * 1000 : 0;
     this.gameStatusLabel = animation.name || 'Animation';
     const numSpeed = typeof animation.speed === 'number' ? animation.speed : 55;
     this.stepIntervalMs = Math.max(70, Math.round((300 - numSpeed * 2.2) / this.speedMultiplier));
@@ -175,7 +181,14 @@ export class SharedPlaybackEngine {
   }
 
   async startGame(game, layout, { seed = 1042, speedMultiplier = this.speedMultiplier || 1, loop = true, linkedRoute = null } = {}) {
-    this.stop(true);
+    await this.stop(true);
+    this.errorMessage = '';
+    if (!layout || !layout.holds?.length) {
+      this.status = 'error';
+      this.errorMessage = 'No holds available in active wall layout.';
+      this._emit();
+      return;
+    }
     this.kind = 'game';
     this.activeTarget = game;
     this.currentLayout = layout;
@@ -184,6 +197,7 @@ export class SharedPlaybackEngine {
     this.loop = loop;
     this.stepIndex = 0;
     this.elapsedMs = 0;
+    this.maxDurationMs = game.durationSec ? Number(game.durationSec) * 1000 : 0;
     this.gameScore = 0;
     this.gameStatusLabel = 'Starting';
     const gType = game.gameType || (game.id === 'game_lava' ? 'lava' : game.id === 'game_memory_trail' ? 'memory_trail' : game.id === 'game_snake' ? 'snake' : 'classic');
@@ -242,11 +256,13 @@ export class SharedPlaybackEngine {
         speedMultiplier: this.speedMultiplier,
         loop: this.loop
       });
-    } else {
+    } else if (this.kind === 'animation') {
       await this.startAnimation(this.activeTarget, this.currentLayout, {
         speedMultiplier: this.speedMultiplier,
         loop: this.loop
       });
+    } else {
+      await this.previewRoute(this.activeTarget, this.currentLayout);
     }
   }
 
@@ -274,8 +290,8 @@ export class SharedPlaybackEngine {
       clearInterval(this.timerId);
       this.timerId = null;
     }
-    const wasActive = this.status !== 'stopped';
-    this.status = 'stopped';
+    const wasActive = this.status !== 'idle' && this.status !== 'stopped';
+    this.status = silent ? 'idle' : 'stopped';
     this.stepIndex = 0;
     this.elapsedMs = 0;
     this.gameStatusLabel = '';
@@ -289,7 +305,20 @@ export class SharedPlaybackEngine {
         });
       }
       this._emit();
+    } else if (!silent) {
+      this._emit();
     }
+  }
+
+  async complete() {
+    if (this.timerId) {
+      clearInterval(this.timerId);
+      this.timerId = null;
+    }
+    this.status = 'completed';
+    this.gameStatusLabel = 'Completed';
+    await this.transport.sendCommand(createProtocolCommand('stop', { target_kind: this.kind, reason: 'completed' }));
+    this._emit();
   }
 
   async stepForward() {
@@ -314,6 +343,10 @@ export class SharedPlaybackEngine {
       if (this.status !== 'playing') return;
       this.stepIndex += 1;
       this.elapsedMs += this.stepIntervalMs;
+      if (this.maxDurationMs > 0 && this.elapsedMs >= this.maxDurationMs && !this.loop) {
+        await this.complete();
+        return;
+      }
       if (this.stepIndex >= this.totalSteps) {
         if (this.loop) {
           this.stepIndex = 0;
@@ -321,7 +354,7 @@ export class SharedPlaybackEngine {
             this._initSnakeRuntime(this.activeTarget, this.currentLayout, this.seed + 1);
           }
         } else {
-          await this.stop(false);
+          await this.complete();
           return;
         }
       }

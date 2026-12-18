@@ -1,43 +1,67 @@
 /**
- * Middle View Area — ONLY Telemetry Strip, Grid & Holds.
- * Smaller crisp hold dots + Hold ID and Row/Col ID checkboxes + smooth tap/drag painting.
+ * Middle View Area — Telemetry, Clear Canvas Mode Pill, Contextual Guidance, Grid & Holds.
  */
 
-import { rgbToHex } from '../engine/protocol.js?v=7';
-import { buildHoldShapeSvgTag } from './icons.js?v=7';
+import { rgbToHex } from '../engine/protocol.js?v=8';
+import { buildHoldShapeSvgTag, ICONS } from './icons.js?v=8';
 
 const SVG_W = 1080;
 const SVG_H = 740;
 
-export function renderCanvasWorkspace(container, state, actions, transport) {
+function getModeGuideText(state) {
+  const cm = state.canvasMode || 'route';
+  if (state.selectedHoldIds.length > 0) {
+    return `${state.selectedHoldIds.length} hold(s) selected — edit in the right panel or press Escape to clear.`;
+  }
+  if (cm === 'route') {
+    if (!state.activeRoute?.selectedHoldIds?.length) {
+      return 'Empty route — pick Start, Mid, Foot, or End on the right, then tap holds on the wall.';
+    }
+    return 'Route Mode — tap or drag across holds to update your route, or Alt+drag to pan.';
+  }
+  if (cm === 'shape') return 'Shape Mode — choose any letter, number, or shape on the right to preview on wall.';
+  if (cm === 'animation') return 'Animation Mode — press Play in the top bar to preview lighting motion.';
+  if (cm === 'game' || cm === 'simulate') return 'Simulate Mode — configure rules on the right and press Play in the top bar.';
+  return 'Select Mode — tap any hold to inspect or edit it, or drag empty space to box-select.';
+}
+
+export function renderCanvasWorkspace(container, state, actions, transport, playback) {
   const layout = state.activeLayout;
   const totalLeds = layout.totalLeds || layout.holds.length * (layout.ledsPerHold || 1);
+  const pSt = playback.getState();
+  const modeLabel = (state.canvasMode || 'route').toUpperCase();
 
   container.innerHTML = `
-    <!-- Telemetry & View Checkboxes -->
+    <!-- Telemetry, Mode Pill & Tertiary View Checkboxes -->
     <div class="center-telemetry-bar mono">
+      <span class="canvas-mode-pill" title="Current canvas mode">MODE: ${modeLabel}</span>
       <span><b>Wall:</b> ${layout.presetKey} (${layout.rows}×${layout.columns})</span>
       <span><b>Holds:</b> ${layout.holds.length}</span>
       <span><b>LEDs:</b> ${totalLeds}</span>
-      <span><b>Order:</b> ${layout.wiringMode === 'parallel' ? 'Parallel' : 'Series ↑↓'}</span>
 
       <div class="tel-checks">
-        <label class="check-chip">
+        <label class="check-chip" title="Show hold numbers">
           <input id="cv-chk-hold-ids" type="checkbox" ${state.canvas.showHoldIds ? 'checked' : ''} />
           <span>Hold ID</span>
         </label>
-        <label class="check-chip">
+        <label class="check-chip" title="Show row and column numbers">
           <input id="cv-chk-rowcol-ids" type="checkbox" ${state.canvas.showRowColIds ? 'checked' : ''} />
           <span>Row/Col ID</span>
         </label>
       </div>
 
-      <span class="tel-sim"><span class="ctrl-dot"></span> <span id="tel-sim-status">Ready</span></span>
+      <button id="cv-zoom-fit" type="button" class="btn btn--ghost icon-btn" style="margin-left:auto;" title="Reset zoom and center wall" aria-label="Fit wall">${ICONS.fit()}</button>
+      <span class="tel-sim"><span class="ctrl-dot"></span> <span id="tel-sim-status">${pSt.status.charAt(0).toUpperCase() + pSt.status.slice(1)}</span></span>
+    </div>
+
+    <!-- Subtle Contextual Guidance -->
+    <div class="canvas-guide-strip" role="note">
+      <span>${getModeGuideText(state)}</span>
     </div>
 
     <!-- Wall Grid & Holds -->
     <div id="studio-svg-stage" class="studio-svg-stage">
-      <svg id="studio-wall-svg" class="studio-wall-svg" role="img" aria-label="${layout.name} wall grid"></svg>
+      <svg id="studio-wall-svg" class="studio-wall-svg" role="img" aria-label="${layout.name} interactive climbing wall"></svg>
     </div>
   `;
 
@@ -61,6 +85,10 @@ export function renderCanvasWorkspace(container, state, actions, transport) {
     svgEl.setAttribute('viewBox', `${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}`);
   };
   applyViewBox();
+
+  container.querySelector('#cv-zoom-fit')?.addEventListener('click', () => {
+    actions.setCanvasOption({ zoom: 1, panX: 0, panY: 0 });
+  });
 
   stageEl?.addEventListener(
     'wheel',
@@ -96,7 +124,7 @@ function computeWallTransform(layout) {
 
 function resolveHoldVisualState(hold, ledBuffer, state, routeSets) {
   const buf = ledBuffer ? ledBuffer.get(hold.ledAddress) : null;
-  if ((state.viewMode === 'simulate' || state.viewMode === 'animations') && buf) {
+  if ((state.viewMode === 'simulate' || state.viewMode === 'lighting' || state.viewMode === 'hardware') && buf) {
     const hex = rgbToHex(buf.r, buf.g, buf.b);
     const bright = buf.brightness ?? 0;
     const isLit = buf.enabled !== false && bright > 0 && (buf.r > 28 || buf.g > 28 || buf.b > 32);
@@ -160,7 +188,6 @@ export function renderWallSvg(svgEl, state, transport) {
   const wh = tx.toLen(layout.heightMm);
   parts.push(`<rect x="${wx0.toFixed(1)}" y="${wyTop.toFixed(1)}" width="${ww.toFixed(1)}" height="${wh.toFixed(1)}" fill="${wallFill}" stroke="${wallStroke}" stroke-width="1.4" />`);
 
-  // Grid Lines
   const rowMap = new Map();
   const colMap = new Map();
   for (const h of layout.holds) {
@@ -185,7 +212,7 @@ export function renderWallSvg(svgEl, state, transport) {
     }
   }
 
-  // Smaller crisp dot radius so holds, IDs, and grid breathe clearly
+  // Smaller visible dots + generous >= 26px touch hit area
   const holdR = Math.max(4.5, Math.min(8.5, tx.toLen((layout.pitchMm || 172.72) * 0.17)));
 
   for (const h of layout.holds) {
@@ -197,10 +224,8 @@ export function renderWallSvg(svgEl, state, transport) {
     const strokeCol = isSel ? '#ffffff' : isDark ? '#3f3f48' : '#71717a';
     const strokeW = isSel ? 2.0 : 0.9;
 
-    parts.push(`<g class="hold-node" data-hold-id="${h.id}" opacity="${opacity}" style="cursor:pointer;">`);
-
-    // Subtle generous invisible hit target for easy touch tapping on iPad even with smaller visible dots
-    parts.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${Math.max(11, holdR * 1.9).toFixed(1)}" fill="transparent" />`);
+    parts.push(`<g class="hold-node" data-hold-id="${h.id}" tabindex="0" role="button" aria-label="Hold ${h.id} row ${h.row} col ${h.col}" opacity="${opacity}" style="cursor:pointer;">`);
+    parts.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${Math.max(14, holdR * 2.1).toFixed(1)}" fill="transparent" />`);
 
     if (vis.glowOpacity > 0) {
       parts.push(
@@ -221,7 +246,7 @@ export function renderWallSvg(svgEl, state, transport) {
 
     if (isSel) {
       parts.push(
-        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(holdR * 1.8).toFixed(1)}" fill="none" stroke="#8b5cf6" stroke-width="1.5" stroke-dasharray="3 2" />`
+        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(holdR * 1.85).toFixed(1)}" fill="none" stroke="#8b5cf6" stroke-width="1.6" stroke-dasharray="3 2" />`
       );
     }
 
@@ -284,6 +309,17 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
   let panStart = { x: 0, y: 0, panX: 0, panY: 0 };
   let marqueeMoved = false;
   let brushIds = new Set();
+
+  // Keyboard activation for holds (Enter/Space on focused hold)
+  svgEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const hg = e.target.closest?.('.hold-node');
+      if (hg) {
+        e.preventDefault();
+        actions.applyPaintToHolds([Number(hg.dataset.holdId)]);
+      }
+    }
+  });
 
   svgEl.addEventListener('pointerdown', (e) => {
     const holdGroup = e.target.closest('.hold-node');
@@ -382,7 +418,7 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
           })
           .map((h) => h.id);
 
-        if (state.paintRole === 'select') actions.selectHolds(hits, { additive: e.shiftKey });
+        if (state.paintRole === 'select' || state.canvasMode === 'select') actions.selectHolds(hits, { additive: e.shiftKey });
         else if (hits.length) actions.applyPaintToHolds(hits);
       } else {
         actions.clearSelection();

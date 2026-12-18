@@ -12,25 +12,25 @@
   </style>
 </head>
 <body>
-  <h1>Intractive Studio — Core &amp; Drafts Verification</h1>
+  <h1>Intractive Studio — Core, UX &amp; MVP Verification</h1>
   <div id="summary">Running...</div>
   <pre id="log"></pre>
 
   <script type="module">
-    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=7';
-    import { StudioTransport } from './src/engine/transport.js?v=7';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=7';
+    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=8';
+    import { StudioTransport } from './src/engine/transport.js?v=8';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=8';
     import {
       validateAndComputeStats,
       generateArduinoCode,
       generateCHeaderCode,
       generateHoldCsv,
       generateProjectJson
-    } from './src/engine/exporters.js?v=7';
-    import { createStudioStore } from './src/state/store.js?v=7';
-    import { HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=7';
-    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=7';
-    import { processConceptPrompt } from './src/engine/ai-assistant.js?v=7';
+    } from './src/engine/exporters.js?v=8';
+    import { createStudioStore } from './src/state/store.js?v=8';
+    import { HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=8';
+    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=8';
+    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=8';
 
     const lines = [];
     let total = 0;
@@ -63,51 +63,102 @@
     });
     assert('Global S/M/L + Custom grid & Series LED map', layouts.length === 3 && customGrid.totalLeds === 160);
 
-    // 3. Concept Chatbot Drafts -> Bucket Drafts -> Save
+    // 3. Store modes, dirty tracking, route creation & saving
     const transport = new StudioTransport();
     await transport.syncLayoutToController(layouts[1], { controller: 'esp32_s3', ledType: 'WS2812B', dataPin: 18 });
     const store = createStudioStore(transport);
-    const routeConcept = processConceptPrompt('Diagonal blue path 20s', store.getState());
-    const animConcept = processConceptPrompt('Rainbow spiral fast 15s', store.getState());
-    const gameConcept = processConceptPrompt('Lava 30% safe holds red', store.getState());
+    store.setViewMode('lighting');
+    const lightingViewOk = store.getState().viewMode === 'lighting';
+    store.setViewMode('hardware');
+    const hardwareViewOk = store.getState().viewMode === 'hardware';
+    store.setViewMode('edit');
 
-    store.addConceptDraft(routeConcept.kind, routeConcept.draft);
-    store.addConceptDraft(animConcept.kind, animConcept.draft);
-    store.addConceptDraft(gameConcept.kind, gameConcept.draft);
-    store.saveDraftItem('game', gameConcept.draft.id);
-
-    assert(
-      'AI Concept generates Draft LED maps into Routes, Animations & Games buckets',
-      routeConcept.kind === 'route' &&
-        routeConcept.draft.selectedHoldIds.length >= 4 &&
-        animConcept.kind === 'animation' &&
-        animConcept.draft.durationSec === 15 &&
-        gameConcept.kind === 'game' &&
-        gameConcept.draft.safePercent === 30 &&
-        store.getState().games.find((g) => g.id === gameConcept.draft.id)?.isDraft === false
-    );
-
-    // 4. Canvas checkboxes & Hold roles
     store.setCanvasOption({ showHoldIds: true, showRowColIds: true });
     const rt = store.createRoute({ name: 'Kids Climb' });
     await store.applyPaintToHolds([1], 'start');
     await store.applyPaintToHolds([2], 'foot');
     await store.applyPaintToHolds([3], 'mid');
     await store.applyPaintToHolds([4], 'finish');
+    const dirtyBeforeSave = Boolean(store.getState().dirtyEntityKey);
+    store.saveActiveRouteChanges();
+    const dirtyAfterSave = store.getState().dirtyEntityKey === null;
+
+    await store.applyGlobalColor('#8b5cf6');
+    const globalColorOk = store.getState().activeLayout.holds.every((h) => !h.enabled || h.color === '#8b5cf6');
+
     assert(
-      'Show Hold ID & Row/Col ID flags + Start/Foot/Mid/End roles',
-      store.getState().canvas.showHoldIds &&
+      'Store modes (Edit/Lighting/Hardware), Route dirty tracking & Save Changes + Global Color',
+      lightingViewOk &&
+        hardwareViewOk &&
+        dirtyBeforeSave &&
+        dirtyAfterSave &&
+        globalColorOk &&
+        store.getState().canvas.showHoldIds &&
         store.getState().canvas.showRowColIds &&
+        store.getState().activeRoute.id === rt.id &&
         store.getState().activeRoute.startHoldIds.includes(1) &&
         store.getState().activeRoute.footHoldIds.includes(2)
     );
 
-    // 5. Playback & Exports
-    const playback = new SharedPlaybackEngine(transport);
-    await playback.startAnimation(store.getState().activeAnimation, store.getState().activeLayout, { loop: false });
-    await playback.startGame(store.getState().activeGame, store.getState().activeLayout, { seed: 10, loop: false });
-    await playback.stop(false);
+    // 4. Pattern mapping across Alphabets & Shapes
+    const letterA = PATTERN_CATALOG.find((p) => p.category === 'alphabets' && p.name === 'A');
+    const heart = PATTERN_CATALOG.find((p) => p.category === 'shapes' && p.name === 'Heart');
+    const mappedA = letterA ? mapPatternToLayoutHoldIds(letterA, store.getState().activeLayout) : [];
+    const mappedHeart = heart ? mapPatternToLayoutHoldIds(heart, store.getState().activeLayout) : [];
+    assert('Pattern Library maps A-Z & Shapes to real hold IDs', mappedA.length >= 5 && mappedHeart.length >= 5);
 
+    // 5. Conversational AI Assistant: clarification, draft creation, follow-up refinement & save without overwrite
+    const clarify = processAssistantPrompt('Create a climbing game', store.getState());
+    const lavaCreate = processAssistantPrompt('Create a Lava game with 30% safe holds and red lava', store.getState());
+    store.addConceptDraft(lavaCreate.kind, lavaCreate.draft);
+    const lavaFollowUp = processAssistantPrompt('Make it harder and reduce safe holds', store.getState());
+    if (lavaFollowUp.updateGameDraft) {
+      store.updateGame(lavaFollowUp.updateGameDraft.id, lavaFollowUp.updateGameDraft);
+    }
+    store.saveDraftItem('game', lavaCreate.draft.id);
+    const savedAiGame = store.getState().games.find((g) => g.id === lavaCreate.draft.id);
+
+    assert(
+      'Conversational AI clarifies, drafts Lava game, applies follow-up, and saves cleanly',
+      Boolean(clarify.needsClarification) &&
+        lavaCreate.kind === 'game' &&
+        lavaCreate.draft.safePercent === 30 &&
+        Number(savedAiGame?.safePercent) < 30 &&
+        savedAiGame?.isDraft === false
+    );
+
+    // 6. Unified 6-state Playback across Lava, Memory Trail & Snake + Error state
+    const playback = new SharedPlaybackEngine(transport);
+    const initialIdle = playback.getState().status === 'idle';
+    const lava = store.getState().games.find((g) => g.id === 'game_lava');
+    const memory = store.getState().games.find((g) => g.id === 'game_memory_trail');
+    const snake = store.getState().games.find((g) => g.id === 'game_snake');
+
+    await playback.startGame(lava, store.getState().activeLayout, { seed: 10, loop: false });
+    const playingOk = playback.getState().status === 'playing';
+    await playback.pause();
+    const pausedOk = playback.getState().status === 'paused';
+    await playback.resume();
+    const resumedOk = playback.getState().status === 'playing';
+    await playback.complete();
+    const completedOk = playback.getState().status === 'completed';
+
+    await playback.startGame(memory, store.getState().activeLayout, { seed: 11, loop: false });
+    const memoryOk = playback.getState().status === 'playing';
+    await playback.startGame(snake, store.getState().activeLayout, { seed: 12, loop: false });
+    const snakeOk = playback.getState().status === 'playing';
+    await playback.stop(false);
+    const stoppedOk = playback.getState().status === 'stopped';
+
+    await playback.startGame(lava, { holds: [] });
+    const errorOk = playback.getState().status === 'error';
+
+    assert(
+      'Unified 6-state Playback (idle -> playing -> paused -> completed -> stopped / error) on Lava, Memory Trail & Snake',
+      initialIdle && playingOk && pausedOk && resumedOk && completedOk && memoryOk && snakeOk && stoppedOk && errorOk
+    );
+
+    // 7. Hardware Validation & ESP/C/JSON/CSV Exports
     const stNow = store.getState();
     const report = validateAndComputeStats(stNow.activeLayout, stNow.hardware);
     const ino = generateArduinoCode(stNow, report);
@@ -115,7 +166,7 @@
     const json = generateProjectJson(stNow, report);
     const csv = generateHoldCsv(stNow.activeLayout);
     assert(
-      'Playback & ESP/C/JSON/CSV exports intact',
+      'Hardware validation & ESP/C/JSON/CSV exports intact',
       report.canGenerateArduino && ino.includes('FOOT_HOLDS') && hdr.includes('WALL_LED_MAP') && json.includes('"wiringMode"') && csv.split('\n').length === stNow.activeLayout.holds.length + 1
     );
 

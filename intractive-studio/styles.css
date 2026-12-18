@@ -1525,3 +1525,116 @@ html, body {
   accent-color: var(--accent);
   cursor: pointer;
 }
+
+/* Accessibility & P0 Touch Targets (40-44px controls, 36-40px swatches) */
+.btn,
+.input,
+.select,
+.tree-item,
+.role-pill,
+.unit-btn {
+  min-height: 40px;
+}
+
+.icon-btn {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  justify-content: center;
+}
+
+.swatch-16 {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+.sidebar-group-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 2px 4px 4px;
+}
+
+.canvas-mode-pill {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--accent-tint);
+  border: 1px solid var(--accent);
+  color: var(--accent-soft);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.canvas-guide-strip {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  background: var(--bg-shell);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.adv-details {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  padding: 4px 8px;
+}
+
+.adv-summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 6px 2px;
+  user-select: none;
+}
+
+.adv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+
+.btn--danger-ghost {
+  background: var(--bg-subtle);
+  border-color: var(--border-subtle);
+  color: var(--danger);
+}
+
+.btn--danger-ghost:hover:not(:disabled) {
+  background: var(--danger-tint);
+  border-color: var(--danger);
+}
+
+.studio-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 36px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  z-index: 120;
+}
+
+.studio-toast--success {
+  border-color: var(--success);
+  background: var(--success-tint);
+}
+
+.studio-toast--error {
+  border-color: var(--danger);
+  background: var(--danger-tint);
+}

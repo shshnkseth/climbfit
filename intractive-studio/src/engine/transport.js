@@ -6,8 +6,8 @@
  * Never mixes simulated telemetry with physical telemetry.
  */
 
-import { VirtualEspController } from './virtual-esp.js?v=7';
-import { createProtocolCommand, createTelemetryPacket, hexToRgb } from './protocol.js?v=7';
+import { VirtualEspController } from './virtual-esp.js?v=8';
+import { createProtocolCommand, createTelemetryPacket, hexToRgb } from './protocol.js?v=8';
 
 export class StudioTransport {
   constructor() {

@@ -1,11 +1,13 @@
 /**
- * Intractive Studio — Concept-to-LED-Map Assistant Engine.
- * Turns any typed concept (game, route, shape, or animation) into a real LED map on
- * the active wall holds and stages it cleanly as a Draft item in its bucket.
+ * Intractive Studio — Unified Conversational AI Assistant Engine.
+ * Supports:
+ *  - Creating validated Lava, Memory Trail, Snake, Route, Pattern, and Animation configs
+ *  - Conversational follow-ups modifying the active/staged game without silently overwriting saved games
+ *  - Concise clarification when game type is omitted
  */
 
-import { DEFAULT_ANIMATIONS, DEFAULT_GAMES } from './constants.js?v=7';
-import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './patterns.js?v=7';
+import { DEFAULT_ANIMATIONS, DEFAULT_GAMES } from './constants.js?v=8';
+import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './patterns.js?v=8';
 
 const COLOR_WORDS = {
   red: '#ef4444',
@@ -26,8 +28,16 @@ const COLOR_WORDS = {
   white: '#ffffff'
 };
 
-function findNamedColor(text) {
+function findNamedColor(text, contextRegex = null) {
   const lower = text.toLowerCase();
+  if (contextRegex) {
+    const m = lower.match(contextRegex);
+    if (m) {
+      for (const word of Object.keys(COLOR_WORDS)) {
+        if (m[0].includes(word)) return COLOR_WORDS[word];
+      }
+    }
+  }
   const hex = lower.match(/#[0-9a-f]{6}/);
   if (hex) return hex[0];
   for (const [name, val] of Object.entries(COLOR_WORDS)) {
@@ -44,13 +54,13 @@ function generateConceptHoldIds(lower, layout) {
   const midR = rows[Math.floor(rows.length / 2)];
   const midC = cols[Math.floor(cols.length / 2)];
 
-  if (/\bborder|\bframe|\bedge|\bperimeter/.test(lower)) {
+  if (/\bborder|\bframe|\bedge/.test(lower)) {
     return holds
       .filter((h) => h.row === rows[0] || h.row === rows[rows.length - 1] || h.col === cols[0] || h.col === cols[cols.length - 1])
       .map((h) => h.id);
   }
-  if (/\bzigzag|\bsnake|\bserpentine/.test(lower)) {
-    return holds.filter((h, i) => (h.row % 3 === 1 && (h.col === midC || Math.abs(h.col - midC) === (h.row % 4))) || i % 17 === 0).map((h) => h.id);
+  if (/\bzigzag|\bserpentine/.test(lower)) {
+    return holds.filter((h, i) => (h.row % 3 === 1 && Math.abs(h.col - midC) <= 2) || i % 15 === 0).map((h) => h.id);
   }
   if (/\bdiagonal|\bslash/.test(lower)) {
     return holds
@@ -64,14 +74,7 @@ function generateConceptHoldIds(lower, layout) {
   if (/\bspiral|\bcenter|\bcore/.test(lower)) {
     return holds.filter((h) => Math.abs(h.row - midR) <= 3 && Math.abs(h.col - midC) <= 3).map((h) => h.id);
   }
-  if (/\btop|\bsummit|\bfinish/.test(lower)) {
-    return holds.filter((h) => h.row >= rows[Math.max(0, rows.length - 4)]).map((h) => h.id);
-  }
-  if (/\bbottom|\bbase|\bkicker/.test(lower)) {
-    return holds.filter((h) => h.row <= rows[Math.min(rows.length - 1, 3)]).map((h) => h.id);
-  }
 
-  // Balanced climbing path bottom -> top
   const out = [];
   for (let i = 0; i < rows.length; i += Math.max(1, Math.floor(rows.length / 8))) {
     const cIdx = (Math.floor(cols.length / 2) + ((i % 2 === 0 ? 1 : -1) * ((i % 3) + 1)) + cols.length) % cols.length;
@@ -81,70 +84,183 @@ function generateConceptHoldIds(lower, layout) {
   return out;
 }
 
+function detectGameType(lower) {
+  if (/\blava\b|\bsafe hold/.test(lower)) return 'lava';
+  if (/\bmemory\b|\btrail\b|\bsequence\b/.test(lower)) return 'memory_trail';
+  if (/\bsnake\b|\bfood\b|\bgrow/.test(lower)) return 'snake';
+  return null;
+}
+
 /**
- * Convert any user concept prompt into a real Draft object (game, animation, or route)
- * with an actual wall LED map (`selectedHoldIds` / `targetHolds` / `ledMap`).
+ * Unified AI Assistant processor.
+ * Returns structured action:
+ *  { reply, needsClarification, quickReplies, kind, draft, updateGameDraft, saveActiveDraft }
  */
-export function processConceptPrompt(prompt, state) {
+export function processAssistantPrompt(prompt, state) {
   const raw = String(prompt || '').trim();
   const lower = raw.toLowerCase();
   if (!raw) {
-    return { reply: 'Type any concept — e.g. "Lava 30% safe holds", "Rainbow wave 20s", or "Spiral blue route".' };
+    return { reply: 'Describe a game, route, or adjustment (e.g. "Create a Lava game with 30% safe holds").' };
   }
 
-  const pickedColor = findNamedColor(raw) || state.activeColor || '#8b5cf6';
-  const durMatch = lower.match(/(\d+)\s*(?:s|sec|seconds)\b/);
-  const durationSec = durMatch ? Math.max(5, Math.min(300, Number(durMatch[1]))) : 30;
-  const speedChoice = /\bfast|\bquick/.test(lower) ? 'fast' : /\bslow/.test(lower) ? 'slow' : 'normal';
+  // Save current preview draft
+  if (/^(save|keep)\b/.test(lower)) {
+    return { saveActiveDraft: true, reply: 'Saved configuration to your library.' };
+  }
 
-  // 1. Game Concept (Lava, Memory Trail, Snake)
-  if (/\blava|\bmemory|\btrail|\bsnake|\bgame|\bchallenge/.test(lower)) {
-    const gameType = /\bmemory|\btrail/.test(lower)
-      ? 'memory_trail'
-      : /\bsnake|\bfood/.test(lower)
-        ? 'snake'
-        : 'lava';
-    const base = JSON.parse(JSON.stringify(DEFAULT_GAMES.find((g) => g.gameType === gameType) || DEFAULT_GAMES[0]));
-    base.id = `draft_game_${Date.now()}`;
-    base.name = `${raw.slice(0, 22)}${raw.length > 22 ? '..' : ''}`;
-    base.isPreloaded = false;
-    base.isDraft = true;
-    base.libraryGroup = 'my_games';
-    base.durationSec = durationSec;
+  const explicitGameType = detectGameType(lower);
+  const isModifyFollowUp =
+    /\b(make it|harder|more difficult|reduce|increase|easier|faster|slower|change|update|enable|disable|set )\b/.test(lower) &&
+    !/\bcreate\b|\bnew\b/.test(lower);
 
-    if (gameType === 'lava') {
-      const pct = lower.match(/(\d+)\s*%/);
-      if (pct) base.safePercent = Math.max(15, Math.min(80, Number(pct[1])));
-      if (/\bmoving|\bdynamic/.test(lower)) base.dynamicLava = true;
-      if (pickedColor && findNamedColor(raw)) {
-        if (/\blava/.test(lower) && !/\bsafe/.test(lower)) base.lavaColor = pickedColor;
-        else base.safeColor = pickedColor;
-      }
-      base.stepMs = speedChoice === 'fast' ? 650 : speedChoice === 'slow' ? 1500 : 1000;
-    } else if (gameType === 'memory_trail') {
-      const hm = lower.match(/(\d+)\s*holds?/);
-      const rm = lower.match(/(\d+)\s*rounds?/);
-      if (hm) base.sequenceLength = Math.max(2, Math.min(18, Number(hm[1])));
-      if (rm) base.rounds = Math.max(1, Math.min(10, Number(rm[1])));
-      if (findNamedColor(raw)) base.highlightColor = pickedColor;
-      base.stepMs = speedChoice === 'fast' ? 400 : speedChoice === 'slow' ? 950 : 650;
-    } else if (gameType === 'snake') {
-      const lm = lower.match(/(\d+)\s*(?:length|holds?)/);
-      if (lm) base.snakeLength = Math.max(2, Math.min(12, Number(lm[1])));
-      if (/\bgrow/.test(lower)) base.growOnEat = true;
-      if (findNamedColor(raw)) base.snakeColor = pickedColor;
-      base.stepMs = speedChoice === 'fast' ? 190 : speedChoice === 'slow' ? 500 : 320;
-    }
-
+  // Ambiguous "Create a game" without a type -> ask 1 short clarification
+  if (/\b(create|new|make|build)\b/.test(lower) && /\bgame\b/.test(lower) && !explicitGameType) {
     return {
-      kind: 'game',
-      draft: base,
-      reply: `Created Draft Game "${base.name}" (${gameType.replace('_', ' ')}).`
+      needsClarification: true,
+      reply: 'Which game type would you like: Lava, Memory Trail, or Snake?',
+      quickReplies: [
+        { label: 'Lava', prompt: 'Create a Lava game with 40% safe holds' },
+        { label: 'Memory Trail', prompt: 'Create a Memory Trail game with 6 holds and 3 rounds' },
+        { label: 'Snake', prompt: 'Create a Snake game that grows on targets' }
+      ]
     };
   }
 
-  // 2. Animation Concept
-  if (/\brainbow|\bwave|\bpulse|\bchase|\bflash|\bblink|\banim|\bglow|\blight show|\bbreathe/.test(lower)) {
+  const pickedColor = findNamedColor(raw);
+  const durMatch = lower.match(/(\d+)\s*(?:s|sec|seconds)\b/);
+  const durationSec = durMatch ? Math.max(5, Math.min(300, Number(durMatch[1]))) : null;
+  const speedChoice = /\bfast|\bquick/.test(lower) ? 'fast' : /\bslow/.test(lower) ? 'slow' : null;
+
+  // Game creation or conversational follow-up modification
+  if (explicitGameType || (isModifyFollowUp && (state.activeGame || state.stagedGame))) {
+    const activeBase = state.stagedGame || state.activeGame || DEFAULT_GAMES[0];
+    const targetType = explicitGameType || activeBase.gameType || 'lava';
+
+    // Never silently overwrite saved/preloaded games when following up — stage a preview draft if target is preloaded
+    const shouldCreateFresh = /\b(create|new|make|build)\b/.test(lower) || activeBase.gameType !== targetType || activeBase.isPreloaded;
+    const target = shouldCreateFresh
+      ? {
+          ...JSON.parse(JSON.stringify(DEFAULT_GAMES.find((g) => g.gameType === targetType) || DEFAULT_GAMES[0])),
+          id: `draft_game_${Date.now()}`,
+          name:
+            targetType === 'lava'
+              ? 'Custom Lava'
+              : targetType === 'memory_trail'
+                ? 'Custom Memory Trail'
+                : 'Custom Snake',
+          isPreloaded: false,
+          isDraft: true,
+          libraryGroup: 'my_games'
+        }
+      : JSON.parse(JSON.stringify(activeBase));
+
+    const changes = [];
+
+    if (/\bharder|\bmore difficult|\btougher|\breduce.*safe/.test(lower)) {
+      target.difficulty = 'Hard';
+      if (targetType === 'lava') {
+        target.safePercent = Math.max(15, (target.safePercent ?? 45) - 15);
+        target.dynamicLava = true;
+        target.stepMs = Math.max(550, (target.stepMs || 1000) - 250);
+        changes.push(`safe holds reduced to ${target.safePercent}%`, 'moving lava enabled');
+      } else if (targetType === 'memory_trail') {
+        target.sequenceLength = Math.min(18, (target.sequenceLength || 6) + 2);
+        target.stepMs = Math.max(300, (target.stepMs || 650) - 150);
+        changes.push(`sequence increased to ${target.sequenceLength} holds`, 'faster flash speed');
+      } else {
+        target.stepMs = Math.max(160, Math.round((target.stepMs || 320) * 0.72));
+        target.growthRate = Math.max(1, (target.growthRate || 1) + 1);
+        changes.push(`speed ${target.stepMs}ms`, `growth +${target.growthRate}`);
+      }
+    } else if (/\beasier|\bincrease.*safe/.test(lower)) {
+      target.difficulty = 'Easy';
+      if (targetType === 'lava') {
+        target.safePercent = Math.min(75, (target.safePercent ?? 45) + 15);
+        target.dynamicLava = false;
+        changes.push(`safe holds increased to ${target.safePercent}%`);
+      } else if (targetType === 'memory_trail') {
+        target.sequenceLength = Math.max(3, (target.sequenceLength || 6) - 2);
+        changes.push(`sequence reduced to ${target.sequenceLength} holds`);
+      } else {
+        target.stepMs = Math.min(550, Math.round((target.stepMs || 320) * 1.35));
+        changes.push('slower snake speed');
+      }
+    }
+
+    if (durationSec !== null) {
+      target.durationSec = durationSec;
+      changes.push(`${durationSec}s duration`);
+    }
+    if (speedChoice) {
+      target.stepMs =
+        targetType === 'snake'
+          ? speedChoice === 'fast' ? 180 : 520
+          : speedChoice === 'fast' ? 400 : 1200;
+      changes.push(`${speedChoice} speed`);
+    }
+
+    if (targetType === 'lava') {
+      const pct = lower.match(/(\d+)\s*%/);
+      if (pct) {
+        target.safePercent = Math.max(15, Math.min(80, Number(pct[1])));
+        changes.push(`${target.safePercent}% safe holds`);
+      }
+      if (/\bmoving|\bdynamic/.test(lower)) {
+        target.dynamicLava = true;
+        changes.push('moving lava on');
+      }
+      const lavaC = findNamedColor(raw, /(?:red|orange|pink|purple|yellow|blue|green)\s+lava|lava\s+[a-z#0-9]+/);
+      if (lavaC) {
+        target.lavaColor = lavaC;
+        changes.push(`lava color ${lavaC}`);
+      }
+      const safeC = findNamedColor(raw, /(?:green|blue|cyan|purple|yellow)\s+safe|safe\s+[a-z#0-9]+/);
+      if (safeC) {
+        target.safeColor = safeC;
+        changes.push(`safe color ${safeC}`);
+      }
+    } else if (targetType === 'memory_trail') {
+      const hm = lower.match(/(\d+)\s*holds?/);
+      const rm = lower.match(/(\d+)\s*rounds?/);
+      if (hm) {
+        target.sequenceLength = Math.max(2, Math.min(18, Number(hm[1])));
+        changes.push(`${target.sequenceLength} holds`);
+      }
+      if (rm) {
+        target.rounds = Math.max(1, Math.min(10, Number(rm[1])));
+        changes.push(`${target.rounds} rounds`);
+      }
+      if (pickedColor) {
+        target.highlightColor = pickedColor;
+        changes.push(`highlight ${pickedColor}`);
+      }
+    } else if (targetType === 'snake') {
+      const lm = lower.match(/(\d+)\s*(?:length|holds?)/);
+      if (lm) {
+        target.snakeLength = Math.max(2, Math.min(12, Number(lm[1])));
+        changes.push(`length ${target.snakeLength}`);
+      }
+      if (/\bgrow/.test(lower)) {
+        target.growOnEat = true;
+        changes.push('grows on target');
+      }
+      if (pickedColor) {
+        target.snakeColor = pickedColor;
+        changes.push(`color ${pickedColor}`);
+      }
+    }
+
+    const summary = changes.length ? changes.join(', ') : `${target.difficulty} configuration`;
+    return {
+      kind: 'game',
+      draft: shouldCreateFresh ? target : null,
+      updateGameDraft: shouldCreateFresh ? null : target,
+      reply: `${shouldCreateFresh ? 'Prepared' : 'Updated'} "${target.name}" (${summary}). Review on the wall and click Save Changes when ready.`
+    };
+  }
+
+  // Animation concept
+  if (/\brainbow|\bwave|\bpulse|\bchase|\bflash|\bblink|\banim|\bglow/.test(lower)) {
     const animType = /\brainbow/.test(lower)
       ? 'rainbow'
       : /\bwave/.test(lower)
@@ -154,25 +270,22 @@ export function processConceptPrompt(prompt, state) {
           : /\bflash|\bblink/.test(lower)
             ? 'blink'
             : 'pulse';
-    const targetHolds = generateConceptHoldIds(lower, state.activeLayout);
     const anim = JSON.parse(JSON.stringify(DEFAULT_ANIMATIONS.find((a) => a.type === animType) || DEFAULT_ANIMATIONS[0]));
     anim.id = `draft_anim_${Date.now()}`;
-    anim.name = `${raw.slice(0, 22)}${raw.length > 22 ? '..' : ''}`;
-    anim.color = pickedColor;
-    anim.speed = speedChoice;
-    anim.durationSec = durationSec;
-    anim.targetHolds = /\ball\b/.test(lower) ? [] : targetHolds.length >= 6 ? targetHolds : [];
+    anim.name = `${raw.slice(0, 20)}${raw.length > 20 ? '..' : ''}`;
+    anim.color = pickedColor || anim.color;
+    anim.speed = speedChoice || 'normal';
+    anim.durationSec = durationSec || 25;
     anim.isPreloaded = false;
     anim.isDraft = true;
-
     return {
       kind: 'animation',
       draft: anim,
-      reply: `Created Draft Animation "${anim.name}" (${animType}, ${speedChoice}, ${durationSec}s).`
+      reply: `Created Animation Draft "${anim.name}" (${animType}, ${anim.speed}).`
     };
   }
 
-  // 3. Pattern / Shape / Route LED Map Concept (fallback for any creative prompt!)
+  // Route or Pattern LED Map
   const matchedPattern = PATTERN_CATALOG.find(
     (p) =>
       lower.includes(p.name.toLowerCase()) ||
@@ -188,39 +301,30 @@ export function processConceptPrompt(prompt, state) {
     .filter((h) => holdIds.includes(h.id))
     .sort((a, b) => (a.row !== b.row ? a.row - b.row : a.col - b.col));
 
-  const startIds = sorted.slice(0, 1).map((h) => h.id);
-  const finishIds = sorted.length > 1 ? sorted.slice(-1).map((h) => h.id) : [];
-  const midIds = sorted.slice(1, Math.max(1, sorted.length - 1)).map((h) => h.id);
-
   const routeDraft = {
     id: `draft_route_${Date.now()}`,
-    name: `${raw.slice(0, 22)}${raw.length > 22 ? '..' : ''}`,
+    name: matchedPattern ? `${matchedPattern.label} Route` : `${raw.slice(0, 20)}${raw.length > 20 ? '..' : ''}`,
     selectedHoldIds: sorted.map((h) => h.id),
-    startHoldIds: startIds,
+    startHoldIds: sorted.slice(0, 1).map((h) => h.id),
     footHoldIds: [],
-    finishHoldIds: finishIds,
-    color: pickedColor,
+    finishHoldIds: sorted.length > 1 ? sorted.slice(-1).map((h) => h.id) : [],
+    color: pickedColor || matchedPattern?.color || '#3b82f6',
     startColor: '#22c55e',
     footColor: '#eab308',
     finishColor: '#ef4444',
     difficulty: /\bhard|\bpro/.test(lower) ? 'Hard' : /\beasy/.test(lower) ? 'Easy' : 'Medium',
-    speed: speedChoice,
-    durationSec,
+    speed: speedChoice || 'normal',
+    durationSec: durationSec || 30,
     isDraft: true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
 
-  // Ensure mid holds list isn't empty when route holds = 1
-  if (!midIds.length && routeDraft.selectedHoldIds.length === 0 && state.activeLayout?.holds?.length) {
-    routeDraft.selectedHoldIds = [state.activeLayout.holds[0].id];
-  }
-
   return {
     kind: 'route',
     draft: routeDraft,
-    reply: `Mapped LED draft "${routeDraft.name}" onto ${routeDraft.selectedHoldIds.length} holds.`
+    reply: `Mapped Route Draft "${routeDraft.name}" onto ${routeDraft.selectedHoldIds.length} holds.`
   };
 }
 
-export const processAssistantPrompt = processConceptPrompt;
+export const processConceptPrompt = processAssistantPrompt;

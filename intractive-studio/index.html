@@ -12,15 +12,15 @@
     href="https://fonts.googleapis.com/css2?family=Geist+Pixel&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
 </head>
 <body>
   <div id="studio-app" class="app-shell">
-    <!-- Header with Global Actions -->
+    <!-- Top Toolbar with Preserved Mode Tabs + Unified Playback Controls -->
     <header class="top-bar">
       <div class="top-bar__brand">
-        <button id="btn-toggle-left" type="button" class="btn btn--header btn--xs" title="Hide/show navigation" aria-label="Toggle navigation">
-          <svg class="icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+        <button id="btn-toggle-left" type="button" class="btn btn--header icon-btn" title="Toggle sidebar" aria-label="Toggle sidebar">
+          <svg class="icon" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
             <rect x="2.5" y="3" width="15" height="14"/><line x1="7.5" y1="3" x2="7.5" y2="17"/>
           </svg>
         </button>
@@ -39,37 +39,48 @@
           maxlength="48"
           spellcheck="false"
           autocomplete="off"
-          aria-label="Project name"
+          aria-label="Project title"
+          title="Click to rename project"
         />
       </div>
 
+      <!-- Existing Workspace Modes Preserved -->
+      <nav id="view-mode-nav" class="top-view-modes" aria-label="Workspace modes">
+        <button type="button" class="mode-tab is-active" data-view-mode="edit">Edit</button>
+        <button type="button" class="mode-tab" data-view-mode="lighting">Lighting</button>
+        <button type="button" class="mode-tab" data-view-mode="simulate">Simulate</button>
+        <button type="button" class="mode-tab" data-view-mode="hardware">Hardware</button>
+      </nav>
+
+      <!-- Single Source of Truth Playback + Secondary Export & Theme -->
       <div class="top-bar__right">
-        <span id="hdr-grid-badge" class="ctrl-pill mono">M · 228 LEDs</span>
-        <button id="hdr-btn-play" type="button" class="btn btn--primary btn--sm touch-btn">Play on Wall</button>
-        <button id="hdr-btn-export" type="button" class="btn btn--header btn--sm touch-btn">Export</button>
-        <button id="hdr-btn-theme" type="button" class="btn btn--header btn--sm touch-btn">Light</button>
+        <div id="top-playback-bar" class="transport-bar" aria-label="Playback controls"></div>
+        <button id="hdr-btn-export" type="button" class="btn btn--header btn--sm" title="Export code & files">Export</button>
+        <button id="hdr-btn-theme" type="button" class="btn btn--header btn--sm" title="Switch dark / light theme">Light</button>
       </div>
     </header>
 
-    <!-- 3-Panel Workspace: Left Navigation | Middle Telemetry + Grid + Holds | Right Controls -->
+    <!-- 3-Panel Workspace -->
     <main class="studio-main">
       <div id="studio-grid" class="studio-grid">
-        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Navigation & Buckets"></aside>
+        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Library and Tools"></aside>
 
-        <section class="center-column" aria-label="Telemetry, Grid and Holds">
+        <section class="center-column" aria-label="Interactive Wall Canvas">
           <div id="center-canvas-wrap" class="center-canvas-wrap"></div>
         </section>
 
-        <aside id="inspector-sidebar" class="inspector-sidebar" aria-label="Controls"></aside>
+        <aside id="inspector-sidebar" class="inspector-sidebar" aria-label="Contextual Inspector"></aside>
       </div>
+      <div id="studio-toast" class="studio-toast" role="status" aria-live="polite" hidden></div>
     </main>
 
+    <!-- Bottom Status Bar -->
     <footer class="bottom-bar">
       <span id="footer-left-status" class="mono">Intractive Studio</span>
-      <span id="footer-right-status" class="mono">Ready</span>
+      <span id="footer-right-status" class="mono">Idle</span>
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=7"></script>
+  <script type="module" src="./src/main.js?v=8"></script>
 </body>
 </html>
