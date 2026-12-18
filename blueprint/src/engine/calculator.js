@@ -13,7 +13,7 @@ import {
   STANDARD_PIPE_STOCK_MM,
   STEEL_DENSITY_KG_M3,
   WALL_SIZE_PRESETS
-} from './constants.js?v=7';
+} from './constants.js?v=8';
 
 export function roundTo(value, decimals = 2) {
   const factor = 10 ** decimals;
@@ -89,8 +89,8 @@ export function resolveConfig(rawConfig = {}) {
     pipeKgPerM: computePipeLinearMassKgPerM(pipeProfile),
     plywoodThicknessMm: clampNumber(adv.plywoodThicknessMm, 12, 25, 18),
     studSpacingMm: clampNumber(adv.studSpacingMm, 300, 1220, 610),
-    gridPitchXMm: clampNumber(adv.gridPitchXMm, 100, 400, 200),
-    gridPitchYMm: clampNumber(adv.gridPitchYMm, 100, 400, 200),
+    gridPitchXMm: clampNumber(adv.gridPitchXMm, 100, 400, 172.72),
+    gridPitchYMm: clampNumber(adv.gridPitchYMm, 100, 400, 172.72),
     gridEdgeMarginMm: clampNumber(adv.gridEdgeMarginMm, 50, 300, 100),
     seamClearanceMm: clampNumber(adv.seamClearanceMm, 15, 80, 35),
     gridPattern: adv.gridPattern === 'staggered' ? 'staggered' : 'square',
@@ -340,12 +340,12 @@ export function calculateDrillingGrid(spec, panelLayout) {
   const skippedNearSeam = [];
 
   for (let r = 0; r < rows; r += 1) {
-    const y = roundTo(startY + r * gridPitchYMm, 1);
+    const y = roundTo(startY + r * gridPitchYMm, 2);
     const isStaggeredRow = gridPattern === 'staggered' && r % 2 === 1;
     const xOffset = isStaggeredRow ? gridPitchXMm / 2 : 0;
 
     for (let c = 0; c < cols; c += 1) {
-      const x = roundTo(startX + c * gridPitchXMm + xOffset, 1);
+      const x = roundTo(startX + c * gridPitchXMm + xOffset, 2);
       if (x < gridEdgeMarginMm - 0.1 || x > widthMm - gridEdgeMarginMm + 0.1) {
         continue;
       }
@@ -389,12 +389,12 @@ export function calculateDrillingGrid(spec, panelLayout) {
     const kStartY = -spec.kickerHeightMm + (spec.kickerHeightMm - kSpanY) / 2;
 
     for (let kr = 0; kr < kickerRows; kr += 1) {
-      const ky = roundTo(kStartY + kr * gridPitchYMm, 1);
+      const ky = roundTo(kStartY + kr * gridPitchYMm, 2);
       const isStaggeredRow = gridPattern === 'staggered' && kr % 2 === 1;
       const xOffset = isStaggeredRow ? gridPitchXMm / 2 : 0;
 
       for (let c = 0; c < cols; c += 1) {
-        const kx = roundTo(startX + c * gridPitchXMm + xOffset, 1);
+        const kx = roundTo(startX + c * gridPitchXMm + xOffset, 2);
         if (kx < gridEdgeMarginMm - 0.1 || kx > widthMm - gridEdgeMarginMm + 0.1) continue;
         const nearestXSeam = panelLayout.xSeamsMm.reduce(
           (minD, sx) => Math.min(minD, Math.abs(kx - sx)),
@@ -436,8 +436,8 @@ export function calculateDrillingGrid(spec, panelLayout) {
     actualCols: Math.max(uniqueCols, kickerCols),
     nominalRows: rows,
     nominalCols: cols,
-    actualStartXMm: roundTo(startX, 1),
-    actualStartYMm: roundTo(startY, 1),
+    actualStartXMm: roundTo(startX, 2),
+    actualStartYMm: roundTo(startY, 2),
     holeDiameterMm: 12 // M10 T-nut bore
   };
 }
@@ -1072,8 +1072,8 @@ export function buildBOM(spec, frame, panelLayout, drillingGrid, angleGeo, unitP
     },
     {
       key: 'tnut_set',
-      material: 'M10 4-Prong Zinc T-Nuts (Drilling Grid)',
-      note: `${drillingGrid.actualCols} cols × ${drillingGrid.actualRows} rows (${drillingGrid.totalHoles} holes)`,
+      material: 'M10 4-Prong Zinc T-Nuts (1 per hole)',
+      note: `${drillingGrid.actualCols} cols × ${drillingGrid.actualRows} rows @ ${spec.gridPitchXMm} mm (${roundTo(spec.gridPitchXMm / 25.4, 2)}" c/c)`,
       qty: drillingGrid.totalHoles,
       unit: 'nos',
       weightKg: roundTo(drillingGrid.totalHoles * 0.012, 2)

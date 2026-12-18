@@ -4,8 +4,8 @@
  * Page format: A4 Landscape (841.89 x 595.28 pt), Y-up PDF user space.
  */
 
-import { buildAllViews } from './views.js?v=7';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=7';
+import { buildAllViews } from './views.js?v=8';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=8';
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -374,8 +374,8 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm') {
       ['Selected Frame Mode', spec.frameConfig === 'modular' ? 'Modular (8ft/4ft bolted)' : 'Fixed Perimeter (welded)'],
       ['Steel Section Profile', `${spec.pipeProfile.label} (${spec.pipeKgPerM} kg/m)`],
       ['Plywood Spec & Sheets', `${spec.plywoodThicknessMm} mm BWP | ${panelLayout.totalStockSheets} sheets`],
-      ['Drilling Grid (Cols x Rows)', `${drillingGrid.actualCols} cols x ${drillingGrid.actualRows} rows (${spec.gridPattern})`],
-      ['Total Holes & RGB LEDs', `${drillingGrid.totalHoles} holes | ${drillingGrid.totalLeds} LEDs${spec.includeKicker ? ` (incl. ${drillingGrid.kickerHolesCount} kicker)` : ''}`],
+      ['Drilling Grid (Cols x Rows)', `${drillingGrid.actualCols} cols x ${drillingGrid.actualRows} rows (${spec.gridPitchXMm} mm / ${(spec.gridPitchXMm / 25.4).toFixed(2)} in c/c)`],
+      ['M10 T-Nut Holes & LEDs', `${drillingGrid.totalHoles} holes (M10 T-nut) | ${drillingGrid.totalLeds} LEDs${spec.includeKicker ? ` (incl. ${drillingGrid.kickerHolesCount} kicker)` : ''}`],
       ['Wall Overhang Angle', `${angleGeometry.angleDeg} deg from vertical`],
       ['Overhang Projection / Top H', `${uLen(angleGeometry.overhangProjectionMm)} / ${uLen(angleGeometry.wallTopHeightMm)}`],
       ['Hinge Pivot (X, Y)', formatCoordPair(angleGeometry.hinge.x, angleGeometry.hinge.y, unit)],

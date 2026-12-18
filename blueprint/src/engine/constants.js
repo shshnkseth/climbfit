@@ -105,8 +105,8 @@ export const DEFAULT_ADVANCED_PARAMS = {
   pipeProfileId: 'auto',
   plywoodThicknessMm: 18,
   studSpacingMm: 610,         // 2 ft centers
-  gridPitchXMm: 200,
-  gridPitchYMm: 200,
+  gridPitchXMm: 172.72,       // 6.8" center-to-center pitch (M10 T-nut + LED)
+  gridPitchYMm: 172.72,       // 6.8" center-to-center pitch (M10 T-nut + LED)
   gridEdgeMarginMm: 100,
   seamClearanceMm: 35,
   gridPattern: 'square',      // 'square' | 'staggered'

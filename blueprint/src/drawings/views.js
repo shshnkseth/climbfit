@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=7';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=7';
-import { roundTo } from '../engine/calculator.js?v=7';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=7';
+import { DrawingScene } from './primitives.js?v=8';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=8';
+import { roundTo } from '../engine/calculator.js?v=8';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=8';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
@@ -710,11 +710,12 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
   const uLen = (mm) => formatLength(mm, unit);
   const uNum = (mm) => formatLength(mm, unit, { withUnit: false });
 
+  const pitchIn = roundTo(spec.gridPitchXMm / 25.4, 2);
   const scene = new DrawingScene({
     id: 'drilling',
     title: `DRILLING & LED MATRIX (${drillingGrid.actualRows} ROWS × ${drillingGrid.actualCols} COLS)`,
-    subtitle: `${drillingGrid.totalHoles} Holes · ${drillingGrid.totalLeds} LEDs${spec.includeKicker ? ` (incl. ${drillingGrid.kickerHolesCount} kicker)` : ''} | Pitch ${formatDims2D(spec.gridPitchXMm, spec.gridPitchYMm, unit)}`,
-    scaleNote: `ORIGIN (0,0) AT BOTTOM-LEFT CLIMBING FACE CORNER`
+    subtitle: `${drillingGrid.totalHoles} M10 T-Nut Holes · ${drillingGrid.totalLeds} LEDs${spec.includeKicker ? ` (incl. ${drillingGrid.kickerHolesCount} kicker)` : ''} | ${spec.gridPitchXMm} mm (${pitchIn}") c/c`,
+    scaleNote: `ORIGIN (0,0) AT BOTTOM-LEFT | Ø${drillingGrid.holeDiameterMm} mm BORE FOR M10 T-NUT + LED`
   });
 
   scene.rect(0, 0, widthMm, heightMm, {
