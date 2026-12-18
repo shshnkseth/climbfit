@@ -1,11 +1,11 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js';
-import { calculateBlueprint } from './engine/calculator.js';
-import { parseShareSearch } from './engine/share.js';
-import { formatDims2D } from './engine/units.js';
-import { validateBlueprint } from './engine/validator.js';
-import { ICONS } from './ui/icons.js';
-import { renderDesignStage } from './ui/stage-design.js';
-import { renderMaterialsStage } from './ui/stage-materials.js';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js?v=3';
+import { calculateBlueprint } from './engine/calculator.js?v=3';
+import { parseShareSearch } from './engine/share.js?v=3';
+import { formatDims2D } from './engine/units.js?v=3';
+import { validateBlueprint } from './engine/validator.js?v=3';
+import { ICONS } from './ui/icons.js?v=3';
+import { renderDesignStage } from './ui/stage-design.js?v=3';
+import { renderMaterialsStage } from './ui/stage-materials.js?v=3';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
@@ -63,7 +63,7 @@ const baseConfig = {
   useCustomDimensions: Boolean(savedConfig.useCustomDimensions),
   advanced: {
     ...DEFAULT_ADVANCED_PARAMS,
-    ...(savedConfig.advanced || {})
+    ...(savedConfig.advanced && typeof savedConfig.advanced === 'object' ? savedConfig.advanced : {})
   }
 };
 
@@ -118,6 +118,7 @@ function computeAll() {
 }
 
 function updateContextBar(blueprint, validation) {
+  if (!contextBarEl || !validationFooterEl) return;
   const { spec, drillingGrid } = blueprint;
   const frameLabel = FRAME_CONFIGS[spec.frameConfig]?.shortLabel || spec.frameConfig;
   contextBarEl.innerHTML = `
@@ -172,23 +173,34 @@ const handlers = {
 };
 
 function render() {
-  applyTheme(state.theme);
-  applyUnitButtons(state.unit);
-  const { blueprint, validation } = computeAll();
-  updateContextBar(blueprint, validation);
+  try {
+    applyTheme(state.theme);
+    applyUnitButtons(state.unit);
+    const { blueprint, validation } = computeAll();
+    updateContextBar(blueprint, validation);
 
-  document.querySelectorAll('.stage-tab').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.stage === state.stage);
-  });
+    document.querySelectorAll('.stage-tab').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.stage === state.stage);
+    });
 
-  Object.entries(stageContainers).forEach(([key, el]) => {
-    el.hidden = key !== state.stage;
-  });
+    Object.entries(stageContainers).forEach(([key, el]) => {
+      if (el) el.hidden = key !== state.stage;
+    });
 
-  if (state.stage === 'design') {
-    renderDesignStage(stageContainers.design, state, blueprint, validation, handlers);
-  } else {
-    renderMaterialsStage(stageContainers.materials, state, blueprint, validation, handlers);
+    if (state.stage === 'design' && stageContainers.design) {
+      renderDesignStage(stageContainers.design, state, blueprint, validation, handlers);
+    } else if (stageContainers.materials) {
+      renderMaterialsStage(stageContainers.materials, state, blueprint, validation, handlers);
+    }
+    window.__wallspecBooted = true;
+  } catch (err) {
+    const target = stageContainers.design || stageContainers.materials;
+    if (target) {
+      target.hidden = false;
+      target.innerHTML = `<div style="max-width:640px;margin:32px auto;background:#fff;border:1px solid #da1e28;padding:18px;font-family:monospace;font-size:12px;color:#161616;">
+        <strong style="color:#da1e28;">WallSpec render error:</strong> ${String(err?.message || err)}
+      </div>`;
+    }
   }
 }
 

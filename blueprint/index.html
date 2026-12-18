@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <title>WallSpec — Climbing Wall Blueprint &amp; BOM</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -44,7 +44,7 @@
 
     <!-- Main Workspace with subtle drafting grid -->
     <main class="workspace">
-      <section id="stage-design" class="stage-panel" hidden></section>
+      <section id="stage-design" class="stage-panel"></section>
       <section id="stage-materials" class="stage-panel" hidden></section>
     </main>
 
@@ -55,6 +55,27 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=3"></script>
+  <script>
+    (function () {
+      var target = document.getElementById('stage-design');
+      if (window.location.protocol === 'file:' && target) {
+        target.innerHTML = '<div style="max-width:640px;margin:40px auto;background:#fff;border:1px solid #8d8d8d;padding:20px;font-family:system-ui,sans-serif;">' +
+          '<h3 style="margin:0 0 8px;">Open over HTTP instead of file://</h3>' +
+          '<p style="margin:0;color:#525252;font-size:13px;">Browsers block ES modules on <code>file://</code> URLs. Open <a href="https://climbfit.in/blueprint/">https://climbfit.in/blueprint/</a> or run <code>python -m http.server 8080</code> locally.</p>' +
+          '</div>';
+        return;
+      }
+      setTimeout(function () {
+        if (!window.__wallspecBooted && target && !target.innerHTML.trim()) {
+          target.innerHTML = '<div style="max-width:640px;margin:40px auto;background:#fff;border:1px solid #da1e28;padding:20px;font-family:system-ui,sans-serif;">' +
+            '<h3 style="margin:0 0 8px;color:#da1e28;">Unable to initialize workspace</h3>' +
+            '<p style="margin:0 0 12px;color:#525252;font-size:13px;">A cached script version or module load failure prevented startup. Try a hard reload.</p>' +
+            '<button type="button" onclick="window.location.reload()" style="padding:8px 14px;background:#0f62fe;color:#fff;border:none;cursor:pointer;">Reload Page</button>' +
+            '</div>';
+        }
+      }, 2000);
+    })();
+  </script>
 </body>
 </html>
