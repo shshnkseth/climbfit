@@ -2,13 +2,14 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=21';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=21';
-import { buildAllViews } from '../drawings/views.js?v=21';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=21';
-import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=21';
-import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=21';
-import { ICONS } from './icons.js?v=21';
+} from '../engine/constants.js?v=22';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=22';
+import { buildAllViews } from '../drawings/views.js?v=22';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=22';
+import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=22';
+import { bindBackgroundBarEvents, renderBackgroundBarMarkup, renderBackgroundPrintSvg } from './stage-background.js?v=22';
+import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=22';
+import { ICONS } from './icons.js?v=22';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -17,6 +18,7 @@ const VIEW_TABS = [
   { id: 'panels', label: 'Panel layout', icon: 'panels' },
   { id: 'drilling', label: 'Drilling grid', icon: 'drilling' },
   { id: 'led', label: 'LED config', icon: 'led' },
+  { id: 'background', label: 'Background print', icon: 'mockup' },
   { id: 'materials', label: 'Materials', icon: 'bom' }
 ];
 
@@ -27,7 +29,8 @@ export function renderDesignStage(container, state, blueprint, validation, handl
 
   const activeTab = VIEW_TABS.some((t) => t.id === state.blueprintTab) ? state.blueprintTab : 'front';
   const isMaterials = activeTab === 'materials';
-  const scenes = !isMaterials ? buildAllViews(blueprint, unit) : null;
+  const isBackground = activeTab === 'background';
+  const scenes = !isMaterials && !isBackground ? buildAllViews(blueprint, unit) : null;
   const activeScene = scenes ? scenes[activeTab] : null;
 
   const prevDetails = container.querySelector('#advanced-params-details');
@@ -362,6 +365,15 @@ export function renderDesignStage(container, state, blueprint, validation, handl
                 ${ICONS.download()}<span>Download ▾</span>
               </summary>
               <div class="tab-download-popover">
+                ${
+                  isBackground
+                    ? `
+                      <button id="btn-tab-dl-jpg" type="button" class="tab-dl-item">
+                        ${ICONS.image()}<span>Download JPG</span>
+                      </button>
+                    `
+                    : ''
+                }
                 <button id="btn-tab-dl-png" type="button" class="tab-dl-item">
                   ${ICONS.image()}<span>Download PNG</span>
                 </button>
@@ -394,12 +406,16 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             : ''
         }
 
+        ${isBackground ? renderBackgroundBarMarkup(state.backgroundPrint) : ''}
+
         ${
           isMaterials
             ? `<div id="materials-viewport" class="materials-viewport"></div>`
             : `
               <div id="svg-viewport" class="svg-viewport">
-                <svg id="blueprint-svg" class="svg-canvas" role="img" aria-label="${activeScene.meta.title}"></svg>
+                <svg id="blueprint-svg" class="svg-canvas" role="img" aria-label="${
+                  activeScene ? activeScene.meta.title : 'Wall background print mockup'
+                }"></svg>
               </div>
             `
         }
@@ -418,6 +434,8 @@ export function renderDesignStage(container, state, blueprint, validation, handl
       renderMaterialsPanel(matViewport, state, blueprint, handlers);
       if (prevMatScroll > 0) matViewport.scrollTop = prevMatScroll;
     }
+  } else if (isBackground && svgEl) {
+    renderBackgroundPrintSvg(svgEl, blueprint, state);
   } else if (svgEl && activeScene) {
     renderSceneToSvg(svgEl, activeScene, {
       theme: state.theme,
@@ -664,6 +682,27 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     }, 3000);
   };
 
+  if (isBackground && svgEl) {
+    bindBackgroundBarEvents(container, state, handlers, svgEl, showTabDlStatus);
+  }
+
+  container.querySelector('#btn-tab-dl-jpg')?.addEventListener('click', async () => {
+    if (dlMenu) dlMenu.open = false;
+    if (!svgEl) return;
+    try {
+      const slug =
+        String(state.docTitle || 'purple-print')
+          .toLowerCase()
+          .replace(/[^a-z0-9-_]+/g, '-')
+          .replace(/^-|-$/g, '') || 'purple-print';
+      const fn = `${slug}-mockup.jpg`;
+      await exportSvgToJpg(svgEl, fn, 0.94, state.theme === 'dark' ? '#0b0b0d' : '#f4f4f6');
+      showTabDlStatus(`Saved ${fn}`);
+    } catch {
+      showTabDlStatus('JPG failed');
+    }
+  });
+
   container.querySelector('#btn-tab-dl-png')?.addEventListener('click', async () => {
     if (dlMenu) dlMenu.open = false;
     try {
@@ -691,7 +730,8 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     if (dlMenu) dlMenu.open = false;
     try {
       const latest = handlers.getLatest();
-      const fn = downloadSingleTabPdf(latest.blueprint, latest.validation, state.unit, activeTab, state.docTitle);
+      const pdfTab = activeTab === 'background' ? 'front' : activeTab;
+      const fn = downloadSingleTabPdf(latest.blueprint, latest.validation, state.unit, pdfTab, state.docTitle);
       showTabDlStatus(`Saved ${fn}`);
     } catch {
       showTabDlStatus('PDF failed');

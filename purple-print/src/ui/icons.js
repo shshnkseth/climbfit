@@ -92,6 +92,8 @@ export const ICONS = {
     svgIcon('<circle cx="14.5" cy="5" r="2"/><circle cx="5.5" cy="10" r="2"/><circle cx="14.5" cy="15" r="2"/><line x1="7.3" y1="9" x2="12.7" y2="6"/><line x1="7.3" y1="11" x2="12.7" y2="14"/>', 15),
   download: () =>
     svgIcon('<path d="M10 3v9.5"/><polyline points="6.5 9 10 12.5 13.5 9"/><path d="M3.5 14v3h13v-3"/>', 15),
+  mockup: () =>
+    svgIcon('<rect x="3" y="3" width="14" height="14"/><path d="M3 13c3-4 6 2 9-3s4 1 5-1"/><circle cx="7.5" cy="7.5" r="1.1" fill="currentColor"/>', 15),
   compare: () =>
     svgIcon('<rect x="2.5" y="4" width="6" height="12"/><rect x="11.5" y="4" width="6" height="12"/>', 16),
   arrowRight: () =>

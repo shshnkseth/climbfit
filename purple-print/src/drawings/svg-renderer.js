@@ -382,10 +382,7 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
   );
 }
 
-/**
- * Rasterize the SVG drawing at 2x resolution (2240 x 1480) and download as PNG.
- */
-export function exportSvgToPng(svgElement, filename = 'climbing-wall-blueprint.png') {
+function exportSvgRaster(svgElement, filename, mime = 'image/png', quality = 0.94, bgFill = null) {
   return new Promise((resolve, reject) => {
     const clone = svgElement.cloneNode(true);
     const outW = BASE_SVG_W * 2;
@@ -406,24 +403,32 @@ export function exportSvgToPng(svgElement, filename = 'climbing-wall-blueprint.p
       canvas.width = outW;
       canvas.height = outH;
       const ctx = canvas.getContext('2d');
+      if (bgFill) {
+        ctx.fillStyle = bgFill;
+        ctx.fillRect(0, 0, outW, outH);
+      }
       ctx.drawImage(img, 0, 0, outW, outH);
       URL.revokeObjectURL(url);
 
-      canvas.toBlob((pngBlob) => {
-        if (!pngBlob) {
-          reject(new Error('PNG export failed'));
-          return;
-        }
-        const dlUrl = URL.createObjectURL(pngBlob);
-        const a = document.createElement('a');
-        a.href = dlUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(dlUrl), 10000);
-        resolve(filename);
-      }, 'image/png');
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            reject(new Error('Image export failed'));
+            return;
+          }
+          const dlUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = dlUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(dlUrl), 10000);
+          resolve(filename);
+        },
+        mime,
+        quality
+      );
     };
     img.onerror = (err) => {
       URL.revokeObjectURL(url);
@@ -431,4 +436,18 @@ export function exportSvgToPng(svgElement, filename = 'climbing-wall-blueprint.p
     };
     img.src = url;
   });
+}
+
+/**
+ * Rasterize the SVG drawing at 2x resolution (2520 x 1440) and download as PNG.
+ */
+export function exportSvgToPng(svgElement, filename = 'climbing-wall-blueprint.png') {
+  return exportSvgRaster(svgElement, filename, 'image/png');
+}
+
+/**
+ * Rasterize the SVG mockup at 2x resolution (2520 x 1440) and download as high-quality JPG.
+ */
+export function exportSvgToJpg(svgElement, filename = 'purple-print-mockup.jpg', quality = 0.94, bgFill = '#0b0b0d') {
+  return exportSvgRaster(svgElement, filename, 'image/jpeg', quality, bgFill);
 }

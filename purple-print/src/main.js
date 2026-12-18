@@ -1,11 +1,12 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=21';
-import { calculateBlueprint, convertBomUnitPrice } from './engine/calculator.js?v=21';
-import { parseShareSearch, buildShareUrl } from './engine/share.js?v=21';
-import { validateBlueprint } from './engine/validator.js?v=21';
-import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=21';
-import { ICONS } from './ui/icons.js?v=21';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=21';
-import { renderDesignStage } from './ui/stage-design.js?v=21';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=22';
+import { calculateBlueprint, convertBomUnitPrice } from './engine/calculator.js?v=22';
+import { parseShareSearch, buildShareUrl } from './engine/share.js?v=22';
+import { validateBlueprint } from './engine/validator.js?v=22';
+import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=22';
+import { ICONS } from './ui/icons.js?v=22';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=22';
+import { DEFAULT_BG_PRINT } from './ui/stage-background.js?v=22';
+import { renderDesignStage } from './ui/stage-design.js?v=22';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
@@ -13,6 +14,7 @@ const STORAGE_KEYS = {
   excludedBom: 'wallspec_excluded_bom_v1',
   pdfSheets: 'wallspec_pdf_sheets_v1',
   config: 'wallspec_last_config_v5',
+  bgPrint: 'wallspec_bg_print_v1',
   theme: 'wallspec_theme_v1',
   unit: 'wallspec_unit_v1',
   docTitle: 'wallspec_doc_title_v1'
@@ -65,6 +67,7 @@ function loadDocTitle() {
 }
 
 const savedConfig = loadJson(STORAGE_KEYS.config, {});
+const savedBgPrint = loadJson(STORAGE_KEYS.bgPrint, {});
 const savedPrices = loadJson(STORAGE_KEYS.unitPrices, {});
 const savedBomUnits = loadJson(STORAGE_KEYS.bomUnits, {});
 const savedExcludedBom = loadJson(STORAGE_KEYS.excludedBom, {});
@@ -107,7 +110,8 @@ const state = {
   },
   bomUnits: savedBomUnits,
   excludedBomItems: savedExcludedBom,
-  pdfSheets: initialPdfSheets.length ? initialPdfSheets : defaultSheetIds
+  pdfSheets: initialPdfSheets.length ? initialPdfSheets : defaultSheetIds,
+  backgroundPrint: { ...DEFAULT_BG_PRINT, ...(savedBgPrint || {}) }
 };
 
 const stageDesignEl = document.getElementById('stage-design');
@@ -256,6 +260,11 @@ const handlers = {
   updateConfig(patch) {
     state.config = { ...state.config, ...patch };
     saveJson(STORAGE_KEYS.config, state.config);
+    render();
+  },
+  updateBackgroundPrint(patch) {
+    state.backgroundPrint = { ...state.backgroundPrint, ...patch };
+    saveJson(STORAGE_KEYS.bgPrint, state.backgroundPrint);
     render();
   },
   updateAdvanced(advPatch) {
