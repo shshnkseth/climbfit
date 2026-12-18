@@ -2,13 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=19';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=19';
-import { buildAllViews } from '../drawings/views.js?v=19';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=19';
-import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=19';
-import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=19';
-import { ICONS } from './icons.js?v=19';
+} from '../engine/constants.js?v=20';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=20';
+import { buildAllViews } from '../drawings/views.js?v=20';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=20';
+import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=20';
+import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=20';
+import { ICONS } from './icons.js?v=20';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -37,9 +37,9 @@ export function renderDesignStage(container, state, blueprint, validation, handl
 
   container.innerHTML = `
     <div class="design-workspace">
-      <!-- LEFT: Clean Aligned Configure Sidebar -->
+      <!-- LEFT: Sleek Minimal Configure Sidebar -->
       <aside class="config-sidebar" aria-label="Wall Configuration">
-        <!-- Display Controls: Units & Theme -->
+        <!-- Utility Row: Units & Theme -->
         <div class="sidebar-display-bar">
           <div id="unit-switcher" class="unit-switch sidebar-unit-switch" role="group" aria-label="Display units">
             ${['mm', 'ft', 'm']
@@ -62,10 +62,10 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           </button>
         </div>
 
-        <!-- 1. Wall Size -->
+        <!-- 1. Wall Size & Kicker -->
         <div class="cfg-block">
           <div class="cfg-head">
-            <span class="cfg-title">${ICONS.dimensions()} Wall Size</span>
+            <span class="cfg-title">Wall Size</span>
             <span class="cfg-value mono">${formatDims2D(spec.widthMm, spec.heightMm, unit)}</span>
           </div>
 
@@ -99,18 +99,14 @@ export function renderDesignStage(container, state, blueprint, validation, handl
                   </div>
                 </div>
               `
-              : `<div class="cfg-subline mono">${spec.widthFt}×${spec.heightFt} ft · ${panelLayout.totalStockSheets} sheets</div>`
+              : ''
           }
 
           <label class="switch-row ${config.includeKicker ? 'is-active' : ''}">
-            <span class="switch-row__text">
-              <span>1 ft Kicker</span>
-              <span class="switch-row__sub mono">${
-                config.includeKicker
-                  ? `+${drillingGrid.kickerHolesCount} holes / +${drillingGrid.kickerLedsCount} LED`
-                  : formatDims2D(spec.widthMm, 305, unit)
-              }</span>
-            </span>
+            <span class="switch-row__label">1 ft Kicker</span>
+            <span class="switch-row__meta mono">${
+              config.includeKicker ? `+${drillingGrid.kickerLedsCount} LED` : formatDims2D(spec.widthMm, 305, unit)
+            }</span>
             <span class="toggle-wrap">
               <input id="cfg-include-kicker" class="toggle-input" type="checkbox" ${config.includeKicker ? 'checked' : ''} />
               <span class="toggle-track"></span>
@@ -118,30 +114,28 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           </label>
         </div>
 
-        <!-- 2. Frame Pipe & Construction -->
+        <!-- 2. Frame Pipe -->
         <div class="cfg-block">
           <div class="cfg-head">
-            <span class="cfg-title">${ICONS.modular()} Frame Pipe</span>
-            <span class="cfg-value mono">${uLen(spec.pipeProfile.widthMm)} inside edge</span>
+            <span class="cfg-title">Frame Pipe</span>
+            <span class="cfg-value mono">${uLen(spec.pipeProfile.widthMm)} inset</span>
           </div>
 
-          <div class="radio-stack">
-            <button type="button" class="radio-card ${config.frameConfig === 'modular' ? 'is-selected' : ''}" data-frame="modular">
-              <span class="radio-dot"></span>
-              <span class="radio-card__main">
-                <span class="radio-card__title">Modular Frame</span>
-                <span class="radio-card__sub">${blueprint.comparison.modular.sectionsCount} bolted sections</span>
+          <div class="frame-pair">
+            <button type="button" class="frame-pill ${config.frameConfig === 'modular' ? 'is-selected' : ''}" data-frame="modular">
+              <span class="frame-pill__top">
+                <span class="radio-dot"></span>
+                <span class="frame-pill__title">Modular</span>
               </span>
-              <span class="radio-card__spec mono">20×40×2 RHS</span>
+              <span class="frame-pill__spec mono">20×40×2 · ${blueprint.comparison.modular.sectionsCount} sec</span>
             </button>
 
-            <button type="button" class="radio-card ${config.frameConfig === 'fixed' ? 'is-selected' : ''}" data-frame="fixed">
-              <span class="radio-dot"></span>
-              <span class="radio-card__main">
-                <span class="radio-card__title">Fixed Perimeter</span>
-                <span class="radio-card__sub">Continuous welded</span>
+            <button type="button" class="frame-pill ${config.frameConfig === 'fixed' ? 'is-selected' : ''}" data-frame="fixed">
+              <span class="frame-pill__top">
+                <span class="radio-dot"></span>
+                <span class="frame-pill__title">Fixed</span>
               </span>
-              <span class="radio-card__spec mono">40×40×2 SHS</span>
+              <span class="frame-pill__spec mono">40×40×2 · Welded</span>
             </button>
           </div>
         </div>
@@ -149,7 +143,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
         <!-- 3. Overhang Angle -->
         <div class="cfg-block">
           <div class="cfg-head">
-            <span class="cfg-title">${ICONS.angle()} Overhang Angle</span>
+            <span class="cfg-title">Overhang</span>
             <div class="angle-input-wrap">
               <input
                 id="custom-angle-input"
@@ -161,7 +155,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
                 value="${config.angleDeg}"
                 aria-label="Overhang angle in degrees"
               />
-              <span class="mono" style="font-size:12px; color:var(--text-secondary);">°</span>
+              <span class="mono" style="font-size:12px; color:var(--text-muted);">°</span>
             </div>
           </div>
 
@@ -187,10 +181,10 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           </div>
         </div>
 
-        <!-- 4. Custom Hole & LED Grid -->
+        <!-- 4. LED & Hole Grid -->
         <div class="cfg-block">
           <div class="cfg-head">
-            <span class="cfg-title">${ICONS.drilling()} Hole &amp; LED Grid</span>
+            <span class="cfg-title">LED Grid</span>
             <span class="cfg-value mono">${drillingGrid.actualCols}×${drillingGrid.actualRows} · ${drillingGrid.totalLeds} LEDs</span>
           </div>
 
@@ -216,15 +210,15 @@ export function renderDesignStage(container, state, blueprint, validation, handl
                     <input id="bar-custom-rows" type="number" class="input input--mono" min="2" max="${drillingGrid.maxFitRows}" step="1" value="${spec.customGridRows}" />
                   </div>
                   <button type="button" id="btn-balanced-preset" class="btn btn--ghost btn--sm" style="grid-column: span 2; justify-content:center;" title="Apply balanced seam-safe Cols × Rows for current wall size">
-                    Balanced Seam-Safe Preset
+                    Balanced Preset
                   </button>
                 </div>
               `
-              : `<div class="cfg-subline mono">Pad X ${uLen(drillingGrid.actualStartXMm)} · Y ${uLen(drillingGrid.actualStartYMm)} (6.8" c/c)</div>`
+              : `<div class="cfg-subline mono">Pad ${uLen(drillingGrid.actualStartXMm)} × ${uLen(drillingGrid.actualStartYMm)} · 6.8" c/c</div>`
           }
         </div>
 
-        <!-- 5. Collapsed Advanced Parameters -->
+        <!-- 5. Collapsed Advanced Engineering -->
         <details id="advanced-params-details" class="advanced-details advanced-details--sidebar" ${advancedWasOpen ? 'open' : ''}>
           <summary>
             <span class="section-title-row">${ICONS.sliders()} <span>Advanced Engineering</span></span>
@@ -329,17 +323,6 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             </div>
           </div>
         </details>
-
-        <!-- Quiet Live Telemetry Footer -->
-        <div class="cfg-footer">
-          <div class="cfg-summary-pill mono">
-            <span>${drillingGrid.actualRows}×${drillingGrid.actualCols} grid</span>
-            <span>·</span>
-            <span>${drillingGrid.totalHoles} holes</span>
-            <span>·</span>
-            <span>${drillingGrid.totalLeds} LEDs</span>
-          </div>
-        </div>
       </aside>
 
       <!-- RIGHT: Dynamic Live Workspace (Drawings + Materials) -->
