@@ -108,6 +108,7 @@ export const DEFAULT_ADVANCED_PARAMS = {
   gridEdgeMarginMm: 100,
   seamClearanceMm: 35,
   gridPattern: 'square',      // 'square' | 'staggered'
+  ledsPerHole: 1,
   hingeHeightMm: 300,         // 300 mm kickboard/base clearance
   hingeOffsetXMm: 250,        // distance from rear support post face
   sheaveHeightAboveWallMm: 250,
@@ -127,6 +128,7 @@ export const DEFAULT_UNIT_PRICES_INR = {
   steel_pipe_m: 340,        // INR per running meter of MS pipe
   plywood_sheet: 3200,      // INR per 8x4 ft 18mm BWP plywood sheet
   tnut_set: 18,             // INR per M10 4-prong T-nut
+  led_node: 45,             // INR per addressable RGB LED node
   ply_screw_nos: 4,         // INR per self-drilling CSK frame screw
   module_bolt_set: 45,      // INR per M12 hex bolt + nut + washers
   hinge_assembly: 1450,     // INR per heavy-duty weld-on pivot hinge pair/unit

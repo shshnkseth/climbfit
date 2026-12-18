@@ -1,5 +1,6 @@
 import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js';
 import { calculateBlueprint } from './engine/calculator.js';
+import { formatDims2D } from './engine/units.js';
 import { validateBlueprint } from './engine/validator.js';
 import { ICONS } from './ui/icons.js';
 import { renderConfigureStage } from './ui/stage-configure.js';
@@ -9,7 +10,8 @@ import { renderMaterialsStage } from './ui/stage-materials.js';
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
   config: 'wallspec_last_config_v1',
-  theme: 'wallspec_theme_v1'
+  theme: 'wallspec_theme_v1',
+  unit: 'wallspec_unit_v1'
 };
 
 function loadJson(key, fallback) {
@@ -40,6 +42,15 @@ function loadTheme() {
   }
 }
 
+function loadUnit() {
+  try {
+    const u = window.localStorage.getItem(STORAGE_KEYS.unit);
+    return u === 'ft' || u === 'm' || u === 'mm' ? u : 'mm';
+  } catch {
+    return 'mm';
+  }
+}
+
 const savedConfig = loadJson(STORAGE_KEYS.config, {});
 const savedPrices = loadJson(STORAGE_KEYS.unitPrices, {});
 
@@ -48,6 +59,7 @@ const state = {
   blueprintTab: 'front',
   advancedExpanded: false,
   theme: loadTheme(),
+  unit: loadUnit(),
   panZoom: { zoom: 1, panX: 0, panY: 0 },
   config: {
     sizePreset: savedConfig.sizePreset || 'M',
@@ -85,6 +97,12 @@ function applyTheme(theme) {
   }
 }
 
+function applyUnitButtons(unit) {
+  document.querySelectorAll('#unit-switcher [data-unit]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.unit === unit);
+  });
+}
+
 function computeAll() {
   const blueprint = calculateBlueprint(state.config, state.unitPrices);
   const validation = validateBlueprint(blueprint);
@@ -92,12 +110,12 @@ function computeAll() {
 }
 
 function updateContextBar(blueprint, validation) {
-  const { spec } = blueprint;
+  const { spec, drillingGrid } = blueprint;
   const frameLabel = FRAME_CONFIGS[spec.frameConfig]?.shortLabel || spec.frameConfig;
   contextBarEl.innerHTML = `
-    <span class="context-chip"><strong>${spec.sizePreset}</strong> ${spec.widthFt}×${spec.heightFt} ft</span>
-    <span class="context-chip"><strong>${frameLabel}</strong></span>
-    <span class="context-chip"><strong>${spec.angleDeg}°</strong></span>
+    <span class="context-chip"><strong>${spec.sizePreset}</strong> ${formatDims2D(spec.widthMm, spec.heightMm, state.unit)}</span>
+    <span class="context-chip"><strong>${drillingGrid.actualRows}R×${drillingGrid.actualCols}C</strong> ${drillingGrid.totalHoles}H / ${drillingGrid.totalLeds} LED</span>
+    <span class="context-chip"><strong>${frameLabel}</strong> · ${spec.angleDeg}°</span>
   `;
 
   validationFooterEl.textContent = `${validation.passedCount}/${validation.totalCount} ${
@@ -147,6 +165,7 @@ const handlers = {
 
 function render() {
   applyTheme(state.theme);
+  applyUnitButtons(state.unit);
   const { blueprint, validation } = computeAll();
   updateContextBar(blueprint, validation);
 
@@ -170,6 +189,18 @@ function render() {
 document.querySelectorAll('.stage-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
     handlers.goToStage(btn.dataset.stage);
+  });
+});
+
+document.querySelectorAll('#unit-switcher [data-unit]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.unit = btn.dataset.unit;
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.unit, state.unit);
+    } catch {
+      // Ignore storage error
+    }
+    render();
   });
 });
 

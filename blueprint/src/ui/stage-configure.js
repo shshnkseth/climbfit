@@ -4,12 +4,14 @@ import {
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
 } from '../engine/constants.js';
+import { formatArea, formatDims2D, formatLength } from '../engine/units.js';
 import { ICONS } from './icons.js';
 
 export function renderConfigureStage(container, state, blueprint, handlers) {
-  const { config } = state;
-  const { spec, angleGeometry, panelLayout, frame } = blueprint;
+  const { config, unit } = state;
+  const { spec, angleGeometry, panelLayout, frame, drillingGrid } = blueprint;
   const isCustomAngle = !ANGLE_PRESETS.includes(config.angleDeg);
+  const uLen = (mm) => formatLength(mm, unit);
 
   const prevDetails = container.querySelector('#advanced-params-details');
   const advancedWasOpen = prevDetails ? prevDetails.open : Boolean(state.advancedExpanded);
@@ -20,23 +22,28 @@ export function renderConfigureStage(container, state, blueprint, handlers) {
       <div class="kpi-strip">
         <div class="kpi-card kpi-card--accent">
           <div class="kpi-card__label">${ICONS.dimensions()} Wall Envelope</div>
-          <div class="kpi-card__value">${spec.widthFt}×${spec.heightFt} ft</div>
-          <div class="kpi-card__sub">${spec.widthMm} × ${spec.heightMm} mm · ${spec.areaSqFt} sq ft</div>
+          <div class="kpi-card__value">${formatDims2D(spec.widthMm, spec.heightMm, unit)}</div>
+          <div class="kpi-card__sub">${formatArea(spec.widthMm * spec.heightMm, unit)} · ${panelLayout.totalStockSheets} sheets</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">${ICONS.drilling()} Rows × Columns</div>
+          <div class="kpi-card__value">${drillingGrid.actualRows} × ${drillingGrid.actualCols}</div>
+          <div class="kpi-card__sub">${drillingGrid.actualRows} rows · ${drillingGrid.actualCols} cols</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">${ICONS.front()} Holes &amp; LEDs</div>
+          <div class="kpi-card__value">${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}</div>
+          <div class="kpi-card__sub">${drillingGrid.totalHoles} holes · ${drillingGrid.totalLeds} LEDs</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-card__label">${ICONS.angle()} Overhang (${spec.angleDeg}°)</div>
-          <div class="kpi-card__value">${angleGeometry.overhangProjectionMm} mm</div>
-          <div class="kpi-card__sub">Top H: ${angleGeometry.wallTopHeightMm} mm</div>
+          <div class="kpi-card__value">${uLen(angleGeometry.overhangProjectionMm)}</div>
+          <div class="kpi-card__sub">Rope ${uLen(angleGeometry.cableTotalMm)} · Strut ${uLen(angleGeometry.lockStrutMm)}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-card__label">${ICONS.side()} Rope / Lock Strut</div>
-          <div class="kpi-card__value">${angleGeometry.cableTotalM} m</div>
-          <div class="kpi-card__sub">Strut: ${angleGeometry.lockStrutMm} mm</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-card__label">${ICONS.panels()} Steel &amp; Sheets</div>
-          <div class="kpi-card__value">${frame.totalPipeLengthM} m</div>
-          <div class="kpi-card__sub">${frame.totalPipeWeightKg} kg · ${panelLayout.totalStockSheets} sheets</div>
+          <div class="kpi-card__label">${ICONS.rear()} Frame Steel</div>
+          <div class="kpi-card__value">${uLen(frame.totalPipeLengthMm)}</div>
+          <div class="kpi-card__sub">${frame.totalPipeWeightKg} kg · ${frame.sectionsCount} sec</div>
         </div>
       </div>
 
@@ -47,21 +54,23 @@ export function renderConfigureStage(container, state, blueprint, handlers) {
             ${ICONS.dimensions()}
             <h2 class="section-title">1. Size</h2>
           </div>
-          <span class="section-hint mono">8×4 ft sheet basis</span>
+          <span class="section-hint mono">8×4 ft sheet basis (${unit})</span>
         </div>
         <div class="grid-3">
           ${Object.values(WALL_SIZE_PRESETS)
             .map((p) => {
               const selected = config.sizePreset === p.id && !config.useCustomDimensions;
               const sheets = p.id === 'S' ? 3 : p.id === 'M' ? 5 : 6;
+              const wMm = p.widthFt * 305;
+              const hMm = p.heightFt * 305;
               return `
                 <button type="button" class="option-tile ${selected ? 'is-selected' : ''}" data-size="${p.id}">
                   <div class="option-tile__top">
                     <span class="option-tile__title">${p.id} · ${p.label.split(' ')[0]}</span>
-                    <span class="option-tile__badge">${p.nominalLabel}</span>
+                    <span class="option-tile__badge">${formatDims2D(wMm, hMm, unit)}</span>
                   </div>
                   <div class="option-tile__meta">
-                    <span class="meta-pill">${p.widthFt * 305}×${p.heightFt * 305} mm</span>
+                    <span class="meta-pill">${p.nominalLabel}</span>
                     <span class="meta-pill">${sheets} sheets</span>
                   </div>
                 </button>
@@ -89,7 +98,7 @@ export function renderConfigureStage(container, state, blueprint, handlers) {
             <div class="option-tile__meta">
               <span class="meta-pill">8-ft + 4-ft</span>
               <span class="meta-pill">${blueprint.comparison.modular.joiningHardwareCount} seam bolts</span>
-              <span class="meta-pill">${blueprint.comparison.modular.pipeLengthM} m pipe</span>
+              <span class="meta-pill">${uLen(blueprint.comparison.modular.pipeLengthM * 1000)} pipe</span>
             </div>
           </button>
 
@@ -101,7 +110,7 @@ export function renderConfigureStage(container, state, blueprint, handlers) {
             <div class="option-tile__meta">
               <span class="meta-pill">Continuous</span>
               <span class="meta-pill">Cross-braced</span>
-              <span class="meta-pill">${blueprint.comparison.fixed.pipeLengthM} m pipe</span>
+              <span class="meta-pill">${uLen(blueprint.comparison.fixed.pipeLengthM * 1000)} pipe</span>
             </div>
           </button>
         </div>
@@ -146,7 +155,7 @@ export function renderConfigureStage(container, state, blueprint, handlers) {
       <details id="advanced-params-details" class="advanced-details" ${advancedWasOpen ? 'open' : ''}>
         <summary>
           <span class="section-title-row">${ICONS.sliders()} <span>Advanced Parameters</span></span>
-          <span class="section-hint mono">${spec.pipeProfile.id} · ${spec.gridPitchXMm}mm grid · ${spec.plywoodThicknessMm}mm ply</span>
+          <span class="section-hint mono">${spec.pipeProfile.id} · ${uLen(spec.gridPitchXMm)} grid · ${spec.ledsPerHole} LED/hole</span>
         </summary>
         <div class="advanced-body">
           <label class="checkbox-field">
@@ -204,6 +213,12 @@ export function renderConfigureStage(container, state, blueprint, handlers) {
           </div>
 
           <div class="field">
+            <label for="adv-leds-per-hole">LEDs per Hole</label>
+            <input id="adv-leds-per-hole" class="input input--mono" type="number" min="0" max="4" step="1"
+              value="${spec.ledsPerHole}" />
+          </div>
+
+          <div class="field">
             <label for="adv-edge-margin">Edge Margin (mm)</label>
             <input id="adv-edge-margin" class="input input--mono" type="number" min="50" max="300" step="10"
               value="${spec.gridEdgeMarginMm}" />
@@ -235,7 +250,7 @@ export function renderConfigureStage(container, state, blueprint, handlers) {
       <!-- Action -->
       <div class="action-bar">
         <span class="section-hint mono">
-          ${spec.sizePreset} (${spec.widthFt}×${spec.heightFt} ft) · ${FRAME_CONFIGS[spec.frameConfig].shortLabel} · ${spec.angleDeg}°
+          ${spec.sizePreset} (${formatDims2D(spec.widthMm, spec.heightMm, unit)}) · ${drillingGrid.actualRows}R×${drillingGrid.actualCols}C · ${drillingGrid.totalHoles} Holes · ${drillingGrid.totalLeds} LEDs
         </span>
         <button id="btn-generate-blueprint" type="button" class="btn btn--primary">
           <span>Generate Blueprint</span>
@@ -289,6 +304,7 @@ export function renderConfigureStage(container, state, blueprint, handlers) {
   bindAdvNum('adv-height-ft', 'heightFt');
   bindAdvNum('adv-ply-thickness', 'plywoodThicknessMm');
   bindAdvNum('adv-stud-spacing', 'studSpacingMm');
+  bindAdvNum('adv-leds-per-hole', 'ledsPerHole');
   bindAdvNum('adv-edge-margin', 'gridEdgeMarginMm');
   bindAdvNum('adv-hinge-height', 'hingeHeightMm');
   bindAdvNum('adv-winch-height', 'winchHeightMm');

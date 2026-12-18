@@ -5,6 +5,7 @@
  */
 
 import { buildAllViews } from './views.js';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js';
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -348,10 +349,11 @@ function drawTable(page, x, yTop, colWidths, headers, rows, { rowH = 16, fontSiz
 /**
  * Generate a multi-page vector PDF Uint8Array from blueprint & validation data.
  */
-export function generateBlueprintPdfBytes(blueprint, validation) {
+export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm') {
   const { spec, angleGeometry, frame, bom, comparison, panelLayout, drillingGrid } = blueprint;
-  const views = buildAllViews(blueprint);
+  const views = buildAllViews(blueprint, unit);
   const totalPages = 5;
+  const uLen = (mm) => formatLength(mm, unit);
 
   // PAGE 1: Engineering Summary, Angle/Winch Coordinates, Frame Comparison, Validation
   const p1 = new PdfPageCanvas();
@@ -367,22 +369,22 @@ export function generateBlueprintPdfBytes(blueprint, validation) {
     [185, 195],
     ['Parameter', { label: 'Value', mono: true }],
     [
-      ['Wall Size & Envelope', `${spec.sizePreset}: ${spec.widthFt}x${spec.heightFt} ft (${spec.widthMm}x${spec.heightMm} mm)`],
+      ['Wall Size & Envelope', `${spec.sizePreset}: ${formatDims2D(spec.widthMm, spec.heightMm, unit)}`],
       ['Climbing Surface Area', `${spec.areaSqFt} sq ft (${spec.areaSqM} m2)`],
       ['Selected Frame Mode', spec.frameConfig === 'modular' ? 'Modular (8ft/4ft bolted)' : 'Fixed Perimeter (welded)'],
       ['Steel Section Profile', `${spec.pipeProfile.label} (${spec.pipeKgPerM} kg/m)`],
       ['Plywood Spec & Sheets', `${spec.plywoodThicknessMm} mm BWP | ${panelLayout.totalStockSheets} sheets`],
-      ['Drilling Grid & T-Nuts', `${drillingGrid.totalHoles} holes @ ${spec.gridPitchXMm}x${spec.gridPitchYMm} mm (${spec.gridPattern})`],
+      ['Drilling Grid (Cols x Rows)', `${drillingGrid.actualCols} cols x ${drillingGrid.actualRows} rows (${spec.gridPattern})`],
+      ['Total Holes & RGB LEDs', `${drillingGrid.totalHoles} holes | ${drillingGrid.totalLeds} LEDs (${spec.ledsPerHole}/hole)`],
       ['Wall Overhang Angle', `${angleGeometry.angleDeg} deg from vertical`],
-      ['Overhang Projection / Top H', `${angleGeometry.overhangProjectionMm} mm / ${angleGeometry.wallTopHeightMm} mm`],
-      ['Hinge Pivot (X, Y)', `(${angleGeometry.hinge.x}, ${angleGeometry.hinge.y}) mm`],
-      ['Upper Sheave Anchor (X, Y)', `(${angleGeometry.sheave.x}, ${angleGeometry.sheave.y}) mm`],
-      ['Manual Hand Winch (X, Y)', `(${angleGeometry.winch.x}, ${angleGeometry.winch.y}) mm (on support)`],
-      ['Cable Span / Total Rope', `${angleGeometry.cableSpanMm} mm / ${angleGeometry.cableTotalM} m (incl. wrap)`],
-      ['Mechanical Lock Strut Len', `${angleGeometry.lockStrutMm} mm (pin-indexed safety lock)`],
-      ['Geom. Tension Factor (T/W)', `${angleGeometry.tensionRatio} (prelim. static moment ratio)`]
+      ['Overhang Projection / Top H', `${uLen(angleGeometry.overhangProjectionMm)} / ${uLen(angleGeometry.wallTopHeightMm)}`],
+      ['Hinge Pivot (X, Y)', formatCoordPair(angleGeometry.hinge.x, angleGeometry.hinge.y, unit)],
+      ['Upper Sheave Anchor (X, Y)', formatCoordPair(angleGeometry.sheave.x, angleGeometry.sheave.y, unit)],
+      ['Manual Hand Winch (X, Y)', `${formatCoordPair(angleGeometry.winch.x, angleGeometry.winch.y, unit)}`],
+      ['Cable Span / Total Rope', `${uLen(angleGeometry.cableSpanMm)} / ${uLen(angleGeometry.cableTotalMm)}`],
+      ['Mechanical Lock Strut Len', `${uLen(angleGeometry.lockStrutMm)} (pin-indexed)`]
     ],
-    { rowH: 15, fontSize: 7.4 }
+    { rowH: 14.5, fontSize: 7.3 }
   );
 
   // Lock pin reference table below
@@ -624,8 +626,8 @@ function assemblePdfBytes(pages) {
   return result;
 }
 
-export function downloadBlueprintPdf(blueprint, validation) {
-  const bytes = generateBlueprintPdfBytes(blueprint, validation);
+export function downloadBlueprintPdf(blueprint, validation, unit = 'mm') {
+  const bytes = generateBlueprintPdfBytes(blueprint, validation, unit);
   const blob = new Blob([bytes], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const { spec } = blueprint;

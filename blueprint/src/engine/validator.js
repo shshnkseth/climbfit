@@ -149,14 +149,16 @@ export function validateBlueprint(blueprint) {
 
   const plyBomItem = bom.items.find((i) => i.key === 'plywood_sheet');
   const tnutBomItem = bom.items.find((i) => i.key === 'tnut_set');
+  const ledBomItem = bom.items.find((i) => i.key === 'led_node');
   pushCheck(
     'mat-bom-counts',
     'Material Totals',
-    'BOM plywood & T-nut quantities match layout engines',
-    Boolean(plyBomItem && tnutBomItem) &&
+    'BOM plywood, T-nut & LED quantities match layout engines',
+    Boolean(plyBomItem && tnutBomItem && ledBomItem) &&
       plyBomItem.qty === panelLayout.totalStockSheets &&
-      tnutBomItem.qty === drillingGrid.totalHoles,
-    `${plyBomItem?.qty ?? 0} sheets, ${tnutBomItem?.qty ?? 0} T-nuts`
+      tnutBomItem.qty === drillingGrid.totalHoles &&
+      ledBomItem.qty === drillingGrid.totalLeds,
+    `${plyBomItem?.qty ?? 0} sheets, ${tnutBomItem?.qty ?? 0} T-nuts, ${ledBomItem?.qty ?? 0} LEDs`
   );
 
   const sumLines = roundTo(bom.items.reduce((s, i) => s + i.qty * i.unitPriceInr, 0), 2);

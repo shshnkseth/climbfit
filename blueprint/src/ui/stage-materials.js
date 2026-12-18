@@ -1,4 +1,5 @@
 import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js';
+import { formatDims2D, formatLength } from '../engine/units.js';
 import { ICONS } from './icons.js';
 
 function formatInr(val) {
@@ -9,7 +10,8 @@ function formatInr(val) {
 }
 
 export function renderMaterialsStage(container, state, blueprint, validation, handlers) {
-  const { spec, bom, comparison, frame } = blueprint;
+  const { spec, bom, comparison, frame, drillingGrid } = blueprint;
+  const unit = state.unit || 'mm';
   const activeIsModular = spec.frameConfig === 'modular';
 
   container.innerHTML = `
@@ -27,6 +29,11 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
           <div class="kpi-card__sub">Editable INR rates · saved locally</div>
         </div>
         <div class="kpi-card">
+          <div class="kpi-card__label">${ICONS.drilling()} Holes &amp; LEDs</div>
+          <div class="kpi-card__value">${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}</div>
+          <div class="kpi-card__sub">${drillingGrid.actualRows} rows × ${drillingGrid.actualCols} cols</div>
+        </div>
+        <div class="kpi-card">
           <div class="kpi-card__label">${ICONS.panels()} Total Est. Weight</div>
           <div class="kpi-card__value">${bom.totalWeightKg.toFixed(1)} kg</div>
           <div class="kpi-card__sub">Steel ${frame.totalPipeWeightKg} kg + Ply/Hw</div>
@@ -34,7 +41,7 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
         <div class="kpi-card">
           <div class="kpi-card__label">${activeIsModular ? ICONS.modular() : ICONS.fixedFrame()} Active Frame</div>
           <div class="kpi-card__value">${activeIsModular ? 'Modular' : 'Fixed'}</div>
-          <div class="kpi-card__sub">${frame.sectionsCount} section(s) · ${frame.totalPipeLengthM} m pipe</div>
+          <div class="kpi-card__sub">${frame.sectionsCount} sec · ${formatLength(frame.totalPipeLengthMm, unit)} pipe</div>
         </div>
       </div>
 
@@ -44,7 +51,7 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
           <div class="section-title-row">
             ${ICONS.bom()}
             <h2 class="section-title">Bill of Materials</h2>
-            <span class="section-hint mono">· ${spec.sizePreset} (${spec.widthFt}×${spec.heightFt} ft)</span>
+            <span class="section-hint mono">· ${spec.sizePreset} (${formatDims2D(spec.widthMm, spec.heightMm, unit)})</span>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button id="btn-reset-prices" type="button" class="btn btn--ghost btn--sm">${ICONS.reset()}<span>Reset Rates</span></button>
@@ -133,8 +140,8 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
               <tbody>
                 <tr>
                   <td>Pipe Length</td>
-                  <td class="num-col ${activeIsModular ? 'highlight-cell' : ''}">${comparison.modular.pipeLengthM} m (${comparison.modular.stockPipes6m}×6m)</td>
-                  <td class="num-col ${!activeIsModular ? 'highlight-cell' : ''}">${comparison.fixed.pipeLengthM} m (${comparison.fixed.stockPipes6m}×6m)</td>
+                  <td class="num-col ${activeIsModular ? 'highlight-cell' : ''}">${formatLength(comparison.modular.pipeLengthM * 1000, unit)} (${comparison.modular.stockPipes6m}×6m)</td>
+                  <td class="num-col ${!activeIsModular ? 'highlight-cell' : ''}">${formatLength(comparison.fixed.pipeLengthM * 1000, unit)} (${comparison.fixed.stockPipes6m}×6m)</td>
                 </tr>
                 <tr>
                   <td>Pipe Weight</td>
@@ -238,7 +245,7 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
 
   container.querySelector('#btn-export-pdf').addEventListener('click', () => {
     const latest = handlers.getLatest();
-    const filename = downloadBlueprintPdf(latest.blueprint, latest.validation);
+    const filename = downloadBlueprintPdf(latest.blueprint, latest.validation, state.unit);
     const fb = container.querySelector('#pdf-export-feedback');
     if (fb) fb.textContent = `Downloaded ${filename}`;
   });

@@ -77,6 +77,7 @@ export function resolveConfig(rawConfig = {}) {
     gridEdgeMarginMm: clampNumber(adv.gridEdgeMarginMm, 50, 300, 100),
     seamClearanceMm: clampNumber(adv.seamClearanceMm, 15, 80, 35),
     gridPattern: adv.gridPattern === 'staggered' ? 'staggered' : 'square',
+    ledsPerHole: clampNumber(adv.ledsPerHole, 0, 4, 1),
     hingeHeightMm: clampNumber(adv.hingeHeightMm, 100, 1000, 300),
     hingeOffsetXMm: clampNumber(adv.hingeOffsetXMm, 120, 800, 250),
     sheaveHeightAboveWallMm: clampNumber(adv.sheaveHeightAboveWallMm, 100, 1200, 250),
@@ -332,10 +333,18 @@ export function calculateDrillingGrid(spec, panelLayout) {
     }
   }
 
+  const uniqueRows = new Set(holes.map((h) => h.row)).size;
+  const uniqueCols = new Set(holes.map((h) => h.col)).size;
+  const totalLeds = holes.length * spec.ledsPerHole;
+
   return {
     holes,
     skippedNearSeam,
     totalHoles: holes.length,
+    totalLeds,
+    ledsPerHole: spec.ledsPerHole,
+    actualRows: uniqueRows,
+    actualCols: uniqueCols,
     nominalRows: rows,
     nominalCols: cols,
     actualStartXMm: roundTo(startX, 1),
@@ -850,10 +859,18 @@ export function buildBOM(spec, frame, panelLayout, drillingGrid, angleGeo, unitP
     {
       key: 'tnut_set',
       material: 'M10 4-Prong Zinc T-Nuts (Drilling Grid)',
-      note: `${drillingGrid.totalHoles} grid holes @ ${spec.gridPitchXMm}×${spec.gridPitchYMm} mm`,
+      note: `${drillingGrid.actualCols} cols × ${drillingGrid.actualRows} rows (${drillingGrid.totalHoles} holes)`,
       qty: drillingGrid.totalHoles,
       unit: 'nos',
       weightKg: roundTo(drillingGrid.totalHoles * 0.012, 2)
+    },
+    {
+      key: 'led_node',
+      material: 'Addressable RGB LED Nodes & Harness',
+      note: `${spec.ledsPerHole} LED/hole × ${drillingGrid.totalHoles} holes`,
+      qty: drillingGrid.totalLeds,
+      unit: 'nos',
+      weightKg: roundTo(drillingGrid.totalLeds * 0.006, 2)
     },
     {
       key: 'ply_screw_nos',

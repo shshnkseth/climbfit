@@ -345,7 +345,7 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
     el(
       'text',
       { x: dividers[1] + 12, y: barY + 31, fill: cAccent, 'font-size': 10, 'font-weight': 600, 'font-family': monoFont },
-      `~1:${invScale} | UNITS: mm`
+      `~1:${invScale} | UNITS: ${meta.unit || 'mm'}`
     )
   );
 

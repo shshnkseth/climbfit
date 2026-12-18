@@ -1,5 +1,6 @@
 import { buildAllViews } from '../drawings/views.js';
 import { BASE_SVG_H, BASE_SVG_W, renderSceneToSvg } from '../drawings/svg-renderer.js';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js';
 import { ICONS } from './icons.js';
 
 const VIEW_TABS = [
@@ -11,9 +12,10 @@ const VIEW_TABS = [
 ];
 
 export function renderBlueprintStage(container, state, blueprint, validation, handlers) {
-  const { spec, frame, angleGeometry, panelLayout, drillingGrid } = blueprint;
+  const { spec, frame, drillingGrid } = blueprint;
+  const unit = state.unit || 'mm';
   const activeTab = VIEW_TABS.some((t) => t.id === state.blueprintTab) ? state.blueprintTab : 'front';
-  const scenes = buildAllViews(blueprint);
+  const scenes = buildAllViews(blueprint, unit);
   const activeScene = scenes[activeTab];
 
   container.innerHTML = `
@@ -48,19 +50,19 @@ export function renderBlueprintStage(container, state, blueprint, validation, ha
       </div>
 
       <aside class="blueprint-rail">
-        ${renderTabHighlightKpis(activeTab, blueprint)}
+        ${renderTabHighlightKpis(activeTab, blueprint, unit)}
 
         <div class="rail-block">
-          <h3 class="rail-title">${ICONS.dimensions()} Envelope</h3>
+          <h3 class="rail-title">${ICONS.dimensions()} Wall &amp; Matrix</h3>
           <div class="spec-list">
-            <div class="spec-row"><span>Wall</span><span>${spec.sizePreset} · ${spec.widthFt}×${spec.heightFt} ft</span></div>
-            <div class="spec-row"><span>Frame</span><span>${frame.type === 'modular' ? 'Modular' : 'Fixed Perimeter'}</span></div>
-            <div class="spec-row"><span>Section</span><span>${spec.pipeProfile.id} mm</span></div>
-            <div class="spec-row"><span>Angle</span><span>${spec.angleDeg}° overhang</span></div>
+            <div class="spec-row"><span>Size (${spec.sizePreset})</span><span>${formatDims2D(spec.widthMm, spec.heightMm, unit)}</span></div>
+            <div class="spec-row"><span>Grid (R × C)</span><span>${drillingGrid.actualRows} rows × ${drillingGrid.actualCols} cols</span></div>
+            <div class="spec-row"><span>Holes / LEDs</span><span>${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}</span></div>
+            <div class="spec-row"><span>Frame</span><span>${frame.type === 'modular' ? 'Modular' : 'Fixed'} · ${spec.angleDeg}°</span></div>
           </div>
         </div>
 
-        ${renderTabSpecificDetail(activeTab, blueprint)}
+        ${renderTabSpecificDetail(activeTab, blueprint, unit)}
 
         <div class="rail-block">
           <details class="validation-details">
@@ -102,7 +104,8 @@ export function renderBlueprintStage(container, state, blueprint, validation, ha
   const svgEl = container.querySelector('#blueprint-svg');
   renderSceneToSvg(svgEl, activeScene, {
     theme: state.theme,
-    configSummary: `${spec.sizePreset} ${spec.widthFt}×${spec.heightFt}ft | ${
+    unit,
+    configSummary: `${spec.sizePreset} ${formatDims2D(spec.widthMm, spec.heightMm, unit)} | ${
       frame.type === 'modular' ? 'Modular' : 'Fixed'
     } | ${spec.angleDeg}°`
   });
@@ -182,23 +185,24 @@ export function renderBlueprintStage(container, state, blueprint, validation, ha
   container.querySelector('#btn-back-configure').addEventListener('click', () => handlers.goToStage('configure'));
 }
 
-function renderTabHighlightKpis(tabId, blueprint) {
+function renderTabHighlightKpis(tabId, blueprint, unit) {
   const { spec, frame, angleGeometry, panelLayout, drillingGrid } = blueprint;
+  const uLen = (mm) => formatLength(mm, unit);
   let cards = [];
 
   if (tabId === 'rear') {
     cards = [
-      { label: 'Pipe Length', value: `${frame.totalPipeLengthM} m`, accent: true },
+      { label: 'Pipe Length', value: uLen(frame.totalPipeLengthMm), accent: true },
       { label: 'Pipe Weight', value: `${frame.totalPipeWeightKg} kg` },
       { label: '6m Stock', value: `${frame.stockPipes6m} nos` },
       { label: 'Seam Bolts', value: `${frame.joiningBoltsCount}` }
     ];
   } else if (tabId === 'side') {
     cards = [
-      { label: 'Overhang', value: `${angleGeometry.overhangProjectionMm} mm`, accent: true },
-      { label: 'Cable Span', value: `${angleGeometry.cableSpanMm} mm` },
-      { label: 'Total Rope', value: `${angleGeometry.cableTotalM} m` },
-      { label: 'Lock Strut', value: `${angleGeometry.lockStrutMm} mm` }
+      { label: 'Overhang', value: uLen(angleGeometry.overhangProjectionMm), accent: true },
+      { label: 'Cable Span', value: uLen(angleGeometry.cableSpanMm) },
+      { label: 'Total Rope', value: uLen(angleGeometry.cableTotalMm) },
+      { label: 'Lock Strut', value: uLen(angleGeometry.lockStrutMm) }
     ];
   } else if (tabId === 'panels') {
     cards = [
@@ -209,17 +213,17 @@ function renderTabHighlightKpis(tabId, blueprint) {
     ];
   } else if (tabId === 'drilling') {
     cards = [
-      { label: 'Total T-Nuts', value: `${drillingGrid.totalHoles}`, accent: true },
-      { label: 'Pitch', value: `${spec.gridPitchXMm}×${spec.gridPitchYMm}` },
-      { label: 'Edge Margin', value: `${spec.gridEdgeMarginMm} mm` },
-      { label: 'Filtered', value: `${drillingGrid.skippedNearSeam.length} pts` }
+      { label: 'Rows × Cols', value: `${drillingGrid.actualRows} × ${drillingGrid.actualCols}`, accent: true },
+      { label: 'Total Holes', value: `${drillingGrid.totalHoles}` },
+      { label: 'Total LEDs', value: `${drillingGrid.totalLeds}` },
+      { label: 'Pitch', value: formatDims2D(spec.gridPitchXMm, spec.gridPitchYMm, unit) }
     ];
   } else {
     cards = [
-      { label: 'Surface Area', value: `${spec.areaSqFt} sq ft`, accent: true },
-      { label: 'Proj. Top H', value: `${angleGeometry.wallTopHeightMm} mm` },
-      { label: 'Sheets', value: `${panelLayout.totalStockSheets} nos` },
-      { label: 'T-Nut Grid', value: `${drillingGrid.totalHoles} holes` }
+      { label: 'Rows × Cols', value: `${drillingGrid.actualRows} × ${drillingGrid.actualCols}`, accent: true },
+      { label: 'Holes / LEDs', value: `${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}` },
+      { label: 'Area', value: formatArea(spec.widthMm * spec.heightMm, unit) },
+      { label: 'Proj. Top H', value: uLen(angleGeometry.wallTopHeightMm) }
     ];
   }
 
@@ -241,27 +245,28 @@ function renderTabHighlightKpis(tabId, blueprint) {
   `;
 }
 
-function renderTabSpecificDetail(tabId, blueprint) {
+function renderTabSpecificDetail(tabId, blueprint, unit) {
   const { spec, frame, angleGeometry, drillingGrid } = blueprint;
+  const uLen = (mm) => formatLength(mm, unit);
 
   if (tabId === 'rear') {
     return `
       <div class="rail-block">
-        <h3 class="rail-title">${ICONS.rear()} Cut Schedule</h3>
+        <h3 class="rail-title">${ICONS.rear()} Cut Schedule (${unit})</h3>
         ${frame.moduleSchedules
           .map(
             (s) => `
               <div style="background:var(--bg-shell); border:1px solid var(--border-subtle); padding:7px 8px; margin-bottom:6px; font-size:11px;">
                 <div style="font-weight:600; display:flex; justify-content:space-between; margin-bottom:3px;">
-                  <span>${s.typeLabel} × ${s.moduleCount}</span>
-                  <span class="mono">${s.pipeLengthPerModuleM} m ea</span>
+                  <span>${formatDims2D(s.widthMm, s.heightMm, unit)} × ${s.moduleCount}</span>
+                  <span class="mono">${uLen(s.pipeLengthPerModuleM * 1000)} ea</span>
                 </div>
                 ${s.cutList
                   .map(
                     (c) => `
                       <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); color:var(--text-secondary);">
                         <span>${c.role}</span>
-                        <span>${c.qtyPerModule}×${c.cutLengthMm}</span>
+                        <span>${c.qtyPerModule}×${formatLength(c.cutLengthMm, unit, { withUnit: false })}</span>
                       </div>
                     `
                   )
@@ -279,9 +284,9 @@ function renderTabSpecificDetail(tabId, blueprint) {
       <div class="rail-block">
         <h3 class="rail-title">${ICONS.side()} Winch &amp; Lock Coords</h3>
         <div class="spec-list">
-          <div class="spec-row"><span>Hinge (X, Y)</span><span>${angleGeometry.hinge.x}, ${angleGeometry.hinge.y}</span></div>
-          <div class="spec-row"><span>Sheave (X, Y)</span><span>${angleGeometry.sheave.x}, ${angleGeometry.sheave.y}</span></div>
-          <div class="spec-row"><span>Winch (X, Y)</span><span>${angleGeometry.winch.x}, ${angleGeometry.winch.y}</span></div>
+          <div class="spec-row"><span>Hinge</span><span>${formatCoordPair(angleGeometry.hinge.x, angleGeometry.hinge.y, unit)}</span></div>
+          <div class="spec-row"><span>Sheave</span><span>${formatCoordPair(angleGeometry.sheave.x, angleGeometry.sheave.y, unit)}</span></div>
+          <div class="spec-row"><span>Winch</span><span>${formatCoordPair(angleGeometry.winch.x, angleGeometry.winch.y, unit)}</span></div>
           <div class="spec-row"><span>Geom. T/W</span><span>${angleGeometry.tensionRatio}</span></div>
         </div>
       </div>
@@ -291,11 +296,12 @@ function renderTabSpecificDetail(tabId, blueprint) {
   if (tabId === 'drilling') {
     return `
       <div class="rail-block">
-        <h3 class="rail-title">${ICONS.drilling()} Matrix Origin</h3>
+        <h3 class="rail-title">${ICONS.drilling()} Matrix Spec</h3>
         <div class="spec-list">
           <div class="spec-row"><span>Pattern</span><span>${spec.gridPattern}</span></div>
-          <div class="spec-row"><span>First Hole</span><span>(${drillingGrid.actualStartXMm}, ${drillingGrid.actualStartYMm})</span></div>
-          <div class="spec-row"><span>Seam Clear</span><span>≥ ${spec.seamClearanceMm} mm</span></div>
+          <div class="spec-row"><span>First Hole</span><span>${formatCoordPair(drillingGrid.actualStartXMm, drillingGrid.actualStartYMm, unit)}</span></div>
+          <div class="spec-row"><span>Edge Margin</span><span>${uLen(spec.gridEdgeMarginMm)}</span></div>
+          <div class="spec-row"><span>Filtered</span><span>${drillingGrid.skippedNearSeam.length} pts</span></div>
         </div>
       </div>
     `;

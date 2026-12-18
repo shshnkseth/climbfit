@@ -1,17 +1,21 @@
 import { DrawingScene } from './primitives.js';
 import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js';
 import { roundTo } from '../engine/calculator.js';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
  */
-export function buildFrontView(blueprint) {
+export function buildFrontView(blueprint, unit = 'mm') {
   const { spec, panelLayout, drillingGrid, angleGeometry } = blueprint;
   const { widthMm, heightMm, hingeHeightMm } = spec;
+  const uLen = (mm) => formatLength(mm, unit);
+  const uNum = (mm) => formatLength(mm, unit, { withUnit: false });
+
   const scene = new DrawingScene({
     id: 'front',
     title: 'FRONT ELEVATION — CLIMBING SURFACE',
-    subtitle: `${spec.widthFt}×${spec.heightFt} ft (${widthMm} × ${heightMm} mm) @ ${spec.angleDeg}° overhang`,
+    subtitle: `${formatDims2D(widthMm, heightMm, unit)} | ${drillingGrid.actualCols} cols × ${drillingGrid.actualRows} rows | ${drillingGrid.totalHoles} holes / ${drillingGrid.totalLeds} LEDs`,
     scaleNote: 'TRUE FACE DIMENSIONS (INCLINED PLANE)'
   });
 
@@ -20,7 +24,7 @@ export function buildFrontView(blueprint) {
     stroke: '#525252',
     width: 1.6
   });
-  scene.text(-330, -hingeHeightMm + 35, 'FLOOR DATUM (0 mm)', {
+  scene.text(-330, -hingeHeightMm + 35, `FLOOR DATUM (0 ${unit})`, {
     color: '#525252',
     size: 9,
     align: 'left',
@@ -63,7 +67,7 @@ export function buildFrontView(blueprint) {
     scene.line(0, sy, widthMm, sy, { stroke: '#525252', width: 1.0, dash: '6 4' });
   }
 
-  // T-nut hold grid preview dots
+  // T-nut hold + LED preview dots
   for (const hole of drillingGrid.holes) {
     scene.circle(hole.x, hole.y, 12, {
       fill: '#d0e2ff',
@@ -84,16 +88,16 @@ export function buildFrontView(blueprint) {
   });
 
   // Dimensions
-  scene.dimension(0, heightMm, widthMm, heightMm, 260, `W = ${widthMm} mm (${spec.widthFt} ft)`);
-  scene.dimension(0, 0, 0, heightMm, 280, `FACE L = ${heightMm} mm (${spec.heightFt} ft)`);
-  scene.dimension(0, -hingeHeightMm, 0, 0, 280, `BASE ${hingeHeightMm}`);
+  scene.dimension(0, heightMm, widthMm, heightMm, 260, `W = ${uLen(widthMm)}`);
+  scene.dimension(0, 0, 0, heightMm, 280, `FACE L = ${uLen(heightMm)}`);
+  scene.dimension(0, -hingeHeightMm, 0, 0, 280, `BASE ${uNum(hingeHeightMm)}`);
   scene.dimension(
     widthMm,
     0,
     widthMm,
     heightMm,
     -260,
-    `PROJ. H = ${roundTo(angleGeometry.wallTopHeightMm - hingeHeightMm, 0)} mm @ ${spec.angleDeg}°`
+    `PROJ. H = ${uLen(angleGeometry.wallTopHeightMm - hingeHeightMm)} @ ${spec.angleDeg}°`
   );
 
   return scene;
@@ -102,17 +106,18 @@ export function buildFrontView(blueprint) {
 /**
  * 2. REAR VIEW: Structural steel frame (Modular vs Fixed Perimeter).
  */
-export function buildRearView(blueprint) {
-  const { spec, frame, angleGeometry } = blueprint;
+export function buildRearView(blueprint, unit = 'mm') {
+  const { spec, frame } = blueprint;
   const { widthMm, heightMm } = spec;
   const isModular = frame.type === 'modular';
+  const uLen = (mm) => formatLength(mm, unit);
 
   const scene = new DrawingScene({
     id: 'rear',
     title: isModular
       ? 'REAR STRUCTURAL FRAME — MODULAR (8-FT / 4-FT)'
       : 'REAR STRUCTURAL FRAME — FIXED PERIMETER',
-    subtitle: `${spec.pipeProfile.label} | ${frame.sectionsCount} section(s) | ${frame.totalPipeLengthM} m total pipe`,
+    subtitle: `${spec.pipeProfile.label} | ${frame.sectionsCount} section(s) | ${uLen(frame.totalPipeLengthMm)} pipe`,
     scaleNote: 'REAR ELEVATION LOOKING AT STEEL STRUCTURE'
   });
 
@@ -137,7 +142,6 @@ export function buildRearView(blueprint) {
   }
 
   if (isModular) {
-    // Module boundaries, module IDs, and bolted seam callouts
     for (const mod of frame.modules) {
       scene.rect(mod.x + 12, mod.y + 12, mod.widthMm - 24, mod.heightMm - 24, {
         fill: 'none',
@@ -152,15 +156,15 @@ export function buildRearView(blueprint) {
         stroke: '#0f62fe',
         width: 1.0
       });
-      scene.text(cx, cy + 32, `${mod.id} (${mod.typeLabel})`, {
+      scene.text(cx, cy + 32, `${mod.id} (${formatDims2D(mod.widthMm, mod.heightMm, unit)})`, {
         color: '#0f62fe',
-        size: 10.5,
+        size: 10,
         align: 'center',
         baseline: 'middle',
         bold: true,
         mono: true
       });
-      scene.text(cx, cy - 42, `${roundTo(mod.pipeLengthMm / 1000, 1)} m | ${mod.pipeWeightKg} kg`, {
+      scene.text(cx, cy - 42, `${uLen(mod.pipeLengthMm)} | ${mod.pipeWeightKg} kg`, {
         color: '#525252',
         size: 8.5,
         align: 'center',
@@ -169,7 +173,6 @@ export function buildRearView(blueprint) {
       });
     }
 
-    // Bolted module-to-module seam bolts
     for (const seam of frame.seams) {
       if (seam.orientation === 'vertical') {
         for (let i = 1; i <= seam.boltCount; i += 1) {
@@ -184,7 +187,6 @@ export function buildRearView(blueprint) {
       }
     }
   } else {
-    // Fixed perimeter annotation badge
     const cx = widthMm / 2;
     const cy = heightMm / 2;
     scene.rect(cx - 420, cy - 95, 840, 190, {
@@ -200,7 +202,7 @@ export function buildRearView(blueprint) {
       bold: true,
       mono: true
     });
-    scene.text(cx, cy - 38, `${frame.totalPipeLengthM} m total pipe | ${frame.totalPipeWeightKg} kg`, {
+    scene.text(cx, cy - 38, `${uLen(frame.totalPipeLengthMm)} pipe | ${frame.totalPipeWeightKg} kg`, {
       color: '#525252',
       size: 8.5,
       align: 'center',
@@ -237,18 +239,16 @@ export function buildRearView(blueprint) {
     });
   }
 
-  // Overall and module/bay dimensions
-  scene.dimension(0, heightMm, widthMm, heightMm, 250, `OVERALL WIDTH = ${widthMm} mm`);
-  scene.dimension(0, 0, 0, heightMm, 270, `OVERALL HEIGHT = ${heightMm} mm`);
+  scene.dimension(0, heightMm, widthMm, heightMm, 250, `W = ${uLen(widthMm)}`);
+  scene.dimension(0, 0, 0, heightMm, 270, `H = ${uLen(heightMm)}`);
 
   if (isModular) {
-    // Show first row module widths along bottom
     const bottomModules = frame.modules.filter((m) => m.row === 0);
     for (const m of bottomModules) {
-      scene.dimension(m.x, 0, m.x + m.widthMm, 0, -230, `${m.widthMm} (${roundTo(m.widthMm / 305, 1)} ft)`);
+      scene.dimension(m.x, 0, m.x + m.widthMm, 0, -230, `${uLen(m.widthMm)}`);
     }
   } else {
-    scene.dimension(0, 0, Math.min(spec.studSpacingMm, widthMm), 0, -230, `STUD PITCH ~${spec.studSpacingMm} mm`);
+    scene.dimension(0, 0, Math.min(spec.studSpacingMm, widthMm), 0, -230, `STUD ~${uLen(spec.studSpacingMm)}`);
   }
 
   return scene;
@@ -257,13 +257,15 @@ export function buildRearView(blueprint) {
 /**
  * 3. SIDE ELEVATION: Wall angle geometry, independent support, winch, cable & locking strut.
  */
-export function buildSideView(blueprint) {
+export function buildSideView(blueprint, unit = 'mm') {
   const { spec, angleGeometry } = blueprint;
   const g = angleGeometry;
+  const uLen = (mm) => formatLength(mm, unit);
+
   const scene = new DrawingScene({
     id: 'side',
     title: `SIDE ELEVATION — ${g.angleDeg}° OVERHANG & WINCH GEOMETRY`,
-    subtitle: `Cable span: ${g.cableSpanMm} mm | Total rope: ${g.cableTotalM} m | Lock strut: ${g.lockStrutMm} mm`,
+    subtitle: `Cable span: ${uLen(g.cableSpanMm)} | Total rope: ${uLen(g.cableTotalMm)} | Lock strut: ${uLen(g.lockStrutMm)}`,
     scaleNote: 'SIDE SECTION SHOWING INDEPENDENT WINCH SUPPORT & MECHANICAL LOCK'
   });
 
@@ -272,14 +274,14 @@ export function buildSideView(blueprint) {
 
   // Floor line
   scene.line(minX, 0, maxX, 0, { stroke: '#161616', width: 2.0 });
-  scene.text(minX + 40, -110, 'FLOOR LEVEL (Y = 0 mm)', {
+  scene.text(minX + 40, -110, `FLOOR (Y = 0 ${unit})`, {
     color: '#525252',
     size: 9,
     align: 'left',
     mono: true
   });
 
-  // Independent supporting structure (vertical steel column + baseplate + header)
+  // Independent supporting structure
   const colW = 100;
   const colTopY = g.sheave.y + 180;
   scene.rect(-colW, 0, colW, colTopY, {
@@ -287,13 +289,11 @@ export function buildSideView(blueprint) {
     stroke: '#161616',
     width: 1.6
   });
-  // Floor baseplate
   scene.rect(-colW - 120, 0, colW + 220, 28, {
     fill: '#8d8d8d',
     stroke: '#161616',
     width: 1.2
   });
-  // Header bracket at top of support column
   scene.rect(-colW - 20, g.sheave.y - 40, colW + 60, 80, {
     fill: '#c6c6c6',
     stroke: '#161616',
@@ -314,10 +314,8 @@ export function buildSideView(blueprint) {
     width: 1.2
   });
 
-  // Tilted climbing wall frame (rear steel section + front plywood)
+  // Tilted climbing wall frame
   const thetaRad = g.thetaRad;
-  const ux = Math.sin(thetaRad);
-  const uy = Math.cos(thetaRad);
   const nx = Math.cos(thetaRad);
   const ny = -Math.sin(thetaRad);
   const frameD = spec.pipeProfile.depthMm;
@@ -333,7 +331,6 @@ export function buildSideView(blueprint) {
     y: g.hinge.y + frameD * ny
   };
 
-  // Steel frame polygon
   scene.polygon(
     [
       [steelRearBot.x, steelRearBot.y],
@@ -344,7 +341,6 @@ export function buildSideView(blueprint) {
     { fill: '#c6c6c6', stroke: '#161616', width: 1.6 }
   );
 
-  // Plywood face polygon
   scene.polygon(
     [
       [steelFrontBot.x, steelFrontBot.y],
@@ -355,7 +351,7 @@ export function buildSideView(blueprint) {
     { fill: '#fff8e1', stroke: '#161616', width: 1.5 }
   );
 
-  // Vertical reference line from hinge (0 deg) + overhang angle arc
+  // Vertical reference line + angle arc
   const refLen = Math.min(spec.heightMm * 0.65, 2200);
   scene.line(g.hinge.x, g.hinge.y, g.hinge.x, g.hinge.y + refLen, {
     stroke: '#0f62fe',
@@ -371,7 +367,6 @@ export function buildSideView(blueprint) {
 
   if (g.angleDeg > 0) {
     const arcR = 900;
-    // Standard trig angles: 90 deg is vertical up; tilted forward by theta -> 90 - theta
     scene.arc(g.hinge.x, g.hinge.y, arcR, 90 - g.angleDeg, 90, {
       stroke: '#0f62fe',
       width: 1.5
@@ -391,9 +386,8 @@ export function buildSideView(blueprint) {
     );
   }
 
-  // Hinge circle
   scene.circle(g.hinge.x, g.hinge.y, 40, { fill: '#ffffff', stroke: '#da1e28', width: 2.0 });
-  scene.text(g.hinge.x + 80, g.hinge.y - 70, `HINGE (${g.hinge.x}, ${g.hinge.y})`, {
+  scene.text(g.hinge.x + 80, g.hinge.y - 70, `HINGE ${formatCoordPair(g.hinge.x, g.hinge.y, unit)}`, {
     color: '#da1e28',
     size: 8.5,
     align: 'left',
@@ -410,7 +404,7 @@ export function buildSideView(blueprint) {
   scene.circle(g.lockWall.x, g.lockWall.y, 32, { fill: '#defbe6', stroke: '#198038', width: 1.5 });
   const lockMidX = (g.lockBase.x + g.lockWall.x) / 2;
   const lockMidY = (g.lockBase.y + g.lockWall.y) / 2;
-  scene.text(lockMidX, lockMidY - 120, `MECHANICAL LOCK STRUT (${g.lockStrutMm} mm)`, {
+  scene.text(lockMidX, lockMidY - 120, `LOCK STRUT (${uLen(g.lockStrutMm)})`, {
     color: '#198038',
     size: 8.5,
     align: 'center',
@@ -418,7 +412,7 @@ export function buildSideView(blueprint) {
     mono: true
   });
 
-  // Wire rope cable: attach -> sheave -> winch
+  // Wire rope cable
   scene.line(g.attach.x, g.attach.y, g.sheave.x, g.sheave.y, {
     stroke: '#da1e28',
     width: 2.0,
@@ -430,10 +424,9 @@ export function buildSideView(blueprint) {
     dash: '8 3'
   });
 
-  // Upper sheave pulley
   scene.circle(g.sheave.x, g.sheave.y, 65, { fill: '#fff1f1', stroke: '#da1e28', width: 1.8 });
   scene.circle(g.sheave.x, g.sheave.y, 16, { fill: '#161616', stroke: '#161616', width: 1.0 });
-  scene.text(g.sheave.x + 110, g.sheave.y + 40, `SHEAVE (${g.sheave.x}, ${g.sheave.y})`, {
+  scene.text(g.sheave.x + 110, g.sheave.y + 40, `SHEAVE ${formatCoordPair(g.sheave.x, g.sheave.y, unit)}`, {
     color: '#da1e28',
     size: 8.5,
     align: 'left',
@@ -441,11 +434,10 @@ export function buildSideView(blueprint) {
     bold: true
   });
 
-  // Cable attachment lug
   scene.circle(g.attach.x, g.attach.y, 30, { fill: '#da1e28', stroke: '#161616', width: 1.2 });
   const cableMidX = (g.attach.x + g.sheave.x) / 2;
   const cableMidY = (g.attach.y + g.sheave.y) / 2;
-  scene.text(cableMidX, cableMidY + 130, `CABLE SPAN = ${g.cableSpanMm} mm`, {
+  scene.text(cableMidX, cableMidY + 130, `CABLE SPAN = ${uLen(g.cableSpanMm)}`, {
     color: '#da1e28',
     size: 8.5,
     align: 'center',
@@ -453,7 +445,7 @@ export function buildSideView(blueprint) {
     mono: true
   });
 
-  // Manual hand winch on independent support structure
+  // Manual hand winch
   scene.rect(g.winch.x - 160, g.winch.y - 110, 160, 220, {
     fill: '#ffffff',
     stroke: '#161616',
@@ -461,7 +453,7 @@ export function buildSideView(blueprint) {
   });
   scene.circle(g.winch.x - 50, g.winch.y, 55, { fill: '#f4f4f4', stroke: '#161616', width: 1.4 });
   scene.line(g.winch.x - 50, g.winch.y, g.winch.x - 190, g.winch.y + 110, { stroke: '#161616', width: 2.2 });
-  scene.text(g.winch.x - 180, g.winch.y - 160, `MANUAL HAND WINCH\n(Y = ${g.winch.y} mm)`, {
+  scene.text(g.winch.x - 180, g.winch.y - 160, `MANUAL WINCH\n(Y = ${uLen(g.winch.y)})`, {
     color: '#161616',
     size: 8.5,
     align: 'right',
@@ -469,10 +461,10 @@ export function buildSideView(blueprint) {
     mono: true
   });
 
-  // Key envelope dimensions
-  scene.dimension(0, 0, g.frontTop.x, 0, -250, `OVERHANG PROJ. = ${roundTo(g.frontTop.x, 0)} mm`);
-  scene.dimension(g.frontTop.x, 0, g.frontTop.x, g.wallTopHeightMm, -340, `WALL TOP = ${roundTo(g.wallTopHeightMm, 0)} mm`);
-  scene.dimension(g.hinge.x, g.hinge.y, g.rearTop.x, g.rearTop.y, 260, `FACE L = ${spec.heightMm} mm`);
+  // Dimensions
+  scene.dimension(0, 0, g.frontTop.x, 0, -250, `OVERHANG = ${uLen(g.frontTop.x)}`);
+  scene.dimension(g.frontTop.x, 0, g.frontTop.x, g.wallTopHeightMm, -340, `TOP H = ${uLen(g.wallTopHeightMm)}`);
+  scene.dimension(g.hinge.x, g.hinge.y, g.rearTop.x, g.rearTop.y, 260, `FACE L = ${uLen(spec.heightMm)}`);
 
   return scene;
 }
@@ -480,18 +472,18 @@ export function buildSideView(blueprint) {
 /**
  * 4. PANEL LAYOUT: Plywood sheet placement + 2D stock sheet cutting diagram.
  */
-export function buildPanelLayoutView(blueprint) {
+export function buildPanelLayoutView(blueprint, unit = 'mm') {
   const { spec, panelLayout } = blueprint;
   const { widthMm, heightMm } = spec;
+  const uLen = (mm) => formatLength(mm, unit);
 
   const scene = new DrawingScene({
     id: 'panels',
     title: 'PLYWOOD PANEL LAYOUT & STOCK SHEET NESTING',
-    subtitle: `${panelLayout.totalStockSheets} × (2440×1220 mm) sheets | ${panelLayout.utilizationPct}% utilization | Net ${panelLayout.netPlywoodWeightKg} kg`,
-    scaleNote: 'STANDARD SHEET = 8×4 FT (2440 × 1220 mm)'
+    subtitle: `${panelLayout.totalStockSheets} × (${formatDims2D(SHEET_WIDTH_MM, SHEET_HEIGHT_MM, unit)}) | ${panelLayout.utilizationPct}% used | ${panelLayout.netPlywoodWeightKg} kg`,
+    scaleNote: `STANDARD SHEET = ${formatDims2D(SHEET_WIDTH_MM, SHEET_HEIGHT_MM, unit)}`
   });
 
-  // Wall panels
   for (const p of panelLayout.panels) {
     scene.rect(p.x, p.y, p.widthMm, p.heightMm, {
       fill: p.isFullSheet ? '#edf5ff' : '#fff8e1',
@@ -508,7 +500,7 @@ export function buildPanelLayoutView(blueprint) {
       bold: true,
       mono: true
     });
-    scene.text(cx, cy - 65, `${p.widthMm} × ${p.heightMm} mm`, {
+    scene.text(cx, cy - 65, formatDims2D(p.widthMm, p.heightMm, unit), {
       color: '#525252',
       size: 9,
       align: 'center',
@@ -517,15 +509,14 @@ export function buildPanelLayoutView(blueprint) {
     });
   }
 
-  scene.dimension(0, heightMm, widthMm, heightMm, 230, `WALL WIDTH = ${widthMm} mm`);
-  scene.dimension(0, 0, 0, heightMm, 230, `WALL HEIGHT = ${heightMm} mm`);
+  scene.dimension(0, heightMm, widthMm, heightMm, 230, `W = ${uLen(widthMm)}`);
+  scene.dimension(0, 0, 0, heightMm, 230, `H = ${uLen(heightMm)}`);
 
-  // Stock sheet nesting diagram to the right if there are partial sheets
   if (panelLayout.packedPartialSheets.length > 0) {
     const nestOriginX = widthMm + 650;
-    let cursorY = heightMm - SHEET_HEIGHT_MM;
+    const cursorY = heightMm - SHEET_HEIGHT_MM;
 
-    scene.text(nestOriginX, heightMm + 160, 'CUT PIECE STOCK SHEET NESTING (2440 × 1220 mm)', {
+    scene.text(nestOriginX, heightMm + 160, `CUT NESTING (${formatDims2D(SHEET_WIDTH_MM, SHEET_HEIGHT_MM, unit)})`, {
       color: '#0f62fe',
       size: 9.5,
       align: 'left',
@@ -558,7 +549,7 @@ export function buildPanelLayoutView(blueprint) {
           scene.text(
             nestOriginX + item.x + item.w / 2,
             sy + item.y + item.h / 2,
-            `${item.id}${item.rotated ? ' (90°)' : ''}\n${item.w}×${item.h}`,
+            `${item.id}${item.rotated ? ' (90°)' : ''}\n${formatDims2D(item.w, item.h, unit)}`,
             {
               color: '#161616',
               size: 8.5,
@@ -576,27 +567,27 @@ export function buildPanelLayoutView(blueprint) {
 }
 
 /**
- * 5. DRILLING GRID: T-nut hole matrix with coordinate rulers and seam clearance.
+ * 5. DRILLING GRID: T-nut & LED hole matrix with coordinate rulers, rows/cols, and counts.
  */
-export function buildDrillingGridView(blueprint) {
+export function buildDrillingGridView(blueprint, unit = 'mm') {
   const { spec, panelLayout, drillingGrid } = blueprint;
   const { widthMm, heightMm, gridEdgeMarginMm, seamClearanceMm } = spec;
+  const uLen = (mm) => formatLength(mm, unit);
+  const uNum = (mm) => formatLength(mm, unit, { withUnit: false });
 
   const scene = new DrawingScene({
     id: 'drilling',
-    title: `T-NUT DRILLING GRID (${spec.gridPattern.toUpperCase()})`,
-    subtitle: `${drillingGrid.totalHoles} × Ø${drillingGrid.holeDiameterMm} mm holes | Pitch ${spec.gridPitchXMm}×${spec.gridPitchYMm} mm | Edge margin ${gridEdgeMarginMm} mm`,
-    scaleNote: 'ORIGIN (0,0) AT BOTTOM-LEFT CLIMBING FACE CORNER'
+    title: `DRILLING & LED MATRIX (${drillingGrid.actualCols} COLS × ${drillingGrid.actualRows} ROWS)`,
+    subtitle: `${drillingGrid.totalHoles} Holes · ${drillingGrid.totalLeds} LEDs | Pitch ${formatDims2D(spec.gridPitchXMm, spec.gridPitchYMm, unit)} | Margin ${uLen(gridEdgeMarginMm)}`,
+    scaleNote: `ORIGIN (0,0) AT BOTTOM-LEFT CLIMBING FACE CORNER`
   });
 
-  // Outer wall boundary
   scene.rect(0, 0, widthMm, heightMm, {
     fill: '#ffffff',
     stroke: '#161616',
     width: 1.8
   });
 
-  // Edge margin boundary
   scene.rect(
     gridEdgeMarginMm,
     gridEdgeMarginMm,
@@ -610,7 +601,6 @@ export function buildDrillingGridView(blueprint) {
     }
   );
 
-  // Panel seams + clearance zone indicators
   for (const sx of panelLayout.xSeamsMm) {
     scene.rect(sx - seamClearanceMm, 0, seamClearanceMm * 2, heightMm, {
       fill: '#fff1f1',
@@ -628,7 +618,6 @@ export function buildDrillingGridView(blueprint) {
     scene.line(0, sy, widthMm, sy, { stroke: '#da1e28', width: 1.0, dash: '6 4' });
   }
 
-  // Holes + subtle grid lines for first row/col coordinates
   const xCoords = new Set();
   const yCoords = new Set();
   for (const h of drillingGrid.holes) {
@@ -641,7 +630,6 @@ export function buildDrillingGridView(blueprint) {
     });
   }
 
-  // Coordinate ticks along bottom (X) and left (Y), thinned if very dense
   const sortedX = Array.from(xCoords).sort((a, b) => a - b);
   const sortedY = Array.from(yCoords).sort((a, b) => a - b);
   const xStep = sortedX.length > 16 ? 2 : 1;
@@ -650,7 +638,7 @@ export function buildDrillingGridView(blueprint) {
   sortedX.forEach((x, idx) => {
     if (idx % xStep === 0 || idx === sortedX.length - 1) {
       scene.line(x, 0, x, -90, { stroke: '#525252', width: 0.7 });
-      scene.text(x, -145, `${Math.round(x)}`, {
+      scene.text(x, -145, uNum(x), {
         color: '#525252',
         size: 7.5,
         align: 'center',
@@ -662,7 +650,7 @@ export function buildDrillingGridView(blueprint) {
   sortedY.forEach((y, idx) => {
     if (idx % yStep === 0 || idx === sortedY.length - 1) {
       scene.line(0, y, -90, y, { stroke: '#525252', width: 0.7 });
-      scene.text(-115, y, `${Math.round(y)}`, {
+      scene.text(-115, y, uNum(y), {
         color: '#525252',
         size: 7.5,
         align: 'right',
@@ -672,18 +660,18 @@ export function buildDrillingGridView(blueprint) {
     }
   });
 
-  scene.dimension(0, heightMm, widthMm, heightMm, 230, `W = ${widthMm} mm (${sortedX.length} cols)`);
-  scene.dimension(0, 0, 0, heightMm, 340, `H = ${heightMm} mm (${sortedY.length} rows)`);
+  scene.dimension(0, heightMm, widthMm, heightMm, 230, `W = ${uLen(widthMm)} (${drillingGrid.actualCols} cols)`);
+  scene.dimension(0, 0, 0, heightMm, 340, `H = ${uLen(heightMm)} (${drillingGrid.actualRows} rows)`);
 
   return scene;
 }
 
-export function buildAllViews(blueprint) {
+export function buildAllViews(blueprint, unit = 'mm') {
   return {
-    front: buildFrontView(blueprint),
-    rear: buildRearView(blueprint),
-    side: buildSideView(blueprint),
-    panels: buildPanelLayoutView(blueprint),
-    drilling: buildDrillingGridView(blueprint)
+    front: buildFrontView(blueprint, unit),
+    rear: buildRearView(blueprint, unit),
+    side: buildSideView(blueprint, unit),
+    panels: buildPanelLayoutView(blueprint, unit),
+    drilling: buildDrillingGridView(blueprint, unit)
   };
 }
