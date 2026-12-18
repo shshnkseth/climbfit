@@ -7,7 +7,9 @@
 window.CLIMBFIT_CONFIG = Object.assign({
   // Deployed Google Apps Script Web App URL (from scripts/contact-apps-script.gs)
   formEndpoint: 'https://script.google.com/macros/s/AKfycbwzqQ5hj04VmRedyJKDirngzdf1zesG5DvIyIgEKPxdFqGhdyr9GJcIcOEymXZ-WNT5/exec',
-  // Paste your Google Analytics 4 Measurement ID (e.g. 'G-XXXXXXXXXX')
+  // Google Tag container ID (loaded in HTML <head>)
+  gtmContainerId: 'GTM-5S4N9QNB',
+  // Optional direct GA4 Measurement ID (e.g. 'G-XXXXXXXXXX') if not configured inside GTM
   ga4MeasurementId: ''
 }, window.CLIMBFIT_CONFIG || {});
 
@@ -212,6 +214,8 @@ window.CLIMBFIT_CONFIG = Object.assign({
           window.clarity('upgrade', String(options.upgradeReason));
         }
       }
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push(Object.assign({ event: String(eventName) }, params || {}));
       if (typeof window.gtag === 'function') {
         window.gtag('event', String(eventName), params || {});
       }
@@ -219,18 +223,33 @@ window.CLIMBFIT_CONFIG = Object.assign({
   };
 
   function initClaritySessionTags(ctx) {
-    if (typeof window.clarity !== 'function') return;
     try {
-      window.clarity('set', 'page_name', ctx.pageName);
-      window.clarity('set', 'theme', ctx.theme);
-      window.clarity('set', 'visit_type', ctx.visitCount > 1 ? 'returning' : 'new');
-      window.clarity('set', 'screen_bucket', ctx.screenBucket);
-      if (ctx.utmSource) window.clarity('set', 'utm_source', ctx.utmSource);
-      if (ctx.utmMedium) window.clarity('set', 'utm_medium', ctx.utmMedium);
-      if (ctx.utmCampaign) window.clarity('set', 'utm_campaign', ctx.utmCampaign);
-      if (ctx.referrerDomain) window.clarity('set', 'referrer_domain', ctx.referrerDomain);
-      if (ctx.timezone) window.clarity('set', 'timezone', ctx.timezone);
-      if (ctx.language) window.clarity('set', 'language', ctx.language);
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: 'cf_visitor_context',
+        page_name: ctx.pageName,
+        theme: ctx.theme,
+        visit_type: ctx.visitCount > 1 ? 'returning' : 'new',
+        screen_bucket: ctx.screenBucket,
+        utm_source: ctx.utmSource || '',
+        utm_medium: ctx.utmMedium || '',
+        utm_campaign: ctx.utmCampaign || '',
+        referrer_domain: ctx.referrerDomain || '',
+        timezone: ctx.timezone || '',
+        language: ctx.language || ''
+      });
+      if (typeof window.clarity === 'function') {
+        window.clarity('set', 'page_name', ctx.pageName);
+        window.clarity('set', 'theme', ctx.theme);
+        window.clarity('set', 'visit_type', ctx.visitCount > 1 ? 'returning' : 'new');
+        window.clarity('set', 'screen_bucket', ctx.screenBucket);
+        if (ctx.utmSource) window.clarity('set', 'utm_source', ctx.utmSource);
+        if (ctx.utmMedium) window.clarity('set', 'utm_medium', ctx.utmMedium);
+        if (ctx.utmCampaign) window.clarity('set', 'utm_campaign', ctx.utmCampaign);
+        if (ctx.referrerDomain) window.clarity('set', 'referrer_domain', ctx.referrerDomain);
+        if (ctx.timezone) window.clarity('set', 'timezone', ctx.timezone);
+        if (ctx.language) window.clarity('set', 'language', ctx.language);
+      }
     } catch (_) {}
   }
 
