@@ -4,14 +4,14 @@
  * Route/Game/Animation CRUD, unsaved-change tracking, Global Grid & LED Order, AI Assistant & Toast feedback.
  */
 
-import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=8';
+import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=9';
 import {
   buildLayoutForGrid,
   importFromPurplePrintStorage,
   remapLayoutLedAddresses
-} from '../engine/layouts.js?v=8';
-import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=8';
-import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=8';
+} from '../engine/layouts.js?v=9';
+import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=9';
+import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=9';
 
 const STORAGE_KEY = 'climbfit_intractive_studio_v5';
 
@@ -103,7 +103,10 @@ export function createStudioStore(transport) {
     routes: initialRoutes,
     activeRouteId: initialRoutes.some((r) => r.id === saved?.activeRouteId) ? saved.activeRouteId : initialRoutes[0].id,
     activePatternId: null,
+    patternHoldIds: [],
+    patternColor: '#3b82f6',
     patternCategory: saved?.patternCategory || 'alphabets',
+    customWallPopoverOpen: false,
     games: initialGames,
     activeGameId: initialGames.some((g) => g.id === saved?.activeGameId) ? saved.activeGameId : initialGames[0].id,
     stagedGame: null,
@@ -349,6 +352,11 @@ export function createStudioStore(transport) {
       notify();
     },
 
+    setCustomWallPopover(open) {
+      state.customWallPopoverOpen = Boolean(open);
+      notify();
+    },
+
     setPaintRole(role, color = null) {
       state.paintRole = role;
       if (color) state.activeColor = color;
@@ -416,9 +424,24 @@ export function createStudioStore(transport) {
         ...(brightness !== null ? { brightness } : {})
       }));
       state.activeColor = color;
-      showToast(`Applied ${color} to all holds`, 'success');
+      showToast(color === '#27272e' ? 'Turned off all wall LEDs' : `Applied ${color} to all holds`, 'success');
       notify();
       await syncSelectedHoldsToTransport(layout.holds);
+    },
+
+    async assignHoldsToActiveGame(holdIds) {
+      const target = state.stagedGame || state.games.find((g) => g.id === state.activeGameId);
+      if (!target || !holdIds?.length) return;
+      this.updateGame(target.id, { selectedHolds: [...holdIds] });
+      state.selectedHoldIds = [];
+      showToast(`Assigned ${holdIds.length} holds to ${target.name}`, 'success');
+    },
+
+    clearActiveGameHolds() {
+      const target = state.stagedGame || state.games.find((g) => g.id === state.activeGameId);
+      if (!target) return;
+      this.updateGame(target.id, { selectedHolds: [] });
+      showToast(`Reset ${target.name} to whole wall`, 'info');
     },
 
     async applyPaintToHolds(holdIds, roleOverride = null, colorOverride = null) {
@@ -426,12 +449,12 @@ export function createStudioStore(transport) {
       const role = roleOverride || state.paintRole || 'mid';
       const customColor = colorOverride || state.activeColor || '#3b82f6';
 
-      if (role === 'select' || state.canvasMode === 'select') {
+      if (role === 'select' || state.canvasMode === 'select' || (state.activeStudioSection !== 'route_editor' && role !== 'custom')) {
         this.selectHolds(holdIds, { toggle: holdIds.length === 1 });
         return;
       }
 
-      if (state.viewMode === 'edit' && ['start', 'mid', 'foot', 'finish', 'erase'].includes(role)) {
+      if (state.activeStudioSection === 'route_editor' && ['start', 'mid', 'foot', 'finish', 'erase'].includes(role)) {
         if (role === 'erase') this.removeHoldsFromRoute(holdIds);
         else this.addHoldsToRoute(holdIds, role);
         return;
@@ -681,11 +704,19 @@ export function createStudioStore(transport) {
       const layout = getActiveLayout();
       const holdIds = mapPatternToLayoutHoldIds(pattern, layout);
       state.activePatternId = pattern.id;
-      state.selectedHoldIds = holdIds;
-      state.activeColor = pattern.color || '#3b82f6';
+      state.patternHoldIds = holdIds;
+      state.patternColor = pattern.color || state.patternColor || '#3b82f6';
+      state.selectedHoldIds = [];
+      state.activeColor = state.patternColor;
       state.canvasMode = 'shape';
       notify();
       return holdIds;
+    },
+
+    setPatternColor(color) {
+      state.patternColor = color;
+      state.activeColor = color;
+      notify();
     },
 
     savePatternAsRoute(pattern) {
@@ -696,7 +727,7 @@ export function createStudioStore(transport) {
         selectedHoldIds: holdIds,
         startHoldIds: holdIds.slice(0, 1),
         finishHoldIds: holdIds.slice(-1),
-        color: pattern.color || '#3b82f6',
+        color: state.patternColor || pattern.color || '#3b82f6',
         isDraft: false
       });
       state.dirtyEntityKey = null;

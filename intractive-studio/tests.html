@@ -17,20 +17,20 @@
   <pre id="log"></pre>
 
   <script type="module">
-    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=8';
-    import { StudioTransport } from './src/engine/transport.js?v=8';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=8';
+    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=9';
+    import { StudioTransport } from './src/engine/transport.js?v=9';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=9';
     import {
       validateAndComputeStats,
       generateArduinoCode,
       generateCHeaderCode,
       generateHoldCsv,
       generateProjectJson
-    } from './src/engine/exporters.js?v=8';
-    import { createStudioStore } from './src/state/store.js?v=8';
-    import { HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=8';
-    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=8';
-    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=8';
+    } from './src/engine/exporters.js?v=9';
+    import { createStudioStore } from './src/state/store.js?v=9';
+    import { HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=9';
+    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=9';
+    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=9';
 
     const lines = [];
     let total = 0;
@@ -100,12 +100,21 @@
         store.getState().activeRoute.footHoldIds.includes(2)
     );
 
-    // 4. Pattern mapping across Alphabets & Shapes
+    // 4. Pattern mapping across Alphabets & Shapes (without hijacking hold selection)
+    store.openSection('route_library');
     const letterA = PATTERN_CATALOG.find((p) => p.category === 'alphabets' && p.name === 'A');
     const heart = PATTERN_CATALOG.find((p) => p.category === 'shapes' && p.name === 'Heart');
-    const mappedA = letterA ? mapPatternToLayoutHoldIds(letterA, store.getState().activeLayout) : [];
+    const mappedA = letterA ? store.applyPatternPreview(letterA) : [];
     const mappedHeart = heart ? mapPatternToLayoutHoldIds(heart, store.getState().activeLayout) : [];
-    assert('Pattern Library maps A-Z & Shapes to real hold IDs', mappedA.length >= 5 && mappedHeart.length >= 5);
+    store.setPatternColor('#22c55e');
+    assert(
+      'Pattern Library maps A-Z & Shapes to real hold IDs cleanly without hijacking inspector',
+      mappedA.length >= 5 &&
+        mappedHeart.length >= 5 &&
+        store.getState().patternHoldIds.length === mappedA.length &&
+        store.getState().selectedHoldIds.length === 0 &&
+        store.getState().patternColor === '#22c55e'
+    );
 
     // 5. Conversational AI Assistant: clarification, draft creation, follow-up refinement & save without overwrite
     const clarify = processAssistantPrompt('Create a climbing game', store.getState());

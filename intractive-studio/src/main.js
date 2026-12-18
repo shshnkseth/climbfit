@@ -2,13 +2,13 @@
  * Intractive Studio — Entrypoint with Unified Top Playback State Machine, Toast & 3-Panel Sync.
  */
 
-import { StudioTransport } from './engine/transport.js?v=8';
-import { SharedPlaybackEngine } from './engine/playback.js?v=8';
-import { createStudioStore } from './state/store.js?v=8';
-import { renderExplorer } from './ui/explorer.js?v=8';
-import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=8';
-import { renderInspector } from './ui/inspector.js?v=8';
-import { ICONS } from './ui/icons.js?v=8';
+import { StudioTransport } from './engine/transport.js?v=9';
+import { SharedPlaybackEngine } from './engine/playback.js?v=9';
+import { createStudioStore } from './state/store.js?v=9';
+import { renderExplorer } from './ui/explorer.js?v=9';
+import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=9';
+import { renderInspector } from './ui/inspector.js?v=9';
+import { ICONS } from './ui/icons.js?v=9';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);
@@ -19,6 +19,7 @@ const gridEl = document.getElementById('studio-grid');
 const explorerEl = document.getElementById('explorer-sidebar');
 const canvasWrapEl = document.getElementById('center-canvas-wrap');
 const inspectorEl = document.getElementById('inspector-sidebar');
+const hdrWallSizeEl = document.getElementById('hdr-wall-size');
 const topPlaybackEl = document.getElementById('top-playback-bar');
 const toastEl = document.getElementById('studio-toast');
 const footerLeftEl = document.getElementById('footer-left-status');
@@ -80,6 +81,93 @@ function renderTopPlaybackBar(state) {
   topPlaybackEl.querySelector('#top-pb-stop')?.addEventListener('click', () => playback.stop(false));
 }
 
+function renderGlobalWallSelector(state) {
+  if (!hdrWallSizeEl) return;
+  const gc = state.gridConfig || {};
+  const activeKey = gc.presetKey || 'M';
+  const layout = state.activeLayout;
+  const showCustomPop = Boolean(state.customWallPopoverOpen);
+
+  hdrWallSizeEl.innerHTML = `
+    <span class="hdr-wall-label">Wall</span>
+    <div class="env-switch" role="group" aria-label="Wall size preset">
+      ${['S', 'M', 'L', 'CUSTOM']
+        .map(
+          (key) => `
+            <button
+              type="button"
+              class="env-btn ${activeKey === key ? 'is-active' : ''}"
+              data-global-wall="${key}"
+              title="${key === 'CUSTOM' ? 'Custom wall dimensions & grid' : `Switch to ${key} wall`}"
+            >${key === 'CUSTOM' ? 'Custom' : key}</button>
+          `
+        )
+        .join('')}
+    </div>
+    <span class="hdr-wall-dims mono" title="Active wall grid">${layout.rows}×${layout.columns}</span>
+    ${
+      showCustomPop
+        ? `
+          <div class="wall-custom-popover" role="dialog" aria-label="Custom wall dimensions">
+            <div class="field-grid-2">
+              <div class="field"><label for="hdr-cg-w">W (ft)</label><input id="hdr-cg-w" type="number" class="input input--mono" min="4" max="32" value="${gc.widthFt || 12}" /></div>
+              <div class="field"><label for="hdr-cg-h">H (ft)</label><input id="hdr-cg-h" type="number" class="input input--mono" min="6" max="20" value="${gc.heightFt || 12}" /></div>
+            </div>
+            <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
+              <button type="button" class="unit-btn ${gc.gridMode !== 'custom' ? 'is-active' : ''}" data-hdr-grid-mode="auto">Auto Grid</button>
+              <button type="button" class="unit-btn ${gc.gridMode === 'custom' ? 'is-active' : ''}" data-hdr-grid-mode="custom">Custom R×C</button>
+            </div>
+            ${
+              gc.gridMode === 'custom'
+                ? `
+                  <div class="field-grid-2">
+                    <div class="field"><label for="hdr-cg-rows">Rows</label><input id="hdr-cg-rows" type="number" class="input input--mono" min="2" max="40" value="${gc.customGridRows || 19}" /></div>
+                    <div class="field"><label for="hdr-cg-cols">Cols</label><input id="hdr-cg-cols" type="number" class="input input--mono" min="2" max="48" value="${gc.customGridCols || 20}" /></div>
+                  </div>
+                `
+                : ''
+            }
+            <div class="field-grid-2">
+              <button type="button" id="hdr-cg-apply" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Apply</button>
+              <button type="button" id="hdr-cg-close" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">Close</button>
+            </div>
+          </div>
+        `
+        : ''
+    }
+  `;
+
+  hdrWallSizeEl.querySelectorAll('[data-global-wall]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const presetKey = btn.dataset.globalWall;
+      if (presetKey === 'CUSTOM') {
+        actions.setGlobalGridConfig({ presetKey: 'CUSTOM' });
+        actions.setCustomWallPopover(true);
+      } else {
+        actions.setCustomWallPopover(false);
+        actions.setGlobalGridConfig({ presetKey });
+      }
+    });
+  });
+
+  hdrWallSizeEl.querySelectorAll('[data-hdr-grid-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => actions.setGlobalGridConfig({ gridMode: btn.dataset.hdrGridMode }));
+  });
+
+  hdrWallSizeEl.querySelector('#hdr-cg-apply')?.addEventListener('click', () => {
+    const widthFt = Number(hdrWallSizeEl.querySelector('#hdr-cg-w')?.value || gc.widthFt);
+    const heightFt = Number(hdrWallSizeEl.querySelector('#hdr-cg-h')?.value || gc.heightFt);
+    const customGridRows = Number(hdrWallSizeEl.querySelector('#hdr-cg-rows')?.value || gc.customGridRows);
+    const customGridCols = Number(hdrWallSizeEl.querySelector('#hdr-cg-cols')?.value || gc.customGridCols);
+    actions.setGlobalGridConfig({ presetKey: 'CUSTOM', widthFt, heightFt, customGridRows, customGridCols });
+    actions.setCustomWallPopover(false);
+  });
+
+  hdrWallSizeEl.querySelector('#hdr-cg-close')?.addEventListener('click', () => {
+    actions.setCustomWallPopover(false);
+  });
+}
+
 function updateHeaderAndStatus(state) {
   document.documentElement.setAttribute('data-theme', state.theme);
   document.title = state.docTitle === 'intractive-studio' ? 'internal/intractive-studio' : `internal/${state.docTitle}`;
@@ -90,10 +178,7 @@ function updateHeaderAndStatus(state) {
     titleInputEl.style.width = `${Math.max(10, Math.min(28, (titleInputEl.value || state.docTitle).length + 2))}ch`;
   }
 
-  document.querySelectorAll('[data-view-mode]').forEach((b) => {
-    b.classList.toggle('is-active', b.dataset.viewMode === state.viewMode);
-  });
-
+  renderGlobalWallSelector(state);
   renderTopPlaybackBar(state);
 
   if (toastEl) {
@@ -148,7 +233,7 @@ transport.subscribe(() => {
     const state = actions.getState();
     updateHeaderAndStatus(state);
     const svgEl = canvasWrapEl.querySelector('#studio-wall-svg');
-    updateCanvasLedStatesInPlace(svgEl, state, transport);
+    updateCanvasLedStatesInPlace(svgEl, state, transport, playback);
     const statusChip = canvasWrapEl.querySelector('#tel-sim-status');
     if (statusChip) {
       const pSt = playback.getState();
@@ -181,10 +266,6 @@ if (titleInputEl) {
 document.getElementById('btn-toggle-left')?.addEventListener('click', () => actions.toggleLeftSidebar());
 document.getElementById('hdr-btn-theme')?.addEventListener('click', () => actions.toggleTheme());
 document.getElementById('hdr-btn-export')?.addEventListener('click', () => actions.openSection('export'));
-
-document.querySelectorAll('[data-view-mode]').forEach((b) => {
-  b.addEventListener('click', () => actions.setViewMode(b.dataset.viewMode));
-});
 
 document.addEventListener('keydown', (e) => {
   const tag = (document.activeElement?.tagName || '').toLowerCase();

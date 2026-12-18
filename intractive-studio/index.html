@@ -12,7 +12,7 @@
     href="https://fonts.googleapis.com/css2?family=Geist+Pixel&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
 </head>
 <body>
   <div id="studio-app" class="app-shell">
@@ -44,15 +44,10 @@
         />
       </div>
 
-      <!-- Existing Workspace Modes Preserved -->
-      <nav id="view-mode-nav" class="top-view-modes" aria-label="Workspace modes">
-        <button type="button" class="mode-tab is-active" data-view-mode="edit">Edit</button>
-        <button type="button" class="mode-tab" data-view-mode="lighting">Lighting</button>
-        <button type="button" class="mode-tab" data-view-mode="simulate">Simulate</button>
-        <button type="button" class="mode-tab" data-view-mode="hardware">Hardware</button>
-      </nav>
+      <!-- Global Wall Size Selector -->
+      <div id="hdr-wall-size" class="hdr-wall-size" aria-label="Global wall size selector"></div>
 
-      <!-- Single Source of Truth Playback + Secondary Export & Theme -->
+      <!-- Unified Playback + Export & Theme -->
       <div class="top-bar__right">
         <div id="top-playback-bar" class="transport-bar" aria-label="Playback controls"></div>
         <button id="hdr-btn-export" type="button" class="btn btn--header btn--sm" title="Export code & files">Export</button>
@@ -81,6 +76,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=8"></script>
+  <script type="module" src="./src/main.js?v=9"></script>
 </body>
 </html>

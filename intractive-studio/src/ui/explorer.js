@@ -5,8 +5,8 @@
  *  - Tools (Animations, Lighting, Unified AI Assistant, Wall & LED Setup collapsed by default)
  */
 
-import { processAssistantPrompt } from '../engine/ai-assistant.js?v=8';
-import { ICONS } from './icons.js?v=8';
+import { processAssistantPrompt } from '../engine/ai-assistant.js?v=9';
+import { ICONS } from './icons.js?v=9';
 
 export function renderExplorer(container, state, actions, playback) {
   const { expandedFolders, gridConfig, activeLayout, routes, games, animations, librarySearch } = state;
@@ -186,31 +186,18 @@ export function renderExplorer(container, state, actions, playback) {
           <span class="tree-item__label">Lighting</span>
         </button>
 
-        <!-- Wall & LED Setup (Collapsed by default) -->
+        <!-- Wall & LED Setup (Wiring & Pixels/Hold — Wall Size is Global in Header) -->
         <div class="tree-folder-row" style="margin-top:4px;">
           <button type="button" class="tree-folder-btn" data-toggle-folder="wallSetup">
             <span class="tree-chev">${expandedFolders.wallSetup ? ICONS.chevronDown() : ICONS.chevronRight()}</span>
-            <span class="tree-folder-title">Wall &amp; LED Setup</span>
-            <span class="tree-count mono">${activeLayout.presetKey}</span>
+            <span class="tree-folder-title">LED &amp; Wiring Setup</span>
+            <span class="tree-count mono">${gridConfig.ledsPerHold || 1} LED/h</span>
           </button>
         </div>
         ${
           expandedFolders.wallSetup
             ? `
               <div class="grid-config-box">
-                <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);">
-                  ${['S', 'M', 'L', 'CUSTOM']
-                    .map(
-                      (key) => `
-                        <button
-                          type="button"
-                          class="unit-btn touch-btn ${gridConfig.presetKey === key ? 'is-active' : ''}"
-                          data-grid-preset="${key}"
-                        >${key === 'CUSTOM' ? 'Custom' : key}</button>
-                      `
-                    )
-                    .join('')}
-                </div>
                 ${
                   isCustom
                     ? `
@@ -220,7 +207,7 @@ export function renderExplorer(container, state, actions, playback) {
                           <div class="field"><label for="cg-h">H (ft)</label><input id="cg-h" type="number" class="input input--mono" min="6" max="20" value="${gridConfig.heightFt}" /></div>
                         </div>
                         <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
-                          <button type="button" class="unit-btn ${gridConfig.gridMode === 'auto' ? 'is-active' : ''}" data-grid-mode="auto">Auto</button>
+                          <button type="button" class="unit-btn ${gridConfig.gridMode === 'auto' ? 'is-active' : ''}" data-grid-mode="auto">Auto Grid</button>
                           <button type="button" class="unit-btn ${gridConfig.gridMode === 'custom' ? 'is-active' : ''}" data-grid-mode="custom">Custom R×C</button>
                         </div>
                         ${
@@ -233,26 +220,27 @@ export function renderExplorer(container, state, actions, playback) {
                             `
                             : ''
                         }
-                        <button type="button" id="cg-apply-custom" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Apply Grid</button>
+                        <button type="button" id="cg-apply-custom" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Apply Custom Grid</button>
                       </div>
                     `
                     : ''
                 }
                 <div class="field-grid-2">
                   <div class="field">
-                    <label for="cg-wiring">LED Order</label>
+                    <label for="cg-wiring">Wiring Order</label>
                     <select id="cg-wiring" class="select">
                       <option value="series" ${gridConfig.wiringMode !== 'parallel' ? 'selected' : ''}>Series ↑↓</option>
                       <option value="parallel" ${gridConfig.wiringMode === 'parallel' ? 'selected' : ''}>Parallel</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label for="cg-lph">LEDs/Hold</label>
-                    <select id="cg-lph" class="select">
-                      ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(gridConfig.ledsPerHold || 1) === n ? 'selected' : ''}>${n}</option>`).join('')}
+                    <label for="cg-lph" title="Physical LED bulbs wired under each hold">LEDs per Hold</label>
+                    <select id="cg-lph" class="select" title="Physical LED bulbs wired under each hold">
+                      ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(gridConfig.ledsPerHold || 1) === n ? 'selected' : ''}>${n} LED${n > 1 ? 's' : ''}</option>`).join('')}
                     </select>
                   </div>
                 </div>
+                <div class="tree-empty" style="text-align:left;padding:2px 0;">LEDs/Hold = physical LED pixels per hold (Total LEDs = ${activeLayout.holds.length} × ${gridConfig.ledsPerHold || 1}).</div>
                 <button type="button" id="cg-sync-pp" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">Sync Purple-Print Wall</button>
               </div>
             `
@@ -339,9 +327,6 @@ export function renderExplorer(container, state, actions, playback) {
   });
 
   // Wall & LED Setup
-  container.querySelectorAll('[data-grid-preset]').forEach((btn) => {
-    btn.addEventListener('click', () => actions.setGlobalGridConfig({ presetKey: btn.dataset.gridPreset }));
-  });
   container.querySelectorAll('[data-grid-mode]').forEach((btn) => {
     btn.addEventListener('click', () => actions.setGlobalGridConfig({ gridMode: btn.dataset.gridMode }));
   });

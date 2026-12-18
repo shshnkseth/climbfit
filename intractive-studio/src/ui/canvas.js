@@ -2,40 +2,54 @@
  * Middle View Area — Telemetry, Clear Canvas Mode Pill, Contextual Guidance, Grid & Holds.
  */
 
-import { rgbToHex } from '../engine/protocol.js?v=8';
-import { buildHoldShapeSvgTag, ICONS } from './icons.js?v=8';
+import { rgbToHex } from '../engine/protocol.js?v=9';
+import { buildHoldShapeSvgTag, ICONS } from './icons.js?v=9';
 
 const SVG_W = 1080;
 const SVG_H = 740;
 
+function getContextLabel(state) {
+  const sec = state.activeStudioSection;
+  if (state.selectedHoldIds.length > 0) return `${state.selectedHoldIds.length} SELECTED`;
+  if (sec === 'games') return `GAME · ${(state.activeGame?.name || 'GAME').toUpperCase()}`;
+  if (sec === 'animations') return `LIGHT SHOW · ${(state.activeAnimation?.name || 'ANIM').toUpperCase()}`;
+  if (sec === 'route_library') return state.activePatternId ? 'SHAPE PREVIEW' : 'SHAPES';
+  if (sec === 'lighting') return 'WALL LIGHTING';
+  if (sec === 'hardware' || sec === 'export') return 'HARDWARE & EXPORT';
+  const roleNames = { start: 'START', mid: 'MID', foot: 'FOOT', finish: 'END', erase: 'ERASE', select: 'SELECT', custom: 'COLOR' };
+  return `ROUTE · ${roleNames[state.paintRole] || 'MID'}`;
+}
+
 function getModeGuideText(state) {
-  const cm = state.canvasMode || 'route';
+  const sec = state.activeStudioSection;
   if (state.selectedHoldIds.length > 0) {
-    return `${state.selectedHoldIds.length} hold(s) selected — edit in the right panel or press Escape to clear.`;
+    return `${state.selectedHoldIds.length} hold(s) selected — use the right panel to update, or press Esc to clear.`;
   }
-  if (cm === 'route') {
+  if (sec === 'route_editor') {
+    if (state.paintRole === 'select') return 'Select Tool — tap or drag over holds to inspect or bulk-assign them on the right.';
+    if (state.paintRole === 'erase') return 'Erase Tool — tap or drag across route holds to remove them.';
     if (!state.activeRoute?.selectedHoldIds?.length) {
-      return 'Empty route — pick Start, Mid, Foot, or End on the right, then tap holds on the wall.';
+      return 'Pick Start, Mid, Foot, or End on the right, then tap holds on the wall to build your route.';
     }
-    return 'Route Mode — tap or drag across holds to update your route, or Alt+drag to pan.';
+    return `Tap or drag across holds to mark as ${state.paintRole || 'mid'} (hold Alt + drag to pan).`;
   }
-  if (cm === 'shape') return 'Shape Mode — choose any letter, number, or shape on the right to preview on wall.';
-  if (cm === 'animation') return 'Animation Mode — press Play in the top bar to preview lighting motion.';
-  if (cm === 'game' || cm === 'simulate') return 'Simulate Mode — configure rules on the right and press Play in the top bar.';
-  return 'Select Mode — tap any hold to inspect or edit it, or drag empty space to box-select.';
+  if (sec === 'route_library') return 'Tap any letter, number, or shape on the right to preview it on the wall, then save as a route.';
+  if (sec === 'animations') return 'Press Play in the top bar to preview this light effect across the wall.';
+  if (sec === 'games') return 'Adjust rules on the right and press Play in the top bar to run, or tap holds to pick a play area.';
+  if (sec === 'lighting') return 'Pick any preset color on the right to test LED colors across the wall.';
+  return 'Tap holds to inspect LED addresses or use Export buttons on the right.';
 }
 
 export function renderCanvasWorkspace(container, state, actions, transport, playback) {
   const layout = state.activeLayout;
   const totalLeds = layout.totalLeds || layout.holds.length * (layout.ledsPerHold || 1);
   const pSt = playback.getState();
-  const modeLabel = (state.canvasMode || 'route').toUpperCase();
+  const modeLabel = getContextLabel(state);
 
   container.innerHTML = `
     <!-- Telemetry, Mode Pill & Tertiary View Checkboxes -->
     <div class="center-telemetry-bar mono">
-      <span class="canvas-mode-pill" title="Current canvas mode">MODE: ${modeLabel}</span>
-      <span><b>Wall:</b> ${layout.presetKey} (${layout.rows}×${layout.columns})</span>
+      <span class="canvas-mode-pill" title="Current active tool or item">${modeLabel}</span>
       <span><b>Holds:</b> ${layout.holds.length}</span>
       <span><b>LEDs:</b> ${totalLeds}</span>
 
@@ -67,7 +81,7 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
 
   const svgEl = container.querySelector('#studio-wall-svg');
   const stageEl = container.querySelector('#studio-svg-stage');
-  renderWallSvg(svgEl, state, transport);
+  renderWallSvg(svgEl, state, transport, playback);
 
   container.querySelector('#cv-chk-hold-ids')?.addEventListener('change', (e) => {
     actions.setCanvasOption({ showHoldIds: e.target.checked });
@@ -122,9 +136,19 @@ function computeWallTransform(layout) {
   };
 }
 
-function resolveHoldVisualState(hold, ledBuffer, state, routeSets) {
+function resolveHoldVisualState(hold, ledBuffer, state, routeSets, isPlaying = false) {
   const buf = ledBuffer ? ledBuffer.get(hold.ledAddress) : null;
-  if ((state.viewMode === 'simulate' || state.viewMode === 'lighting' || state.viewMode === 'hardware') && buf) {
+  const sec = state.activeStudioSection;
+
+  if (sec === 'route_library' && state.patternHoldIds?.length && !isPlaying) {
+    if (state.patternHoldIds.includes(hold.id)) {
+      return { color: state.patternColor || '#3b82f6', glowOpacity: 0.8, routeRole: null };
+    }
+    return { color: '#27272e', glowOpacity: 0, routeRole: null };
+  }
+
+  const showLiveLed = isPlaying || sec === 'lighting' || sec === 'games' || sec === 'animations' || sec === 'hardware' || sec === 'export';
+  if (showLiveLed && buf) {
     const hex = rgbToHex(buf.r, buf.g, buf.b);
     const bright = buf.brightness ?? 0;
     const isLit = buf.enabled !== false && bright > 0 && (buf.r > 28 || buf.g > 28 || buf.b > 32);
@@ -134,7 +158,7 @@ function resolveHoldVisualState(hold, ledBuffer, state, routeSets) {
       routeRole: null
     };
   }
-  if (state.viewMode === 'edit' && routeSets) {
+  if (sec === 'route_editor' && routeSets) {
     const r = state.activeRoute;
     if (routeSets.startSet.has(hold.id)) {
       return { color: r?.startColor || '#22c55e', glowOpacity: 0.8, routeRole: 'S' };
@@ -158,11 +182,12 @@ function resolveHoldVisualState(hold, ledBuffer, state, routeSets) {
   };
 }
 
-export function renderWallSvg(svgEl, state, transport) {
+export function renderWallSvg(svgEl, state, transport, playback = null) {
   const layout = state.activeLayout;
   const tx = computeWallTransform(layout);
   const selectedSet = new Set(state.selectedHoldIds);
   const ledBuffer = transport.getLedBuffer();
+  const isPlaying = playback ? ['playing', 'paused'].includes(playback.getState().status) : false;
   const isDark = state.theme === 'dark';
   const routeSets =
     state.activeRoute && state.activeStudioSection !== 'route_library'
@@ -218,7 +243,7 @@ export function renderWallSvg(svgEl, state, transport) {
   for (const h of layout.holds) {
     const cx = tx.toX(h.x);
     const cy = tx.toY(h.y);
-    const vis = resolveHoldVisualState(h, ledBuffer, state, routeSets);
+    const vis = resolveHoldVisualState(h, ledBuffer, state, routeSets, isPlaying);
     const isSel = selectedSet.has(h.id);
     const opacity = h.enabled !== false ? 1 : 0.3;
     const strokeCol = isSel ? '#ffffff' : isDark ? '#3f3f48' : '#71717a';
@@ -272,9 +297,10 @@ export function renderWallSvg(svgEl, state, transport) {
   svgEl.innerHTML = parts.join('');
 }
 
-export function updateCanvasLedStatesInPlace(svgEl, state, transport) {
+export function updateCanvasLedStatesInPlace(svgEl, state, transport, playback = null) {
   if (!svgEl) return;
   const ledBuffer = transport.getLedBuffer();
+  const isPlaying = playback ? ['playing', 'paused'].includes(playback.getState().status) : true;
   const nodes = svgEl.querySelectorAll('.hold-node');
   const holdsMap = new Map(state.activeLayout.holds.map((h) => [h.id, h]));
 
@@ -282,7 +308,7 @@ export function updateCanvasLedStatesInPlace(svgEl, state, transport) {
     const holdId = Number(g.getAttribute('data-hold-id'));
     const hold = holdsMap.get(holdId);
     if (!hold) return;
-    const vis = resolveHoldVisualState(hold, ledBuffer, state, null);
+    const vis = resolveHoldVisualState(hold, ledBuffer, state, null, isPlaying);
     const body = g.querySelector('.hold-body');
     const glow = g.querySelector('.hold-glow');
     if (body) body.setAttribute('fill', vis.color);
