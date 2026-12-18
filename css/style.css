@@ -1408,6 +1408,7 @@ body::before {
 
 [data-theme="light"] .hero .hero-title,
 [data-theme="light"] .hero .hero-desc,
+[data-theme="light"] .hero .hero-shipping,
 [data-theme="light"] .hero .hero-title span:not(.line-accent) {
   color: #ffffff !important;
 }

@@ -279,66 +279,6 @@
       padding: var(--space-m) 0;
     }
 
-    .hero-eyebrow {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: var(--space-s);
-      margin-bottom: var(--space-s);
-    }
-
-    .hold-indicator {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.35rem 0.95rem;
-      border-radius: var(--r-xl);
-      border: 1px solid rgba(0, 229, 255, 0.22);
-      background: rgba(0, 229, 255, 0.04);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--accent-cyan);
-      font-family: var(--font-body);
-    }
-
-    .hold-indicator::before {
-      content: '';
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent-cyan);
-      box-shadow: var(--glow-cyan);
-      animation: pulse-dot 2s infinite;
-    }
-
-    .shipping-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.35rem 0.95rem;
-      border-radius: var(--r-xl);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.04);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--text);
-      font-family: var(--font-body);
-    }
-
-    [data-theme="light"] .shipping-pill {
-      background: rgba(0, 0, 0, 0.04);
-      border-color: rgba(0, 0, 0, 0.1);
-      color: #0e1017;
-    }
-
     .hero-title {
       font-family: var(--font-display);
       font-weight: 700;
@@ -362,9 +302,25 @@
       color: rgba(228, 228, 240, 0.88);
       line-height: 1.7;
       max-width: 540px;
-      margin: 0 0 var(--space-l) 0;
+      margin: 0 0 0.95rem 0;
       text-align: left;
       text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
+    }
+
+    .hero-shipping {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin: 0 0 var(--space-l) 0;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: rgba(228, 228, 240, 0.9);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    .hero-shipping svg {
+      color: var(--accent-cyan);
+      flex-shrink: 0;
     }
 
     .hero-actions {
@@ -1369,19 +1325,6 @@
 
       <div class="container hero-container">
         <div class="hero-content">
-          <div class="hero-eyebrow">
-            <span class="hold-indicator" aria-label="Smart Infrastructure">Smart Infrastructure</span>
-            <span class="shipping-pill">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:2px;">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
-                <path d="M2 12h20" />
-              </svg>
-              Shipping Worldwide
-            </span>
-          </div>
-
           <h1 class="hero-title" id="hero-heading">
             Interactive LED Climbing Walls<br>
             <span class="line-accent">For Schools, Clubs &amp; Gyms</span>
@@ -1391,6 +1334,16 @@
             ClimbFit turns a climbing wall into an interactive experience, giving people a new reason to visit your
             facility and keep coming back. Adds an exciting new activity to your sports or fitness space, with easy to
             intense climbing challenges through our mobile app.
+          </p>
+
+          <p class="hero-shipping">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+              <path d="M2 12h20" />
+            </svg>
+            <span>Shipping Worldwide</span>
           </p>
 
           <div class="hero-actions">
