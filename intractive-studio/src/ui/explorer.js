@@ -6,9 +6,9 @@
  *  - Unified AI Assistant Dock
  */
 
-import { processAssistantPrompt } from '../engine/ai-assistant.js?v=10';
-import { PATTERN_CATALOG } from '../engine/patterns.js?v=10';
-import { ICONS } from './icons.js?v=10';
+import { processAssistantPrompt } from '../engine/ai-assistant.js?v=11';
+import { PATTERN_CATALOG } from '../engine/patterns.js?v=11';
+import { ICONS } from './icons.js?v=11';
 
 export function renderExplorer(container, state, actions, playback) {
   const { expandedFolders, gridConfig, activeLayout, routes, games, animations, librarySearch } = state;

@@ -2,8 +2,9 @@
  * Middle View Area — Telemetry, Clear Canvas Mode Pill, Contextual Guidance, Grid & Holds.
  */
 
-import { rgbToHex } from '../engine/protocol.js?v=10';
-import { buildHoldShapeSvgTag, ICONS } from './icons.js?v=10';
+import { rgbToHex } from '../engine/protocol.js?v=11';
+import { getHoldShapeSpec } from '../engine/board-shapes.js?v=11';
+import { ICONS } from './icons.js?v=11';
 
 const SVG_W = 1080;
 const SVG_H = 740;
@@ -142,9 +143,9 @@ function resolveHoldVisualState(hold, ledBuffer, state, routeSets, isPlaying = f
 
   if (sec === 'route_library' && state.patternHoldIds?.length && !isPlaying) {
     if (state.patternHoldIds.includes(hold.id)) {
-      return { color: state.patternColor || '#3b82f6', glowOpacity: 0.8, routeRole: null };
+      return { isLit: true, color: state.patternColor || '#3b82f6', glowOpacity: 0.85, routeRole: null };
     }
-    return { color: '#27272e', glowOpacity: 0, routeRole: null };
+    return { isLit: false, color: '#7a7f8a', glowOpacity: 0, routeRole: null };
   }
 
   const showLiveLed = isPlaying || sec === 'lighting' || sec === 'games' || sec === 'animations' || sec === 'hardware' || sec === 'export';
@@ -153,31 +154,34 @@ function resolveHoldVisualState(hold, ledBuffer, state, routeSets, isPlaying = f
     const bright = buf.brightness ?? 0;
     const isLit = buf.enabled !== false && bright > 0 && (buf.r > 28 || buf.g > 28 || buf.b > 32);
     return {
-      color: hex,
-      glowOpacity: isLit ? Math.max(0.25, bright / 100) : 0,
+      isLit,
+      color: isLit ? hex : '#7a7f8a',
+      glowOpacity: isLit ? Math.max(0.28, bright / 100) : 0,
       routeRole: null
     };
   }
   if (sec === 'route_editor' && routeSets) {
     const r = state.activeRoute;
     if (routeSets.startSet.has(hold.id)) {
-      return { color: r?.startColor || '#22c55e', glowOpacity: 0.8, routeRole: 'S' };
+      return { isLit: true, color: r?.startColor || '#22c55e', glowOpacity: 0.88, routeRole: 'S' };
     }
     if (routeSets.finishSet.has(hold.id)) {
-      return { color: r?.finishColor || '#ef4444', glowOpacity: 0.8, routeRole: 'E' };
+      return { isLit: true, color: r?.finishColor || '#ef4444', glowOpacity: 0.88, routeRole: 'E' };
     }
     if (routeSets.footSet.has(hold.id)) {
-      return { color: r?.footColor || '#eab308', glowOpacity: 0.7, routeRole: 'F' };
+      return { isLit: true, color: r?.footColor || '#eab308', glowOpacity: 0.78, routeRole: 'F' };
     }
     if (routeSets.selSet.has(hold.id)) {
-      return { color: r?.color || '#3b82f6', glowOpacity: 0.7, routeRole: 'M' };
+      return { isLit: true, color: r?.color || '#3b82f6', glowOpacity: 0.78, routeRole: 'M' };
     }
   }
   const baseHex = hold.color || '#27272e';
-  const isDefault = baseHex.toLowerCase() === '#27272e';
+  const isDefault = baseHex.toLowerCase() === '#27272e' || baseHex.toLowerCase() === '#16161a';
+  const lit = !isDefault && hold.enabled !== false;
   return {
-    color: baseHex,
-    glowOpacity: !isDefault && hold.enabled !== false ? 0.55 : 0,
+    isLit: lit,
+    color: lit ? baseHex : '#7a7f8a',
+    glowOpacity: lit ? 0.65 : 0,
     routeRole: null
   };
 }
@@ -237,56 +241,56 @@ export function renderWallSvg(svgEl, state, transport, playback = null) {
     }
   }
 
-  // Smaller visible dots + generous >= 26px touch hit area
-  const holdR = Math.max(4.5, Math.min(8.5, tx.toLen((layout.pitchMm || 172.72) * 0.17)));
+  // Authentic Climbing Hold Silhouettes (reduced unlit opacity + glowing LED core/halo when active)
+  const cellPx = Math.max(18, tx.toLen(layout.pitchMm || 172.72));
+  const holdScale = cellPx / 100;
+  const hitUnits = Math.max(48, 16 / holdScale);
+  const unlitFill = isDark ? '#8b909a' : '#7b808a';
+  const unlitFillOp = isDark ? '0.24' : '0.28';
+  const unlitStroke = isDark ? '#a1a6b0' : '#52525b';
 
   for (const h of layout.holds) {
     const cx = tx.toX(h.x);
     const cy = tx.toY(h.y);
     const vis = resolveHoldVisualState(h, ledBuffer, state, routeSets, isPlaying);
     const isSel = selectedSet.has(h.id);
-    const opacity = h.enabled !== false ? 1 : 0.3;
-    const strokeCol = isSel ? '#ffffff' : isDark ? '#3f3f48' : '#71717a';
-    const strokeW = isSel ? 2.0 : 0.9;
+    const opacity = h.enabled !== false ? 1 : 0.25;
+    const [shapeD, hx, hy] = getHoldShapeSpec(layout.presetKey, h.row, h.col, h.id);
+
+    const bodyFill = vis.isLit ? vis.color : unlitFill;
+    const bodyFillOp = vis.isLit ? '0.94' : unlitFillOp;
+    const bodyStroke = isSel ? '#ffffff' : vis.isLit ? '#ffffff' : unlitStroke;
+    const bodyStrokeOp = isSel ? '1' : vis.isLit ? '0.65' : '0.32';
+    const bodyStrokeW = isSel ? '7.5' : vis.isLit ? '4.0' : '2.2';
+    const glowOp = vis.isLit ? (vis.glowOpacity * 0.44).toFixed(2) : '0';
 
     parts.push(`<g class="hold-node" data-hold-id="${h.id}" tabindex="0" role="button" aria-label="Hold ${h.id} row ${h.row} col ${h.col}" opacity="${opacity}" style="cursor:pointer;">`);
-    parts.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${Math.max(14, holdR * 2.1).toFixed(1)}" fill="transparent" />`);
+    parts.push(`<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)}) scale(${holdScale.toFixed(4)})">`);
+    parts.push(`<circle cx="0" cy="0" r="${hitUnits.toFixed(1)}" fill="transparent" />`);
 
-    if (vis.glowOpacity > 0) {
-      parts.push(
-        buildHoldShapeSvgTag('circle', cx.toFixed(1), cy.toFixed(1), holdR * 1.75, {
-          fill: vis.color,
-          opacity: (vis.glowOpacity * 0.36).toFixed(2),
-          class: 'hold-glow'
-        })
-      );
-    }
+    parts.push(`<circle class="hold-glow" cx="${hx}" cy="${hy}" r="58" fill="${vis.color}" opacity="${glowOp}" pointer-events="none" />`);
 
     if (vis.routeRole === 'S' || vis.routeRole === 'E') {
       const ringCol = vis.routeRole === 'S' ? '#22c55e' : '#ef4444';
-      parts.push(
-        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(holdR * 1.65).toFixed(1)}" fill="none" stroke="${ringCol}" stroke-width="1.6" />`
-      );
+      parts.push(`<path d="${shapeD}" fill="none" stroke="${ringCol}" stroke-width="11" stroke-linejoin="round" opacity="0.92" pointer-events="none" />`);
     }
 
     if (isSel) {
-      parts.push(
-        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(holdR * 1.85).toFixed(1)}" fill="none" stroke="#8b5cf6" stroke-width="1.6" stroke-dasharray="3 2" />`
-      );
+      parts.push(`<path d="${shapeD}" fill="none" stroke="#8b5cf6" stroke-width="12" stroke-linejoin="round" stroke-dasharray="14 8" pointer-events="none" />`);
     }
 
     parts.push(
-      buildHoldShapeSvgTag('circle', cx.toFixed(1), cy.toFixed(1), holdR, {
-        fill: vis.color,
-        stroke: strokeCol,
-        'stroke-width': strokeW,
-        class: 'hold-body'
-      })
+      `<path class="hold-body" d="${shapeD}" fill="${bodyFill}" fill-opacity="${bodyFillOp}" stroke="${bodyStroke}" stroke-opacity="${bodyStrokeOp}" stroke-width="${bodyStrokeW}" stroke-linejoin="round" />`
     );
+
+    parts.push(
+      `<circle class="hold-led-core" cx="${hx}" cy="${hy}" r="${vis.isLit ? '6.2' : '5.0'}" fill="${vis.isLit ? '#ffffff' : wallFill}" fill-opacity="${vis.isLit ? '0.92' : '0.85'}" pointer-events="none" />`
+    );
+    parts.push('</g>');
 
     if (state.canvas.showHoldIds) {
       parts.push(
-        `<text x="${cx.toFixed(1)}" y="${(cy + holdR + 10).toFixed(1)}" text-anchor="middle" fill="${labelText}" font-size="8" font-family="IBM Plex Mono, monospace" pointer-events="none">${h.id}</text>`
+        `<text x="${cx.toFixed(1)}" y="${(cy + cellPx * 0.44).toFixed(1)}" text-anchor="middle" fill="${labelText}" font-size="7.5" font-family="IBM Plex Mono, monospace" pointer-events="none">${h.id}</text>`
       );
     }
 
@@ -301,6 +305,11 @@ export function updateCanvasLedStatesInPlace(svgEl, state, transport, playback =
   if (!svgEl) return;
   const ledBuffer = transport.getLedBuffer();
   const isPlaying = playback ? ['playing', 'paused'].includes(playback.getState().status) : true;
+  const isDark = state.theme === 'dark';
+  const unlitFill = isDark ? '#8b909a' : '#7b808a';
+  const unlitFillOp = isDark ? '0.24' : '0.28';
+  const unlitStroke = isDark ? '#a1a6b0' : '#52525b';
+  const wallFill = isDark ? '#141418' : '#ffffff';
   const nodes = svgEl.querySelectorAll('.hold-node');
   const holdsMap = new Map(state.activeLayout.holds.map((h) => [h.id, h]));
 
@@ -311,10 +320,22 @@ export function updateCanvasLedStatesInPlace(svgEl, state, transport, playback =
     const vis = resolveHoldVisualState(hold, ledBuffer, state, null, isPlaying);
     const body = g.querySelector('.hold-body');
     const glow = g.querySelector('.hold-glow');
-    if (body) body.setAttribute('fill', vis.color);
+    const core = g.querySelector('.hold-led-core');
+    if (body) {
+      body.setAttribute('fill', vis.isLit ? vis.color : unlitFill);
+      body.setAttribute('fill-opacity', vis.isLit ? '0.94' : unlitFillOp);
+      body.setAttribute('stroke', vis.isLit ? '#ffffff' : unlitStroke);
+      body.setAttribute('stroke-opacity', vis.isLit ? '0.65' : '0.32');
+      body.setAttribute('stroke-width', vis.isLit ? '4.0' : '2.2');
+    }
     if (glow) {
       glow.setAttribute('fill', vis.color);
-      glow.setAttribute('opacity', vis.glowOpacity > 0 ? (vis.glowOpacity * 0.36).toFixed(2) : '0');
+      glow.setAttribute('opacity', vis.isLit ? (vis.glowOpacity * 0.44).toFixed(2) : '0');
+    }
+    if (core) {
+      core.setAttribute('fill', vis.isLit ? '#ffffff' : wallFill);
+      core.setAttribute('fill-opacity', vis.isLit ? '0.92' : '0.85');
+      core.setAttribute('r', vis.isLit ? '6.2' : '5.0');
     }
   });
 }

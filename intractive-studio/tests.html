@@ -17,20 +17,21 @@
   <pre id="log"></pre>
 
   <script type="module">
-    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=10';
-    import { StudioTransport } from './src/engine/transport.js?v=10';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=10';
+    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=11';
+    import { StudioTransport } from './src/engine/transport.js?v=11';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=11';
     import {
       validateAndComputeStats,
       generateArduinoCode,
       generateCHeaderCode,
       generateHoldCsv,
       generateProjectJson
-    } from './src/engine/exporters.js?v=10';
-    import { createStudioStore } from './src/state/store.js?v=10';
-    import { HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=10';
-    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=10';
-    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=10';
+    } from './src/engine/exporters.js?v=11';
+    import { createStudioStore } from './src/state/store.js?v=11';
+    import { HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=11';
+    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=11';
+    import { BOARD_HOLD_SHAPES, getHoldShapeSpec } from './src/engine/board-shapes.js?v=11';
+    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=11';
 
     const lines = [];
     let total = 0;
@@ -76,8 +77,17 @@
       col2Top.col === 2 &&
       col2Top.y >= col1Top.y - 1;
     assert(
-      'Global S/M/L + Custom grid & bottom-left serpentine Hold IDs (0 up col 1, down col 2)',
-      layouts.length === 3 && customGrid.totalLeds === 160 && serpentineOrderOk
+      'Training Board grids (S=11x19/209, M=15x19/285, L=23x19/437), silhouettes & bottom-left serpentine Hold IDs',
+      layouts.length === 3 &&
+        layouts[0].holds.length === 209 &&
+        layouts[1].holds.length === 285 &&
+        layouts[2].holds.length === 437 &&
+        Object.keys(BOARD_HOLD_SHAPES.S).length === 209 &&
+        Object.keys(BOARD_HOLD_SHAPES.M).length === 285 &&
+        Object.keys(BOARD_HOLD_SHAPES.L).length === 437 &&
+        Boolean(getHoldShapeSpec('M', 1, 1, 0)[0]) &&
+        customGrid.totalLeds === 160 &&
+        serpentineOrderOk
     );
 
     // 3. Store modes, dirty tracking, route creation & saving

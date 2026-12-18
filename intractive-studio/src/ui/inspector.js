@@ -12,7 +12,7 @@ import {
   HOLD_ROLE_PRESETS,
   LED_CHIPSETS,
   PALETTE_16
-} from '../engine/constants.js?v=10';
+} from '../engine/constants.js?v=11';
 import {
   downloadTextFile,
   generateArduinoCode,
@@ -20,9 +20,9 @@ import {
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from '../engine/exporters.js?v=10';
-import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=10';
-import { ICONS } from './icons.js?v=10';
+} from '../engine/exporters.js?v=11';
+import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=11';
+import { ICONS } from './icons.js?v=11';
 
 function render16SwatchPicker(attrName, activeHex) {
   return `

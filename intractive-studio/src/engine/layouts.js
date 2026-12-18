@@ -12,9 +12,15 @@ const DEFAULT_HOLD_COLOR = '#27272e';
 /**
  * Build an Intractive Studio WallLayout directly from a Purple-Print blueprint calculation.
  */
+export const TRAINING_BOARD_GRIDS = {
+  S: { widthFt: 8, heightFt: 12, cols: 11, rows: 19, nominalLabel: '8 ft × 12 ft' },
+  M: { widthFt: 12, heightFt: 12, cols: 15, rows: 19, nominalLabel: '12 ft × 12 ft' },
+  L: { widthFt: 15, heightFt: 12, cols: 23, rows: 19, nominalLabel: '15 ft × 12 ft' }
+};
+
 export function buildLayoutFromPurplePrint(
   blueprint,
-  { id, name, sourceLabel, wiringMode = 'series', ledsPerHold = 1, gridMode = 'auto' }
+  { id, name, sourceLabel, presetKey = null, wiringMode = 'series', ledsPerHold = 1, gridMode = 'auto' }
 ) {
   const { spec, drillingGrid, ledLayout } = blueprint;
   const pitchMm = spec.gridPitchXMm || 172.72;
@@ -70,7 +76,7 @@ export function buildLayoutFromPurplePrint(
     id,
     name,
     sourceLabel,
-    presetKey: spec.useCustomDimensions ? 'CUSTOM' : spec.sizePreset,
+    presetKey: presetKey || (spec.useCustomDimensions ? 'CUSTOM' : spec.sizePreset),
     useCustomDimensions: Boolean(spec.useCustomDimensions),
     gridMode: gridMode || spec.gridMode || 'auto',
     frameConfig: spec.frameConfig,
@@ -108,9 +114,13 @@ export function buildLayoutForGrid({
   ledsPerHold = 1
 } = {}) {
   const isCustom = presetKey === 'CUSTOM';
+  const tb = !isCustom ? TRAINING_BOARD_GRIDS[presetKey] || TRAINING_BOARD_GRIDS.M : null;
   const preset = WALL_SIZE_PRESETS[presetKey] || WALL_SIZE_PRESETS.M;
-  const effectiveW = isCustom ? Number(widthFt) || 12 : preset.widthFt;
-  const effectiveH = isCustom ? Number(heightFt) || 12 : preset.heightFt;
+  const effectiveW = isCustom ? Number(widthFt) || 12 : tb.widthFt;
+  const effectiveH = isCustom ? Number(heightFt) || 12 : tb.heightFt;
+  const effectiveGridMode = isCustom ? gridMode : 'custom';
+  const effectiveCols = isCustom ? Math.max(2, Math.min(48, Number(customGridCols) || 12)) : tb.cols;
+  const effectiveRows = isCustom ? Math.max(2, Math.min(40, Number(customGridRows) || 19)) : tb.rows;
 
   const bp = calculateBlueprint({
     sizePreset: isCustom ? 'M' : presetKey,
@@ -118,28 +128,29 @@ export function buildLayoutForGrid({
     angleDeg,
     includeKicker,
     ledWiringMode: wiringMode,
-    useCustomDimensions: isCustom,
+    useCustomDimensions: isCustom || presetKey === 'L',
     advanced: {
       widthFt: effectiveW,
       heightFt: effectiveH,
-      gridMode,
-      customGridCols: Math.max(2, Math.min(48, Number(customGridCols) || 12)),
-      customGridRows: Math.max(2, Math.min(40, Number(customGridRows) || 19)),
+      gridMode: effectiveGridMode,
+      customGridCols: effectiveCols,
+      customGridRows: effectiveRows,
       ledsPerHole: Math.max(1, Math.min(6, Number(ledsPerHold) || 1))
     }
   });
 
   const label = isCustom
     ? `Custom (${bp.spec.widthFt}×${bp.spec.heightFt} ft)`
-    : `${presetKey} · ${preset.nominalLabel}`;
+    : `${presetKey} · ${tb.nominalLabel}`;
 
   return buildLayoutFromPurplePrint(bp, {
     id: isCustom ? 'layout_custom' : `layout_${presetKey.toLowerCase()}`,
     name: label,
-    sourceLabel: `Purple-Print ${label}`,
+    sourceLabel: `Training Board ${label}`,
+    presetKey,
     wiringMode,
     ledsPerHold,
-    gridMode
+    gridMode: effectiveGridMode
   });
 }
 

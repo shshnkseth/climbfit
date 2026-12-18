@@ -3,8 +3,8 @@
  * Playback controls live inside the right inspector controls; global wall selector lives at top of left sidebar.
  */
 
-import { StudioTransport } from './engine/transport.js?v=10';
-import { SharedPlaybackEngine } from './engine/playback.js?v=10';
+import { StudioTransport } from './engine/transport.js?v=11';
+import { SharedPlaybackEngine } from './engine/playback.js?v=11';
 import {
   downloadTextFile,
   generateArduinoCode,
@@ -12,11 +12,11 @@ import {
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from './engine/exporters.js?v=10';
-import { createStudioStore } from './state/store.js?v=10';
-import { renderExplorer } from './ui/explorer.js?v=10';
-import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=10';
-import { renderInspector, updateInspectorPlaybackBar } from './ui/inspector.js?v=10';
+} from './engine/exporters.js?v=11';
+import { createStudioStore } from './state/store.js?v=11';
+import { renderExplorer } from './ui/explorer.js?v=11';
+import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=11';
+import { renderInspector, updateInspectorPlaybackBar } from './ui/inspector.js?v=11';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);

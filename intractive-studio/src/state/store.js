@@ -4,16 +4,16 @@
  * Route/Game/Animation CRUD, unsaved-change tracking, Global Grid & LED Order, AI Assistant & Toast feedback.
  */
 
-import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=10';
+import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=11';
 import {
   buildLayoutForGrid,
   importFromPurplePrintStorage,
   remapLayoutLedAddresses
-} from '../engine/layouts.js?v=10';
-import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=10';
-import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=10';
+} from '../engine/layouts.js?v=11';
+import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=11';
+import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=11';
 
-const STORAGE_KEY = 'climbfit_intractive_studio_v6';
+const STORAGE_KEY = 'climbfit_intractive_studio_v7';
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
