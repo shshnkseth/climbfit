@@ -191,9 +191,18 @@
   let activeUserId = null;
   let activeTag = null;
   let activeModalPostId = null;
-  let pendingComposerMode = null;
+  let pendingInlineSubmit = false;
   let pendingReply = null;
+  let includeClimbStats = false;
   let toastTimer = null;
+
+  const DYNAMIC_PLACEHOLDERS = [
+    'Share a V3 send on Standard Wall M...',
+    'Ask for route beta or finger endurance drills...',
+    'Log a 25° mirror session update...',
+    'Ask about BLE pairing, LED holds, or setup...',
+    'Share how your school or gym runs climbing games...'
+  ];
 
   // DOM Elements
   const feedEl = document.getElementById('community-feed');
@@ -202,13 +211,14 @@
   const filterIndicatorEl = document.getElementById('active-filter-indicator');
   const toastEl = document.getElementById('cf-toast');
 
-  const composerModal = document.getElementById('composer-modal');
-  const composerForm = document.getElementById('community-composer-form');
-  const composerModeInput = document.getElementById('composer-mode');
-  const composerProgressFields = document.getElementById('composer-progress-fields');
-  const composerTitleLabel = document.getElementById('composer-title-label');
-  const composerTitleInput = document.getElementById('composer-title');
-  const composerCircleSelect = document.getElementById('composer-circle');
+  const inlineComposer = document.getElementById('inline-composer');
+  const inlineTitleInput = document.getElementById('inline-title');
+  const inlineBodyInput = document.getElementById('inline-body');
+  const inlineCircleSelect = document.getElementById('inline-circle');
+  const inlineTagsInput = document.getElementById('inline-tags');
+  const inlineDetailsToggle = document.getElementById('inline-details-toggle');
+  const inlineProgressToggle = document.getElementById('inline-progress-toggle');
+  const inlineProgressStrip = document.getElementById('inline-progress-strip');
 
   const mobileCircleSelect = document.getElementById('mobile-circle-select');
   const mobileSortSelect = document.getElementById('mobile-sort-select');
@@ -242,38 +252,11 @@
     document.body.style.overflow = '';
   }
 
-  function setComposerMode(mode) {
-    const isProgress = mode === 'progress';
-    composerModeInput.value = isProgress ? 'progress' : 'thread';
-
-    document.querySelectorAll('.composer-type-btn').forEach(btn => {
-      const active = btn.getAttribute('data-composer-mode') === (isProgress ? 'progress' : 'thread');
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', String(active));
-    });
-
-    if (isProgress) {
-      composerProgressFields.removeAttribute('hidden');
-      composerTitleLabel.textContent = 'Route / Session Headline *';
-      composerTitleInput.placeholder = 'e.g. Sent "Crimson Pinch" V3 cleanly after warming up';
-      composerCircleSelect.value = 'progress';
-    } else {
-      composerProgressFields.setAttribute('hidden', '');
-      composerTitleLabel.textContent = 'Thread Title *';
-      composerTitleInput.placeholder = 'e.g. Best 20-minute endurance circuit on Size M?';
-      if (mode === 'question') {
-        composerCircleSelect.value = 'hardware';
-      } else if (['training', 'hardware', 'facilities'].includes(activeCircle)) {
-        composerCircleSelect.value = activeCircle;
-      } else if (composerCircleSelect.value === 'progress') {
-        composerCircleSelect.value = 'training';
-      }
-    }
-  }
-
   function renderProfileSidebar() {
-    const postingAs = document.getElementById('composer-posting-as');
-    if (postingAs) postingAs.textContent = state.profile.name;
+    const inlineAvatar = document.getElementById('inline-avatar');
+    if (inlineAvatar) {
+      inlineAvatar.textContent = getInitials(state.signedIn ? state.profile.name : 'Guest Climber');
+    }
 
     const authStatusBtn = document.getElementById('auth-status-btn');
     if (authStatusBtn) {
@@ -461,7 +444,7 @@
         <div class="empty-state">
           <p style="font-weight:600;color:var(--text);margin-bottom:0.35rem;">Be the first to start a thread here</p>
           <p style="font-size:0.86rem;margin-bottom:1rem;">Share your climb, ask a setup question, or log your first board session.</p>
-          <button type="button" class="btn btn-primary" data-open-composer="thread" style="padding:0.5rem 1.15rem;font-size:0.85rem;">+ Start First Thread</button>
+          <button type="button" class="btn btn-primary" data-focus-composer style="padding:0.5rem 1.15rem;font-size:0.85rem;">Write a Post ↑</button>
         </div>
       `;
       return;
@@ -675,27 +658,137 @@
     });
   }
 
-  // Composer type switcher
-  document.querySelectorAll('.composer-type-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      setComposerMode(btn.getAttribute('data-composer-mode'));
-    });
-  });
+  // Rotating Dynamic Placeholder on Inline Composer
+  if (inlineBodyInput) {
+    let phIndex = 0;
+    setInterval(() => {
+      if (document.activeElement === inlineBodyInput || inlineBodyInput.value.trim()) return;
+      phIndex = (phIndex + 1) % DYNAMIC_PLACEHOLDERS.length;
+      inlineBodyInput.setAttribute('placeholder', DYNAMIC_PLACEHOLDERS[phIndex]);
+    }, 3400);
 
-  // Auth / Edit profile triggers
-  const editProfileBtn = document.getElementById('edit-profile-btn');
-  if (editProfileBtn) {
-    editProfileBtn.addEventListener('click', () => {
-      pendingComposerMode = null;
-      pendingReply = null;
-      openJoinOrProfileModal(true);
+    inlineBodyInput.addEventListener('focus', () => {
+      if (inlineComposer) inlineComposer.classList.add('is-expanded');
     });
   }
 
+  if (inlineDetailsToggle && inlineComposer) {
+    inlineDetailsToggle.addEventListener('click', () => {
+      const expanded = inlineComposer.classList.toggle('is-expanded');
+      inlineDetailsToggle.classList.toggle('is-active', expanded);
+      if (expanded && inlineTitleInput) inlineTitleInput.focus();
+    });
+  }
+
+  if (inlineProgressToggle && inlineProgressStrip && inlineComposer) {
+    inlineProgressToggle.addEventListener('click', () => {
+      includeClimbStats = !includeClimbStats;
+      inlineProgressToggle.classList.toggle('is-active', includeClimbStats);
+      if (includeClimbStats) {
+        inlineComposer.classList.add('is-expanded');
+        inlineProgressStrip.removeAttribute('hidden');
+        if (inlineCircleSelect) inlineCircleSelect.value = 'progress';
+      } else {
+        inlineProgressStrip.setAttribute('hidden', '');
+      }
+    });
+  }
+
+  function publishInlinePost() {
+    const body = inlineBodyInput ? inlineBodyInput.value.trim() : '';
+    const customTitle = inlineTitleInput ? inlineTitleInput.value.trim() : '';
+    if (!body && !customTitle) {
+      showToast('Write a quick note or title before posting');
+      if (inlineBodyInput) inlineBodyInput.focus();
+      return;
+    }
+
+    const firstSentence = body.split('\n')[0].trim();
+    const title = customTitle || (firstSentence.length > 90 ? firstSentence.slice(0, 88).trim() + '…' : firstSentence);
+    const finalBody = customTitle ? (body || customTitle) : body;
+
+    const rawTags = (inlineTagsInput ? inlineTagsInput.value : '')
+      .split(',')
+      .map(t => t.trim().replace(/^#/, '').toLowerCase())
+      .filter(Boolean)
+      .slice(0, 4);
+
+    const circle = (inlineCircleSelect && inlineCircleSelect.value) || (includeClimbStats ? 'progress' : 'training');
+    const mode = includeClimbStats || circle === 'progress' ? 'progress' : 'thread';
+
+    const newPost = {
+      id: 'post-' + Date.now(),
+      type: mode,
+      circle,
+      authorId: 'me',
+      authorName: state.profile.name,
+      authorHandle: state.profile.handle,
+      avatarClass: state.profile.avatarClass,
+      createdAt: Date.now(),
+      title,
+      body: finalBody,
+      tags: rawTags,
+      upvotes: 1,
+      replies: []
+    };
+
+    if (includeClimbStats) {
+      newPost.progress = {
+        grade: document.getElementById('inline-grade').value,
+        board: document.getElementById('inline-board').value,
+        angle: document.getElementById('inline-angle').value,
+        milestone: document.getElementById('inline-milestone').value.trim() || 'Session logged'
+      };
+    }
+
+    state.posts.unshift(newPost);
+    state.upvotedIds.push(newPost.id);
+    saveState();
+
+    if (inlineComposer) {
+      inlineComposer.reset();
+      inlineComposer.classList.remove('is-expanded');
+    }
+    includeClimbStats = false;
+    if (inlineDetailsToggle) inlineDetailsToggle.classList.remove('is-active');
+    if (inlineProgressToggle) inlineProgressToggle.classList.remove('is-active');
+    if (inlineProgressStrip) inlineProgressStrip.setAttribute('hidden', '');
+
+    activeCircle = 'all';
+    activeUserId = null;
+    activeTag = null;
+    activeSort = 'latest';
+    syncFilterControls();
+
+    refreshAll();
+    showToast(mode === 'progress' ? 'Climb logged to feed!' : 'Post published!');
+  }
+
+  if (inlineComposer) {
+    inlineComposer.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const body = inlineBodyInput ? inlineBodyInput.value.trim() : '';
+      const customTitle = inlineTitleInput ? inlineTitleInput.value.trim() : '';
+      if (!body && !customTitle) {
+        if (inlineComposer) inlineComposer.classList.add('is-expanded');
+        if (inlineBodyInput) inlineBodyInput.focus();
+        showToast('Write your post or question first');
+        return;
+      }
+      if (!state.signedIn) {
+        pendingInlineSubmit = true;
+        openJoinOrProfileModal(false);
+        return;
+      }
+      publishInlinePost();
+    });
+  }
+
+  // Auth / Edit profile triggers
   const authStatusBtn = document.getElementById('auth-status-btn');
   if (authStatusBtn) {
     authStatusBtn.addEventListener('click', () => {
-      pendingComposerMode = null;
+      pendingInlineSubmit = false;
       pendingReply = null;
       openJoinOrProfileModal(state.signedIn);
     });
@@ -706,7 +799,7 @@
     signOutBtn.addEventListener('click', () => {
       state.signedIn = false;
       state.profile = { ...DEFAULT_PROFILE };
-      pendingComposerMode = null;
+      pendingInlineSubmit = false;
       pendingReply = null;
       saveState();
       refreshAll();
@@ -758,12 +851,9 @@
       refreshAll();
       closeModal(profileModal);
 
-      if (pendingComposerMode) {
-        const modeToOpen = pendingComposerMode;
-        pendingComposerMode = null;
-        setComposerMode(modeToOpen);
-        openModal(composerModal);
-        showToast(`Welcome, ${name}!`);
+      if (pendingInlineSubmit) {
+        pendingInlineSubmit = false;
+        publishInlinePost();
       } else if (pendingReply) {
         const postId = pendingReply.postId;
         pendingReply = null;
@@ -775,81 +865,16 @@
     });
   }
 
-  // Submit new thread / progress log
-  if (composerForm) {
-    composerForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (!state.signedIn) {
-        pendingComposerMode = composerModeInput.value || 'thread';
-        closeModal(composerModal);
-        openJoinOrProfileModal(false);
-        return;
-      }
-      const mode = composerModeInput.value === 'progress' ? 'progress' : 'thread';
-      const title = composerTitleInput.value.trim();
-      const body = document.getElementById('composer-body').value.trim();
-      if (!title || !body) return;
-
-      const rawTags = document.getElementById('composer-tags').value
-        .split(',')
-        .map(t => t.trim().replace(/^#/, '').toLowerCase())
-        .filter(Boolean)
-        .slice(0, 4);
-
-      const newPost = {
-        id: 'post-' + Date.now(),
-        type: mode,
-        circle: composerCircleSelect.value || (mode === 'progress' ? 'progress' : 'training'),
-        authorId: 'me',
-        authorName: state.profile.name,
-        authorHandle: state.profile.handle,
-        avatarClass: state.profile.avatarClass,
-        createdAt: Date.now(),
-        title,
-        body,
-        tags: rawTags,
-        upvotes: 1,
-        replies: []
-      };
-
-      if (mode === 'progress') {
-        newPost.progress = {
-          grade: document.getElementById('progress-grade').value,
-          board: document.getElementById('progress-board').value,
-          angle: document.getElementById('progress-angle').value,
-          milestone: document.getElementById('progress-milestone').value.trim() || 'Session logged'
-        };
-      }
-
-      state.posts.unshift(newPost);
-      state.upvotedIds.push(newPost.id);
-      saveState();
-
-      composerForm.reset();
-      activeCircle = 'all';
-      activeUserId = null;
-      activeTag = null;
-      activeSort = 'latest';
-      syncFilterControls();
-
-      closeModal(composerModal);
-      refreshAll();
-      showToast(mode === 'progress' ? 'Progress logged to feed!' : 'Thread published!');
-    });
-  }
-
   // Delegated click handlers across the page
   document.addEventListener('click', (e) => {
-    const openCompBtn = e.target.closest('[data-open-composer]');
-    if (openCompBtn) {
-      const mode = openCompBtn.getAttribute('data-open-composer') || 'thread';
-      if (!state.signedIn) {
-        pendingComposerMode = mode;
-        openJoinOrProfileModal(false);
-        return;
+    const focusCompBtn = e.target.closest('[data-focus-composer]');
+    if (focusCompBtn && inlineComposer && inlineBodyInput) {
+      inlineComposer.classList.add('is-expanded');
+      if (['training', 'progress', 'hardware', 'facilities'].includes(activeCircle) && inlineCircleSelect) {
+        inlineCircleSelect.value = activeCircle;
       }
-      setComposerMode(mode);
-      openModal(composerModal);
+      inlineComposer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      inlineBodyInput.focus();
       return;
     }
 
@@ -990,7 +1015,7 @@
   // Close open modals on Escape
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      [composerModal, threadModal, profileModal].forEach(m => {
+      [threadModal, profileModal].forEach(m => {
         if (m && m.classList.contains('is-open')) closeModal(m);
       });
     }

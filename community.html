@@ -878,7 +878,152 @@
       display: none;
     }
 
-    /* Mobile Filter/Sort Dropdowns & Compose FAB (hidden on desktop) */
+    /* Inline Social Compose Box (First item in feed) */
+    .inline-composer {
+      padding: 0.25rem 0 1.25rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 0.85rem;
+    }
+
+    .inline-composer-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+
+    .inline-composer-fields {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .inline-title-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: var(--font-display);
+      font-size: 0.96rem;
+      font-weight: 700;
+      padding: 0.2rem 0;
+      outline: none;
+      display: none;
+    }
+
+    .inline-composer.is-expanded .inline-title-input {
+      display: block;
+    }
+
+    .inline-title-input::placeholder {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .inline-body-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.96rem;
+      line-height: 1.55;
+      padding: 0.25rem 0;
+      resize: none;
+      outline: none;
+      min-height: 48px;
+      transition: opacity 0.2s ease;
+    }
+
+    .inline-body-input::placeholder {
+      color: var(--text-muted);
+      transition: opacity 0.2s ease;
+    }
+
+    .inline-meta-row {
+      display: none;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0.55rem;
+      margin-top: 0.45rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .inline-composer.is-expanded .inline-meta-row {
+      display: grid;
+    }
+
+    .inline-mini-input,
+    .inline-mini-select {
+      width: 100%;
+      padding: 0.42rem 0.7rem;
+      border-radius: var(--r-s);
+      border: 1px solid var(--border-active);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      outline: none;
+    }
+
+    .inline-mini-input:focus,
+    .inline-mini-select:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .inline-mini-select option {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .inline-progress-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.45rem;
+      margin-top: 0.5rem;
+      padding-left: 0.7rem;
+      border-left: 2px solid var(--accent-cyan);
+    }
+
+    .inline-progress-strip[hidden] {
+      display: none;
+    }
+
+    .inline-composer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      margin-top: 0.6rem;
+      padding-left: calc(36px + 0.75rem);
+      flex-wrap: wrap;
+    }
+
+    .inline-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .inline-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 0.25rem 0.1rem;
+      transition: color 0.16s;
+    }
+
+    .inline-toggle-btn:hover,
+    .inline-toggle-btn.is-active {
+      color: var(--accent-cyan);
+    }
+
+    /* Mobile Filter/Sort Dropdowns (hidden on desktop) */
     .mobile-filter-selects {
       display: none;
     }
@@ -908,10 +1053,6 @@
     .mobile-select option {
       background: var(--surface);
       color: var(--text);
-    }
-
-    .mobile-compose-fab {
-      display: none;
     }
 
     /* Replies section inside Detail Modal */
@@ -1012,11 +1153,15 @@
     [data-theme="light"] .cf-field select,
     [data-theme="light"] .cf-field textarea,
     [data-theme="light"] .mobile-select,
+    [data-theme="light"] .inline-mini-input,
+    [data-theme="light"] .inline-mini-select,
     body.light-theme .community-search-box input,
     body.light-theme .cf-field input,
     body.light-theme .cf-field select,
     body.light-theme .cf-field textarea,
-    body.light-theme .mobile-select {
+    body.light-theme .mobile-select,
+    body.light-theme .inline-mini-input,
+    body.light-theme .inline-mini-select {
       background-color: #f4f6fa;
       border-color: rgba(0, 0, 0, 0.12);
       color: #0e1017;
@@ -1091,11 +1236,9 @@
       }
 
       .community-title-wrap p,
-      .community-header-actions,
       .community-stat-item,
       .community-sidebar-left,
-      .feed-tabs,
-      .cf-rail-welcome {
+      .feed-tabs {
         display: none !important;
       }
 
@@ -1130,12 +1273,16 @@
       }
 
       .community-workspace {
-        padding: 0.75rem 0 5.5rem;
+        padding: 0.85rem 0 var(--space-l);
       }
 
       .community-shell {
         grid-template-columns: minmax(0, 1fr);
         gap: 1.5rem;
+      }
+
+      .inline-progress-strip {
+        grid-template-columns: 1fr 1fr;
       }
 
       .feed-controls {
@@ -1172,33 +1319,27 @@
         gap: 0.15rem;
       }
 
-      .mobile-compose-fab {
-        position: fixed;
-        right: 18px;
-        bottom: 20px;
-        z-index: 95;
-        width: 54px;
-        height: 54px;
-        border-radius: 50%;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        background: linear-gradient(135deg, #00d5ee 0%, #00b4d8 100%);
-        color: #06060c;
-        box-shadow: 0 8px 24px rgba(0, 213, 238, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
-        transition: transform 0.2s var(--ease-out), box-shadow 0.2s;
-      }
-
-      .mobile-compose-fab:active {
-        transform: scale(0.94);
-      }
-
       .cf-form-grid {
         grid-template-columns: 1fr;
       }
     }
 
     @media (max-width: 640px) {
+      .inline-composer-bar {
+        padding-left: 0;
+      }
+
+      .inline-meta-row {
+        grid-template-columns: 1fr;
+      }
+
+      .inline-body-input,
+      .inline-title-input,
+      .inline-mini-input,
+      .inline-mini-select {
+        font-size: 16px;
+      }
+
       .thread-card {
         padding: 1rem 0;
       }
@@ -1250,7 +1391,7 @@
       .cf-toast {
         left: 1rem;
         right: 1rem;
-        bottom: 84px;
+        bottom: 20px;
         text-align: center;
       }
     }
@@ -1363,14 +1504,6 @@
             <h1 id="community-heading">Climb, Share, <span class="gradient-text">Progress.</span></h1>
             <p>Post a thread, log board sends, read workshop blogs, and connect with climbers across India.</p>
           </div>
-          <div class="community-header-actions">
-            <button type="button" class="btn btn-primary" data-open-composer="thread">
-              + Post Thread
-            </button>
-            <button type="button" class="btn btn-outline" data-open-composer="progress">
-              ⚡ Share Progress
-            </button>
-          </div>
         </div>
 
         <div class="community-search-row">
@@ -1433,8 +1566,72 @@
             </nav>
           </aside>
 
-          <!-- Center Column: Feed Controls + Divider-Separated Feed -->
+          <!-- Center Column: Inline Compose Box + Feed Controls + Feed -->
           <div class="community-main-col">
+
+            <!-- Inline Social Compose Box (First post slot) -->
+            <form class="inline-composer" id="inline-composer">
+              <div class="inline-composer-top">
+                <div class="user-avatar avatar-sm" id="inline-avatar" aria-hidden="true">GC</div>
+                <div class="inline-composer-fields">
+                  <input type="text" id="inline-title" class="inline-title-input" maxlength="140"
+                    placeholder="Title (optional — or just write below)">
+                  <textarea id="inline-body" class="inline-body-input" rows="2" maxlength="1500"
+                    placeholder="Share a V3 send on Standard Wall M..." aria-label="Write a post, question, or progress log"></textarea>
+                </div>
+              </div>
+
+              <div class="inline-meta-row" id="inline-meta-row">
+                <select id="inline-circle" class="inline-mini-select" aria-label="Choose topic">
+                  <option value="training">Training &amp; Routes</option>
+                  <option value="progress">Progress &amp; Sends</option>
+                  <option value="hardware">Board &amp; App Q&amp;A</option>
+                  <option value="facilities">Gyms &amp; Schools</option>
+                </select>
+                <input type="text" id="inline-tags" class="inline-mini-input" maxlength="80"
+                  placeholder="Tags (e.g. beta, size-m, endurance)">
+              </div>
+
+              <div class="inline-progress-strip" id="inline-progress-strip" hidden>
+                <select id="inline-grade" class="inline-mini-select" aria-label="Grade">
+                  <option value="V0–V1">V0–V1</option>
+                  <option value="V2">V2</option>
+                  <option value="V3" selected>V3</option>
+                  <option value="V4">V4</option>
+                  <option value="V5">V5</option>
+                  <option value="V6+">V6+</option>
+                  <option value="Game Drill">Game Drill</option>
+                </select>
+                <select id="inline-board" class="inline-mini-select" aria-label="Board size">
+                  <option value="Size S (8×12)">Size S</option>
+                  <option value="Size M (12×12)" selected>Size M</option>
+                  <option value="Size L (15×12)">Size L</option>
+                  <option value="Custom Wall">Custom</option>
+                </select>
+                <select id="inline-angle" class="inline-mini-select" aria-label="Wall angle">
+                  <option value="Vertical (0°)">0°</option>
+                  <option value="15° Overhang">15°</option>
+                  <option value="25° Overhang" selected>25°</option>
+                  <option value="35° Overhang">35°</option>
+                </select>
+                <input type="text" id="inline-milestone" class="inline-mini-input" maxlength="40"
+                  placeholder="Milestone (e.g. Flash)">
+              </div>
+
+              <div class="inline-composer-bar">
+                <div class="inline-bar-left">
+                  <button type="button" class="inline-toggle-btn" id="inline-details-toggle">
+                    <span># Topic &amp; tags</span>
+                  </button>
+                  <button type="button" class="inline-toggle-btn" id="inline-progress-toggle">
+                    <span>⚡ Add climb stats</span>
+                  </button>
+                </div>
+                <button type="submit" class="btn btn-primary" style="padding:0.42rem 1.15rem;font-size:0.84rem;">
+                  Post
+                </button>
+              </div>
+            </form>
 
             <!-- Feed Sort & Filter Bar -->
             <div class="feed-controls">
@@ -1485,18 +1682,6 @@
               <div class="leaderboard-list" id="weekly-leaderboard-list">
                 <!-- Populated by js/community.js -->
               </div>
-            </div>
-
-            <!-- First Session Callout (Desktop rail only) -->
-            <div class="cf-rail-section cf-rail-welcome" role="region" aria-label="Community welcome">
-              <div class="spotlight-copy">
-                <h2>Start Your ClimbFit Journey</h2>
-                <p>Introduce yourself, log your first send, or ask questions about Standard Wall &amp; app setup.</p>
-              </div>
-              <button type="button" class="btn btn-outline" data-open-composer="progress"
-                style="padding:0.48rem 1rem;font-size:0.82rem;">
-                Log First Send →
-              </button>
             </div>
 
             <!-- External Community & Social Channels (No Box) -->
@@ -1553,124 +1738,6 @@
     </section>
 
   </main>
-
-  <!-- Mobile Twitter-style Quick Compose Button -->
-  <button type="button" class="mobile-compose-fab" data-open-composer="thread" aria-label="New post or log progress">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
-  </button>
-
-  <!-- ── Composer Modal (Post Thread / Share Progress) ──────── -->
-  <div class="cf-modal-backdrop" id="composer-modal" role="dialog" aria-modal="true"
-    aria-labelledby="composer-modal-title">
-    <div class="cf-modal-sheet">
-      <button type="button" class="cf-modal-close" data-close-modal="composer-modal"
-        aria-label="Close composer">✕</button>
-      <h2 id="composer-modal-title"
-        style="font-family:var(--font-display);font-size:1.35rem;font-weight:700;margin-bottom:0.3rem;">Create Community
-        Post</h2>
-      <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:1rem;">Start a discussion, ask for route beta,
-        or log a climbing session on your board.</p>
-
-      <div class="composer-type-tabs" role="tablist" aria-label="Post type">
-        <button type="button" class="composer-type-btn active" data-composer-mode="thread" role="tab"
-          aria-selected="true">💬 Post a Thread</button>
-        <button type="button" class="composer-type-btn" data-composer-mode="progress" role="tab" aria-selected="false">⚡
-          Share Progress</button>
-      </div>
-
-      <form id="community-composer-form">
-        <input type="hidden" id="composer-mode" value="thread">
-
-        <div class="cf-form-grid">
-          <div class="cf-field">
-            <label for="composer-circle">Circle</label>
-            <select id="composer-circle" required>
-              <option value="training">🧗 Training &amp; Routes</option>
-              <option value="progress">⚡ Progress &amp; Sends</option>
-              <option value="hardware">💡 Board &amp; App Q&amp;A</option>
-              <option value="facilities">🏫 Gyms &amp; Schools</option>
-            </select>
-          </div>
-          <div class="cf-field">
-            <label for="composer-tags">Tags (comma separated)</label>
-            <input type="text" id="composer-tags" placeholder="e.g. beta, warmup, size-m">
-          </div>
-        </div>
-
-        <div class="cf-field">
-          <label for="composer-title" id="composer-title-label">Thread Title *</label>
-          <input type="text" id="composer-title" required maxlength="140"
-            placeholder="e.g. Best 20-minute endurance circuit on Size M?">
-        </div>
-
-        <!-- Extra fields shown when Share Progress is selected -->
-        <div class="cf-progress-fields" id="composer-progress-fields" hidden>
-          <div
-            style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--accent-cyan);margin-bottom:0.65rem;">
-            Session &amp; Send Metrics
-          </div>
-          <div class="cf-form-grid" style="margin-bottom:0;">
-            <div class="cf-field" style="margin-bottom:0;">
-              <label for="progress-grade">Grade / Level</label>
-              <select id="progress-grade">
-                <option value="V0–V1">V0–V1 (Beginner)</option>
-                <option value="V2">V2</option>
-                <option value="V3" selected>V3</option>
-                <option value="V4">V4</option>
-                <option value="V5">V5</option>
-                <option value="V6+">V6+</option>
-                <option value="Game Drill">Interactive Game</option>
-              </select>
-            </div>
-            <div class="cf-field" style="margin-bottom:0;">
-              <label for="progress-board">Board Size</label>
-              <select id="progress-board">
-                <option value="Size S (8×12)">Size S (8×12 ft)</option>
-                <option value="Size M (12×12)" selected>Size M (12×12 ft)</option>
-                <option value="Size L (15×12)">Size L (15×12 ft)</option>
-                <option value="Custom Wall">Custom Wall</option>
-              </select>
-            </div>
-            <div class="cf-field" style="margin-bottom:0;">
-              <label for="progress-angle">Wall Angle</label>
-              <select id="progress-angle">
-                <option value="Vertical (0°)">Vertical (0°)</option>
-                <option value="15° Overhang">15° Overhang</option>
-                <option value="25° Overhang" selected>25° Overhang</option>
-                <option value="35° Overhang">35° Overhang</option>
-              </select>
-            </div>
-            <div class="cf-field" style="margin-bottom:0;">
-              <label for="progress-milestone">Milestone / Attempts</label>
-              <input type="text" id="progress-milestone" maxlength="40" placeholder="e.g. Flash · 2nd try · 5 sends">
-            </div>
-          </div>
-        </div>
-
-        <div class="cf-field">
-          <label for="composer-body">Details / Notes *</label>
-          <textarea id="composer-body" rows="4" required maxlength="1500"
-            placeholder="Write your thoughts, climb beta, setup feedback, or progress update..."></textarea>
-        </div>
-
-        <div
-          style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:0.5rem;">
-          <span style="font-size:0.78rem;color:var(--text-muted);">Posting as <strong id="composer-posting-as">Guest
-              Climber</strong> · <button type="button" id="edit-profile-btn"
-              style="color:var(--accent-cyan);font-weight:600;font-size:0.78rem;">Edit name</button></span>
-          <div style="display:flex;gap:0.65rem;">
-            <button type="button" class="btn btn-outline" data-close-modal="composer-modal"
-              style="padding:0.55rem 1.1rem;font-size:0.86rem;">Cancel</button>
-            <button type="submit" class="btn btn-primary" style="padding:0.55rem 1.35rem;font-size:0.86rem;">Publish
-              →</button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <!-- ── Thread Detail & Replies Modal ──────────────────────── -->
   <div class="cf-modal-backdrop" id="thread-modal" role="dialog" aria-modal="true" aria-label="Thread discussion">
