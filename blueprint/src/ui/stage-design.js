@@ -2,13 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=16';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=16';
-import { buildAllViews } from '../drawings/views.js?v=16';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=16';
-import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=16';
-import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=16';
-import { ICONS } from './icons.js?v=16';
+} from '../engine/constants.js?v=17';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=17';
+import { buildAllViews } from '../drawings/views.js?v=17';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=17';
+import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=17';
+import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=17';
+import { ICONS } from './icons.js?v=17';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -470,6 +470,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     renderSceneToSvg(svgEl, activeScene, {
       theme: state.theme,
       unit,
+      docTitle: state.docTitle,
       configSummary: `${spec.sizePreset} ${formatDims2D(spec.widthMm, spec.heightMm, unit)} | ${
         frame.type === 'modular' ? '20×40×2 RHS' : '40×40×2 SHS'
       } | ${spec.angleDeg}°`
@@ -716,11 +717,16 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     try {
       const latest = handlers.getLatest();
       const { blueprint: latestBp } = latest;
+      const slug =
+        String(state.docTitle || 'purple-print')
+          .toLowerCase()
+          .replace(/[^a-z0-9-_]+/g, '-')
+          .replace(/^-|-$/g, '') || 'purple-print';
       if (activeTab === 'materials') {
-        const fn = await exportMaterialsSummaryPng(latestBp, state.unit, state.theme);
+        const fn = await exportMaterialsSummaryPng(latestBp, state.unit, state.theme, state.docTitle);
         showTabDlStatus(`Saved ${fn}`);
       } else if (svgEl) {
-        const fn = `climbfit-${latestBp.spec.sizePreset}-${latestBp.spec.frameConfig}-${activeTab}.png`;
+        const fn = `${slug}-${activeTab}.png`;
         await exportSvgToPng(svgEl, fn);
         showTabDlStatus(`Saved ${fn}`);
       }
@@ -733,7 +739,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     if (dlMenu) dlMenu.open = false;
     try {
       const latest = handlers.getLatest();
-      const fn = downloadSingleTabPdf(latest.blueprint, latest.validation, state.unit, activeTab);
+      const fn = downloadSingleTabPdf(latest.blueprint, latest.validation, state.unit, activeTab, state.docTitle);
       showTabDlStatus(`Saved ${fn}`);
     } catch {
       showTabDlStatus('PDF failed');

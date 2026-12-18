@@ -1,11 +1,11 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=16';
-import { calculateBlueprint } from './engine/calculator.js?v=16';
-import { parseShareSearch, buildShareUrl } from './engine/share.js?v=16';
-import { validateBlueprint } from './engine/validator.js?v=16';
-import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=16';
-import { ICONS } from './ui/icons.js?v=16';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=16';
-import { renderDesignStage } from './ui/stage-design.js?v=16';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=17';
+import { calculateBlueprint } from './engine/calculator.js?v=17';
+import { parseShareSearch, buildShareUrl } from './engine/share.js?v=17';
+import { validateBlueprint } from './engine/validator.js?v=17';
+import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=17';
+import { ICONS } from './ui/icons.js?v=17';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=17';
+import { renderDesignStage } from './ui/stage-design.js?v=17';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
@@ -13,7 +13,8 @@ const STORAGE_KEYS = {
   pdfSheets: 'wallspec_pdf_sheets_v1',
   config: 'wallspec_last_config_v5',
   theme: 'wallspec_theme_v1',
-  unit: 'wallspec_unit_v1'
+  unit: 'wallspec_unit_v1',
+  docTitle: 'wallspec_doc_title_v1'
 };
 
 function loadJson(key, fallback) {
@@ -53,6 +54,15 @@ function loadUnit() {
   }
 }
 
+function loadDocTitle() {
+  try {
+    const t = window.localStorage.getItem(STORAGE_KEYS.docTitle);
+    return t && t.trim() ? t.trim().slice(0, 48) : 'purple-print';
+  } catch {
+    return 'purple-print';
+  }
+}
+
 const savedConfig = loadJson(STORAGE_KEYS.config, {});
 const savedPrices = loadJson(STORAGE_KEYS.unitPrices, {});
 const savedExcludedBom = loadJson(STORAGE_KEYS.excludedBom, {});
@@ -83,6 +93,7 @@ if (sharedFromUrl.hasParams) {
 
 const state = {
   blueprintTab: sharedFromUrl.blueprintTab || 'front',
+  docTitle: sharedFromUrl.docTitle || loadDocTitle(),
   advancedExpanded: false,
   theme: loadTheme(),
   unit: sharedFromUrl.unit || loadUnit(),
@@ -99,6 +110,54 @@ const state = {
 const stageDesignEl = document.getElementById('stage-design');
 const headerExportBarEl = document.getElementById('header-export-bar');
 const validationFooterEl = document.getElementById('validation-footer-status');
+const docTitleInputEl = document.getElementById('doc-title-input');
+
+function syncDocTitleUI(title) {
+  const clean = title && title.trim() ? title.trim().slice(0, 48) : 'purple-print';
+  document.title = `${clean} — ClimbFit`;
+  if (docTitleInputEl) {
+    if (document.activeElement !== docTitleInputEl) {
+      docTitleInputEl.value = clean;
+    }
+    docTitleInputEl.style.width = `${Math.max(9, Math.min(28, (docTitleInputEl.value || clean).length + 2))}ch`;
+  }
+}
+
+if (docTitleInputEl) {
+  docTitleInputEl.value = state.docTitle;
+  syncDocTitleUI(state.docTitle);
+
+  docTitleInputEl.addEventListener('input', () => {
+    const raw = docTitleInputEl.value.slice(0, 48);
+    state.docTitle = raw.trim() || 'purple-print';
+    docTitleInputEl.style.width = `${Math.max(9, Math.min(28, raw.length + 2))}ch`;
+    document.title = `${state.docTitle} — ClimbFit`;
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.docTitle, state.docTitle);
+    } catch {
+      // Ignore storage error
+    }
+  });
+
+  docTitleInputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      docTitleInputEl.blur();
+    }
+  });
+
+  docTitleInputEl.addEventListener('blur', () => {
+    state.docTitle = docTitleInputEl.value.trim().slice(0, 48) || 'purple-print';
+    docTitleInputEl.value = state.docTitle;
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.docTitle, state.docTitle);
+    } catch {
+      // Ignore storage error
+    }
+    syncDocTitleUI(state.docTitle);
+    render();
+  });
+}
 
 function computeAll() {
   const blueprint = calculateBlueprint(state.config, state.unitPrices, state.excludedBomItems);
@@ -250,6 +309,7 @@ const handlers = {
 function render() {
   try {
     document.documentElement.setAttribute('data-theme', state.theme);
+    syncDocTitleUI(state.docTitle);
     const { blueprint, validation } = computeAll();
     renderHeaderExports(blueprint, validation);
 
@@ -261,7 +321,7 @@ function render() {
     if (stageDesignEl) {
       stageDesignEl.hidden = false;
       stageDesignEl.innerHTML = `<div style="max-width:640px;margin:32px auto;background:#fff;border:1px solid #da1e28;padding:18px;font-family:monospace;font-size:12px;color:#161616;">
-        <strong style="color:#da1e28;">ClimbFit Walls render error:</strong> ${String(err?.message || err)}
+        <strong style="color:#da1e28;">ClimbFit render error:</strong> ${String(err?.message || err)}
       </div>`;
     }
   }

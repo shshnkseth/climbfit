@@ -1,5 +1,5 @@
-import { PDF_SHEET_DEFS, downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=16';
-import { ICONS } from './icons.js?v=16';
+import { PDF_SHEET_DEFS, downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=17';
+import { ICONS } from './icons.js?v=17';
 
 /**
  * Shared PDF sheet selector popover + Export PDF trigger.
@@ -71,7 +71,7 @@ export function bindPdfPickerEvents(container, state, handlers, { btnId = 'btn-e
   if (exportBtn) {
     exportBtn.addEventListener('click', () => {
       const latest = handlers.getLatest();
-      const filename = downloadBlueprintPdf(latest.blueprint, latest.validation, state.unit, state.pdfSheets);
+      const filename = downloadBlueprintPdf(latest.blueprint, latest.validation, state.unit, state.pdfSheets, state.docTitle);
       if (onExported) onExported(filename);
     });
   }

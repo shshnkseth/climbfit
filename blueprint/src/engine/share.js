@@ -1,5 +1,5 @@
-import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=16';
-import { normalizeUnit } from './units.js?v=16';
+import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=17';
+import { normalizeUnit } from './units.js?v=17';
 
 const ADV_PARAM_MAP = [
   ['pp', 'pipeProfileId', 'str'],
@@ -30,6 +30,9 @@ export function buildShareUrl(state, baseHref = window.location.href) {
   params.set('f', cfg.frameConfig);
   params.set('a', String(cfg.angleDeg));
   params.set('u', normalizeUnit(state.unit));
+  if (state.docTitle && state.docTitle !== 'purple-print') {
+    params.set('t', state.docTitle);
+  }
   if (state.blueprintTab && state.blueprintTab !== 'front') {
     params.set('v', state.blueprintTab);
   }
@@ -111,12 +114,15 @@ export function parseShareSearch(searchStr) {
   const validTabs = ['front', 'rear', 'side', 'panels', 'drilling', 'led', 'materials'];
   const blueprintTab = validTabs.includes(v) ? v : null;
   const unit = params.has('u') ? normalizeUnit(params.get('u')) : null;
+  const rawTitle = params.get('t');
+  const docTitle = rawTitle ? rawTitle.trim().slice(0, 48) : null;
 
   return {
     hasParams: true,
     configPatch,
     advPatch,
     unit,
-    blueprintTab
+    blueprintTab,
+    docTitle
   };
 }

@@ -1,6 +1,6 @@
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=16';
-import { formatDims2D, formatLength } from '../engine/units.js?v=16';
-import { ICONS } from './icons.js?v=16';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=17';
+import { formatDims2D, formatLength } from '../engine/units.js?v=17';
+import { ICONS } from './icons.js?v=17';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -272,15 +272,15 @@ function svgEl(tag, attrs = {}, text = null) {
 /**
  * Rasterize a clean high-resolution PNG sheet for the Materials & Cost BOM tab.
  */
-export async function exportMaterialsSummaryPng(blueprint, unit = 'mm', theme = 'light') {
+export async function exportMaterialsSummaryPng(blueprint, unit = 'mm', theme = 'light', docTitle = 'purple-print') {
   const { spec, bom, drillingGrid, frame } = blueprint;
   const isDark = theme === 'dark';
-  const bg = isDark ? '#1a1a1a' : '#ffffff';
-  const cardBg = isDark ? '#262626' : '#f4f4f4';
-  const border = isDark ? '#3f3f3f' : '#d0d0d0';
-  const textPrimary = isDark ? '#f4f4f4' : '#161616';
-  const textSecondary = isDark ? '#b8b8b8' : '#525252';
-  const accent = isDark ? '#78a9ff' : '#0f62fe';
+  const bg = isDark ? '#14141e' : '#ffffff';
+  const cardBg = isDark ? '#1d1d2b' : '#f5f5f8';
+  const border = isDark ? '#2e2f42' : '#dfe1ea';
+  const textPrimary = isDark ? '#eeeef5' : '#12131a';
+  const textSecondary = isDark ? '#b6b8cc' : '#4d5164';
+  const accent = isDark ? '#a370ff' : '#6c2bd9';
   const monoFont = 'Consolas, "IBM Plex Mono", monospace';
   const sansFont = '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
 
@@ -308,7 +308,7 @@ export async function exportMaterialsSummaryPng(blueprint, unit = 'mm', theme = 
     svgEl(
       'text',
       { x: 34, y: 40, fill: accent, 'font-size': 12, 'font-weight': 700, 'font-family': sansFont },
-      'CLIMBFIT WALLS — BILL OF MATERIALS & COST ESTIMATE'
+      `CLIMBFIT // ${(docTitle || 'purple-print').toUpperCase()} — BILL OF MATERIALS`
     )
   );
   svg.appendChild(
@@ -430,7 +430,8 @@ export async function exportMaterialsSummaryPng(blueprint, unit = 'mm', theme = 
     )
   );
 
-  const filename = `climbfit-${spec.sizePreset}-${spec.frameConfig}-materials.png`;
+  const slug = String(docTitle || 'purple-print').toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/^-|-$/g, '') || 'purple-print';
+  const filename = `${slug}-materials.png`;
   await exportSvgToPng(svg, filename);
   return filename;
 }

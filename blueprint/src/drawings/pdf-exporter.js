@@ -4,8 +4,8 @@
  * Page format: A4 Landscape (841.89 x 595.28 pt), Y-up PDF user space.
  */
 
-import { buildAllViews } from './views.js?v=16';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=16';
+import { buildAllViews } from './views.js?v=17';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=17';
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -128,7 +128,7 @@ class PdfPageCanvas {
     this.ops.push(path);
   }
 
-  arc(cx, cy, r, startDeg, endDeg, stroke = '#0f62fe', width = 1.1) {
+  arc(cx, cy, r, startDeg, endDeg, stroke = '#6c2bd9', width = 1.1) {
     this.setStroke(stroke, width, null);
     const steps = 24;
     const pts = [];
@@ -244,7 +244,7 @@ class PdfPageCanvas {
           toL(item.r),
           item.startDeg,
           item.endDeg,
-          st.stroke || '#0f62fe',
+          st.stroke || '#6c2bd9',
           Math.max(0.5, (st.width || 1.2) * 0.6)
         );
       } else if (item.kind === 'text') {
@@ -274,14 +274,14 @@ class PdfPageCanvas {
   }
 }
 
-function drawPageChrome(page, pageNum, totalPages, spec, sheetTitle) {
+function drawPageChrome(page, pageNum, totalPages, spec, sheetTitle, docTitle = 'purple-print') {
   const m = 24;
   // Outer sheet border
   page.rect(m, m, PAGE_W - m * 2, PAGE_H - m * 2, { stroke: '#161616', width: 0.9 });
 
   // Top title banner
-  page.rect(m, PAGE_H - m - 32, PAGE_W - m * 2, 32, { fill: '#f4f4f4', stroke: '#8d8d8d', width: 0.7 });
-  page.text(m + 10, PAGE_H - m - 14, `CLIMBFIT WALLS — ${sheetTitle}`, {
+  page.rect(m, PAGE_H - m - 32, PAGE_W - m * 2, 32, { fill: '#f5f5f8', stroke: '#8d8d8d', width: 0.7 });
+  page.text(m + 10, PAGE_H - m - 14, `CLIMBFIT // ${(docTitle || 'purple-print').toUpperCase()} — ${sheetTitle}`, {
     size: 10.5,
     bold: true
   });
@@ -363,7 +363,13 @@ export const PDF_SHEET_DEFS = [
  * Generate a multi-page vector PDF Uint8Array from blueprint & validation data.
  * selectedSheets: optional array of sheet IDs from PDF_SHEET_DEFS.
  */
-export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm', selectedSheets = null) {
+export function generateBlueprintPdfBytes(
+  blueprint,
+  validation,
+  unit = 'mm',
+  selectedSheets = null,
+  docTitle = 'purple-print'
+) {
   const { spec, angleGeometry, frame, bom, comparison, panelLayout, drillingGrid, ledLayout } = blueprint;
   const views = buildAllViews(blueprint, unit);
   const uLen = (mm) => formatLength(mm, unit);
@@ -382,10 +388,10 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm', se
   if (activeSet.has('summary')) {
     pageNum += 1;
     const p1 = new PdfPageCanvas();
-    drawPageChrome(p1, pageNum, totalPages, spec, 'SPECIFICATION & FRAME COMPARISON');
+    drawPageChrome(p1, pageNum, totalPages, spec, 'SPECIFICATION & FRAME COMPARISON', docTitle);
 
     const topY = PAGE_H - 68;
-    p1.text(36, topY, '1. WALL GEOMETRY & ANGLE PARAMETERS', { size: 9.5, bold: true, color: '#0f62fe' });
+    p1.text(36, topY, '1. WALL GEOMETRY & ANGLE PARAMETERS', { size: 9.5, bold: true, color: '#6c2bd9' });
     let yCursor = drawTable(
       p1,
       36,
@@ -411,7 +417,7 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm', se
       { rowH: 14.5, fontSize: 7.3 }
     );
 
-    p1.text(36, yCursor - 18, '2. PRESET ANGLE CABLE & LOCK STRUT INDEX TABLE', { size: 9, bold: true, color: '#0f62fe' });
+    p1.text(36, yCursor - 18, '2. PRESET ANGLE CABLE & LOCK STRUT INDEX TABLE', { size: 9, bold: true, color: '#6c2bd9' });
     drawTable(
       p1,
       36,
@@ -423,7 +429,7 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm', se
     );
 
     const rightX = 434;
-    p1.text(rightX, topY, '3. FRAME CONFIGURATION COMPARISON (PRELIMINARY)', { size: 9.5, bold: true, color: '#0f62fe' });
+    p1.text(rightX, topY, '3. FRAME CONFIGURATION COMPARISON (PRELIMINARY)', { size: 9.5, bold: true, color: '#6c2bd9' });
     let ry = drawTable(
       p1,
       rightX,
@@ -472,7 +478,7 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm', se
   if (activeSet.has('front_side')) {
     pageNum += 1;
     const p2 = new PdfPageCanvas();
-    drawPageChrome(p2, pageNum, totalPages, spec, 'FRONT & SIDE ELEVATION DRAWINGS');
+    drawPageChrome(p2, pageNum, totalPages, spec, 'FRONT & SIDE ELEVATION DRAWINGS', docTitle);
     p2.drawSceneInBox(views.front, 28, 48, 386, PAGE_H - 110, 'FRONT ELEVATION — CLIMBING FACE');
     p2.drawSceneInBox(views.side, 424, 48, 390, PAGE_H - 110, `SIDE ELEVATION — ${spec.angleDeg} DEG OVERHANG`);
     builtPages.push(p2);
@@ -481,7 +487,7 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm', se
   if (activeSet.has('rear_panels')) {
     pageNum += 1;
     const p3 = new PdfPageCanvas();
-    drawPageChrome(p3, pageNum, totalPages, spec, 'STRUCTURAL FRAME & PANEL LAYOUT');
+    drawPageChrome(p3, pageNum, totalPages, spec, 'STRUCTURAL FRAME & PANEL LAYOUT', docTitle);
     p3.drawSceneInBox(views.rear, 28, 48, 386, PAGE_H - 110, views.rear.meta.title);
     p3.drawSceneInBox(views.panels, 424, 48, 390, PAGE_H - 110, 'PLYWOOD PANEL & NESTING LAYOUT');
     builtPages.push(p3);
@@ -490,13 +496,13 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm', se
   if (activeSet.has('drilling')) {
     pageNum += 1;
     const p4 = new PdfPageCanvas();
-    drawPageChrome(p4, pageNum, totalPages, spec, 'DRILLING GRID & FABRICATION CUT SCHEDULES');
+    drawPageChrome(p4, pageNum, totalPages, spec, 'DRILLING GRID & FABRICATION CUT SCHEDULES', docTitle);
     p4.drawSceneInBox(views.drilling, 28, 48, 386, PAGE_H - 110, 'T-NUT DRILLING GRID');
 
     p4.text(428, PAGE_H - 68, `FABRICATION CUT SCHEDULE (${frame.type === 'modular' ? 'BY MODULE TYPE' : 'CONTINUOUS'})`, {
       size: 9,
       bold: true,
-      color: '#0f62fe'
+      color: '#6c2bd9'
     });
     let schedY = PAGE_H - 80;
     for (const sched of frame.moduleSchedules) {
@@ -523,13 +529,13 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm', se
 
   if (activeSet.has('bom')) {
     pageNum += 1;
-    builtPages.push(buildBomPdfPage(blueprint, pageNum, totalPages));
+    builtPages.push(buildBomPdfPage(blueprint, pageNum, totalPages, docTitle));
   }
 
   if (activeSet.has('led')) {
     pageNum += 1;
     const p6 = new PdfPageCanvas();
-    drawPageChrome(p6, pageNum, totalPages, spec, 'LED WIRING ORDER & CIRCUIT DIAGRAM');
+    drawPageChrome(p6, pageNum, totalPages, spec, 'LED WIRING ORDER & CIRCUIT DIAGRAM', docTitle);
     p6.drawSceneInBox(
       views.led,
       28,
@@ -618,14 +624,14 @@ function assemblePdfBytes(pages) {
   return result;
 }
 
-function buildBomPdfPage(blueprint, pageNum, totalPages) {
+function buildBomPdfPage(blueprint, pageNum, totalPages, docTitle = 'purple-print') {
   const { spec, bom } = blueprint;
   const page = new PdfPageCanvas();
-  drawPageChrome(page, pageNum, totalPages, spec, 'BILL OF MATERIALS & COST ESTIMATE (INR)');
+  drawPageChrome(page, pageNum, totalPages, spec, 'BILL OF MATERIALS & COST ESTIMATE (INR)', docTitle);
   page.text(32, PAGE_H - 68, 'BILL OF MATERIALS (PRELIMINARY ESTIMATE — USER EDITABLE RATES)', {
     size: 9.5,
     bold: true,
-    color: '#0f62fe'
+    color: '#6c2bd9'
   });
 
   const includedBomItems = bom.items.filter((item) => item.included !== false);
@@ -692,12 +698,27 @@ function buildBomPdfPage(blueprint, pageNum, totalPages) {
   return page;
 }
 
-export function downloadBlueprintPdf(blueprint, validation, unit = 'mm', selectedSheets = null) {
-  const bytes = generateBlueprintPdfBytes(blueprint, validation, unit, selectedSheets);
+function slugifyTitle(docTitle) {
+  return (
+    String(docTitle || 'purple-print')
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, '-')
+      .replace(/^-|-$/g, '') || 'purple-print'
+  );
+}
+
+export function downloadBlueprintPdf(
+  blueprint,
+  validation,
+  unit = 'mm',
+  selectedSheets = null,
+  docTitle = 'purple-print'
+) {
+  const bytes = generateBlueprintPdfBytes(blueprint, validation, unit, selectedSheets, docTitle);
   const blob = new Blob([bytes], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const { spec } = blueprint;
-  const filename = `climbfit-wall-${spec.sizePreset}-${spec.frameConfig}-${spec.angleDeg}deg.pdf`;
+  const filename = `${slugifyTitle(docTitle)}-${spec.sizePreset}-${spec.frameConfig}-${spec.angleDeg}deg.pdf`;
 
   const a = document.createElement('a');
   a.href = url;
@@ -709,26 +730,32 @@ export function downloadBlueprintPdf(blueprint, validation, unit = 'mm', selecte
   return filename;
 }
 
-export function downloadSingleTabPdf(blueprint, validation, unit = 'mm', tabId = 'front') {
+export function downloadSingleTabPdf(
+  blueprint,
+  validation,
+  unit = 'mm',
+  tabId = 'front',
+  docTitle = 'purple-print'
+) {
   const { spec } = blueprint;
   let bytes;
 
   if (tabId === 'drilling' || tabId === 'led' || tabId === 'materials') {
     const sheetId = tabId === 'materials' ? 'bom' : tabId;
-    bytes = generateBlueprintPdfBytes(blueprint, validation, unit, [sheetId]);
+    bytes = generateBlueprintPdfBytes(blueprint, validation, unit, [sheetId], docTitle);
   } else {
     const views = buildAllViews(blueprint, unit);
     const scene = views[tabId] || views.front;
     const p = new PdfPageCanvas();
     const heading = (scene.meta?.title || `${tabId} view`).toUpperCase();
-    drawPageChrome(p, 1, 1, spec, heading);
+    drawPageChrome(p, 1, 1, spec, heading, docTitle);
     p.drawSceneInBox(scene, 28, 48, PAGE_W - 56, PAGE_H - 110, scene.meta?.title || heading);
     bytes = assemblePdfBytes([p]);
   }
 
   const blob = new Blob([bytes], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
-  const filename = `climbfit-${spec.sizePreset}-${spec.frameConfig}-${tabId}.pdf`;
+  const filename = `${slugifyTitle(docTitle)}-${tabId}.pdf`;
 
   const a = document.createElement('a');
   a.href = url;
