@@ -992,10 +992,129 @@
       flex-wrap: wrap;
     }
 
+    /* ── How It Works Interactive 3-Step Demo ───────────────── */
+    .how-it-works-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-xl);
+      align-items: center;
+    }
+
+    .how-step-trigger {
+      cursor: pointer;
+      border-radius: var(--r-m);
+      padding: 0.65rem 0.75rem;
+      margin: -0.65rem -0.75rem;
+      border: 1px solid transparent;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .how-step-trigger:hover,
+    .how-step-trigger.is-active {
+      background: rgba(0, 229, 255, 0.04);
+      border-color: rgba(0, 229, 255, 0.22);
+    }
+
+    .how-demo-visual {
+      border-radius: var(--r-l);
+      overflow: hidden;
+      position: relative;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .how-demo-stage {
+      position: relative;
+      width: 100%;
+      height: clamp(320px, 46vw, 490px);
+      overflow: hidden;
+    }
+
+    .how-demo-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+
+    .how-demo-frame.is-active {
+      opacity: 1;
+    }
+
+    .how-demo-frame-ui {
+      object-fit: contain;
+      padding: 1.5rem 1.5rem 4.5rem;
+      background: #0b0e17;
+    }
+
+    [data-theme="light"] .how-demo-frame-ui {
+      background: #f4f6fa;
+    }
+
+    .how-demo-footer {
+      position: relative;
+      z-index: 3;
+      padding: 0.9rem 1.1rem;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .how-demo-caption {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .how-demo-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.45rem;
+    }
+
+    .how-demo-tab {
+      padding: 0.45rem 0.5rem;
+      border-radius: var(--r-s);
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: center;
+    }
+
+    .how-demo-tab.is-active {
+      border-color: rgba(0, 229, 255, 0.45);
+      background: rgba(0, 229, 255, 0.1);
+      color: var(--accent-cyan);
+    }
+
+    [data-theme="light"] .how-demo-tab {
+      background: rgba(0, 0, 0, 0.03);
+      border-color: rgba(0, 0, 0, 0.09);
+      color: #464d63;
+    }
+
+    [data-theme="light"] .how-demo-tab.is-active {
+      border-color: #0072b2;
+      background: rgba(0, 114, 178, 0.1);
+      color: #0072b2;
+    }
+
     /* ── Audience Cards ────────────────────────────────────── */
     .audience-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--space-s);
     }
 
@@ -1131,7 +1250,8 @@
     }
 
     @media (max-width: 900px) {
-      .turnkey-split-layout {
+      .turnkey-split-layout,
+      .how-it-works-grid {
         grid-template-columns: 1fr;
         gap: var(--space-l);
       }
@@ -1139,12 +1259,17 @@
       .turnkey-left-col {
         position: static;
       }
+
+      .audience-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
 
     @media (max-width: 860px) {
       .hero {
-        min-height: 92svh;
+        min-height: clamp(500px, 78svh, 660px);
         padding-top: calc(var(--nav-h) + 1.5rem);
+        padding-bottom: 2.25rem;
       }
 
       .hero-bg img {
@@ -1156,11 +1281,7 @@
       }
 
       .hero-content {
-        padding: var(--space-m) 0;
-      }
-
-      .audience-grid {
-        grid-template-columns: 1fr;
+        padding: var(--space-s) 0;
       }
 
       .comparison-strip {
@@ -1168,7 +1289,34 @@
       }
     }
 
+    @media (max-width: 680px) {
+      .audience-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
     @media (max-width: 640px) {
+      .hero-actions {
+        width: 100%;
+      }
+
+      .hero-actions .btn {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .cta-strip {
+        padding: var(--space-l) var(--space-m);
+      }
+
+      .cta-strip-actions {
+        width: 100%;
+      }
+
+      .cta-strip-actions .btn {
+        width: 100%;
+        justify-content: center;
+      }
 
       .board-panel-header,
       .board-specs-strip,
@@ -1309,15 +1457,16 @@
 
     <!-- ── 1. Hero ─────────────────────────────────────────── -->
     <section class="hero" aria-labelledby="hero-heading">
-      <button type="button" class="render-info-pill" aria-label="Conceptual 3D Renderings"
-        style="top:auto;bottom:24px;right:24px;z-index:15;">
+      <button type="button" class="render-info-pill is-labeled" aria-label="Conceptual 3D Rendering"
+        style="top:auto;bottom:20px;right:20px;z-index:15;">
         <span aria-hidden="true">ⓘ</span>
-        <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
+        <span class="render-badge-text">Concept Render</span>
+        <span class="render-info-tip" role="tooltip">Conceptual 3D Render — illustrative visualization</span>
       </button>
       <div class="hero-bg" aria-hidden="true">
         <img src="assets/brand/hero-climbfit-board.jpg?v=20261103d"
-          alt="ClimbFit interactive smart LED climbing wall installation" class="hero-parallax" loading="eager"
-          fetchpriority="high" width="1920" height="1080">
+          alt="ClimbFit interactive LED climbing wall concept rendering" class="hero-parallax" loading="eager"
+          fetchpriority="high" decoding="async" width="1920" height="1080">
       </div>
 
       <div class="glow-orb hero-orb-1" aria-hidden="true"></div>
@@ -1331,9 +1480,8 @@
           </h1>
 
           <p class="hero-desc">
-            ClimbFit turns a climbing wall into an interactive experience, giving people a new reason to visit your
-            facility and keep coming back. Adds an exciting new activity to your sports or fitness space, with easy to
-            intense climbing challenges through our mobile app.
+            Turn any climbing wall into an interactive LED training and play system — controlled by our mobile app with
+            routes and challenges for every skill level.
           </p>
 
           <p class="hero-shipping">
@@ -1391,33 +1539,34 @@
 
           <!-- Left Media Column (Crossfading Image Container) -->
           <div class="services-media-col">
-            <button type="button" class="render-info-pill" aria-label="Conceptual 3D Renderings">
+            <button type="button" class="render-info-pill is-labeled" aria-label="Conceptual 3D Renderings">
               <span aria-hidden="true">ⓘ</span>
-              <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
+              <span class="render-badge-text">Concept Render</span>
+              <span class="render-info-tip" role="tooltip">Conceptual 3D Render — illustrative visualization</span>
             </button>
-            <img src="assets/images/hero-climbfit-board.jpg" alt="ClimbFit Modular Training Board with RGB LED holds"
-              class="services-media-img is-active" id="service-img-0" loading="lazy">
+            <img src="assets/images/hero-climbfit-board.jpg" alt="ClimbFit Modular Training Board concept with RGB LED holds"
+              class="services-media-img is-active" id="service-img-0" loading="lazy" decoding="async">
             <img src="assets/images/climbfit-app-connected-wall.jpg"
-              alt="ClimbFit mobile app route control with illuminated climbing wall" class="services-media-img"
-              id="service-img-1" loading="lazy">
+              alt="ClimbFit mobile app route control with illuminated climbing wall concept" class="services-media-img"
+              id="service-img-1" loading="lazy" decoding="async">
             <img src="assets/images/climbfit-alphabet-interactive-game.jpg"
-              alt="Interactive game formats and alphabet challenge on ClimbFit wall" class="services-media-img"
-              id="service-img-2" loading="lazy">
+              alt="Interactive game formats and alphabet challenge on ClimbFit wall concept" class="services-media-img"
+              id="service-img-2" loading="lazy" decoding="async">
             <img src="assets/images/climbfit-commercial-gym-facility.jpg"
-              alt="Turnkey commercial gym climbing facility installation" class="services-media-img" id="service-img-3"
-              loading="lazy">
+              alt="Turnkey commercial gym climbing facility concept" class="services-media-img" id="service-img-3"
+              loading="lazy" decoding="async">
             <img src="assets/images/climbfit-fullscale-adventure-tower.jpg"
-              alt="Custom interactive climbing architectural solutions and adventure towers" class="services-media-img"
-              id="service-img-4" loading="lazy">
+              alt="Custom interactive climbing architectural concept tower" class="services-media-img"
+              id="service-img-4" loading="lazy" decoding="async">
             <div class="services-media-overlay"></div>
-            <div class="services-media-badge" id="services-active-badge">Sizes S · M · L Available</div>
+            <div class="services-media-badge" id="services-active-badge">Hardware · Modular Boards</div>
           </div>
 
           <!-- Right Accordion Column -->
           <div class="services-accordion-list" role="tablist" aria-label="Products and services overview">
 
-            <!-- Accordion 01: Training Board -->
-            <div class="service-accordion-item is-active" data-index="0" data-tag="Sizes S · M · L Available" role="tab"
+            <!-- Accordion 01: Training Board (Hardware) -->
+            <div class="service-accordion-item is-active" data-index="0" data-tag="Hardware · Modular Boards" role="tab"
               tabindex="0" aria-expanded="true">
               <div class="service-accordion-header">
                 <div class="service-accordion-title-wrap">
@@ -1425,21 +1574,20 @@
                   <h3 class="service-accordion-title">Modular Training Boards</h3>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.5rem;">
-                  <span class="service-accordion-tag">Sizes S, M, L</span>
+                  <span class="service-accordion-tag">Hardware</span>
                   <span class="service-accordion-arrow" aria-hidden="true">→</span>
                 </div>
               </div>
               <div class="service-accordion-body">
                 <div class="service-accordion-content">
                   <p class="service-accordion-desc">
-                    Adjustable and flat-wall modular bouldering boards with individually addressable RGB LEDs. Choose
-                    from S (8×12ft, 209 holds), M (12×12ft, 323 holds), or L (15×12ft, 437 holds) to suit your ceiling
-                    and room size.
+                    Freestanding or wall-mounted bouldering boards with addressable RGB LED holds. Switch routes
+                    instantly without moving holds off the wall.
                   </p>
                   <ul class="service-accordion-features">
-                    <li>Engineered steel chassis</li>
-                    <li>BWP grade plywood CNC panels</li>
-                    <li>Dual-layer crash mats included</li>
+                    <li>Three modular footprints (S, M, L)</li>
+                    <li>Built for gyms, schools &amp; clubhouses</li>
+                    <li>Configure dimensions &amp; hold counts below</li>
                   </ul>
                   <a href="training-board.html" class="service-accordion-cta">Explore Board Configurations <span
                       aria-hidden="true">→</span></a>
@@ -1447,8 +1595,8 @@
               </div>
             </div>
 
-            <!-- Accordion 02: Mobile App & Library -->
-            <div class="service-accordion-item" data-index="1" data-tag="iOS · Android · Tablet Sync" role="tab"
+            <!-- Accordion 02: Mobile App & Library (Software) -->
+            <div class="service-accordion-item" data-index="1" data-tag="Software · Mobile App" role="tab"
               tabindex="0" aria-expanded="false">
               <div class="service-accordion-header">
                 <div class="service-accordion-title-wrap">
@@ -1456,20 +1604,20 @@
                   <h3 class="service-accordion-title">Mobile App &amp; Route Library</h3>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.5rem;">
-                  <span class="service-accordion-tag">Bluetooth Sync</span>
+                  <span class="service-accordion-tag">Software</span>
                   <span class="service-accordion-arrow" aria-hidden="true">→</span>
                 </div>
               </div>
               <div class="service-accordion-body">
                 <div class="service-accordion-content">
                   <p class="service-accordion-desc">
-                    Browse hundreds of climbs, set custom routes by tapping holds on your screen, and control the
-                    illuminated board over low-latency Bluetooth without wrenching holds off the wall.
+                    Browse routes by grade, create custom problems by tapping holds on your screen, and light up the
+                    board directly over Bluetooth.
                   </p>
                   <ul class="service-accordion-features">
-                    <li>Sub-30ms instant response</li>
+                    <li>Bluetooth app-to-wall route sync</li>
                     <li>Grades V0 to V14</li>
-                    <li>Save custom problems</li>
+                    <li>Save &amp; share custom problems</li>
                   </ul>
                   <a href="training-board.html#mobile-app" class="service-accordion-cta">Explore Mobile App Features
                     <span aria-hidden="true">→</span></a>
@@ -1477,8 +1625,8 @@
               </div>
             </div>
 
-            <!-- Accordion 03: Games & Interactive Formats -->
-            <div class="service-accordion-item" data-index="2" data-tag="Gamified Challenges" role="tab" tabindex="0"
+            <!-- Accordion 03: Games & Interactive Formats (Experiences) -->
+            <div class="service-accordion-item" data-index="2" data-tag="Experiences · Game Modes" role="tab" tabindex="0"
               aria-expanded="false">
               <div class="service-accordion-header">
                 <div class="service-accordion-title-wrap">
@@ -1486,20 +1634,20 @@
                   <h3 class="service-accordion-title">Interactive Games &amp; Formats</h3>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.5rem;">
-                  <span class="service-accordion-tag">Group Modes</span>
+                  <span class="service-accordion-tag">Experiences</span>
                   <span class="service-accordion-arrow" aria-hidden="true">→</span>
                 </div>
               </div>
               <div class="service-accordion-body">
                 <div class="service-accordion-content">
                   <p class="service-accordion-desc">
-                    Turn climbing into an engaging social game for PE classes, youth camps, and fitness challenges.
-                    Formats include Memory Challenge, Team Relays, Alphabet Runs, and simultaneous Multi-Climber modes.
+                    Turn climbing into group play for PE classes, youth camps, and fitness challenges using color-coded
+                    LED cues.
                   </p>
                   <ul class="service-accordion-features">
                     <li>Memory &amp; sequence drills</li>
-                    <li>Fast-paced team relays</li>
-                    <li>Youth &amp; beginner friendly</li>
+                    <li>Team relays &amp; Alphabet runs</li>
+                    <li>Multi-climber group formats</li>
                   </ul>
                   <a href="services.html#games-training" class="service-accordion-cta">View Interactive Game Modes <span
                       aria-hidden="true">→</span></a>
@@ -1507,8 +1655,8 @@
               </div>
             </div>
 
-            <!-- Accordion 04: Turnkey Installation & Onboarding -->
-            <div class="service-accordion-item" data-index="3" data-tag="End-to-End Installation" role="tab"
+            <!-- Accordion 04: Turnkey Installation & Onboarding (Installation Services) -->
+            <div class="service-accordion-item" data-index="3" data-tag="Installation Services" role="tab"
               tabindex="0" aria-expanded="false">
               <div class="service-accordion-header">
                 <div class="service-accordion-title-wrap">
@@ -1516,29 +1664,29 @@
                   <h3 class="service-accordion-title">Turnkey Setup &amp; Onboarding</h3>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.5rem;">
-                  <span class="service-accordion-tag">Full Service</span>
+                  <span class="service-accordion-tag">Installation</span>
                   <span class="service-accordion-arrow" aria-hidden="true">→</span>
                 </div>
               </div>
               <div class="service-accordion-body">
                 <div class="service-accordion-content">
                   <p class="service-accordion-desc">
-                    We handle the whole journey: initial room survey and CAD planning, structural steel framing, hold
-                    wiring, custom-fitted landing matting, app calibration, and hands-on staff training.
+                    We handle room evaluation and CAD layout, framing, hold wiring, fitted crash mats, app setup, and
+                    staff training.
                   </p>
                   <ul class="service-accordion-features">
                     <li>3D room layout &amp; CAD</li>
-                    <li>Certified installation</li>
+                    <li>End-to-end site assembly &amp; handover</li>
                     <li>Coach &amp; staff onboarding</li>
                   </ul>
-                  <a href="about.html#contact" class="service-accordion-cta">Discuss Your Facility Setup <span
+                  <a href="about.html?interest=facility#contact" class="service-accordion-cta">Discuss Your Facility Setup <span
                       aria-hidden="true">→</span></a>
                 </div>
               </div>
             </div>
 
-            <!-- Accordion 05: Custom Solutions -->
-            <div class="service-accordion-item" data-index="4" data-tag="Bespoke Architecture" role="tab" tabindex="0"
+            <!-- Accordion 05: Custom Solutions (Custom Engineering) -->
+            <div class="service-accordion-item" data-index="4" data-tag="Custom Engineering" role="tab" tabindex="0"
               aria-expanded="false">
               <div class="service-accordion-header">
                 <div class="service-accordion-title-wrap">
@@ -1546,20 +1694,20 @@
                   <h3 class="service-accordion-title">Custom Solutions</h3>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.5rem;">
-                  <span class="service-accordion-tag">Bespoke Architecture</span>
+                  <span class="service-accordion-tag">Custom Eng.</span>
                   <span class="service-accordion-arrow" aria-hidden="true">→</span>
                 </div>
               </div>
               <div class="service-accordion-body">
                 <div class="service-accordion-content">
                   <p class="service-accordion-desc">
-                    Beyond standard boards, we engineer multi-story adventure towers with auto-belays, center-column
-                    geometries, and custom LMS integrations tailored to large-scale experiential sports facilities.
+                    Bespoke wall geometries, center-column setups, and multi-story adventure towers tailored to custom
+                    architectural spaces.
                   </p>
                   <ul class="service-accordion-features">
-                    <li>Full-scale adventure climbing towers</li>
+                    <li>Adventure towers &amp; traverse corridors</li>
                     <li>Center-column &amp; geometric caves</li>
-                    <li>Gym LMS &amp; telemetry integration</li>
+                    <li>Custom software integrations</li>
                   </ul>
                   <a href="services.html#custom-solutions" class="service-accordion-cta">Explore Custom Solutions <span
                       aria-hidden="true">→</span></a>
@@ -1573,12 +1721,12 @@
       </div>
     </section>
 
-    <!-- ── 3. How ClimbFit Works (PDF Page 3) ──────────────── -->
+    <!-- ── 3. How ClimbFit Works (Interactive 3-Step Demo) ─── -->
     <section class="section" id="how-it-works"
       style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);"
       aria-labelledby="how-heading">
       <div class="container">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-xl);align-items:center;">
+        <div class="how-it-works-grid">
 
           <!-- Left Column: Steps -->
           <div>
@@ -1588,34 +1736,34 @@
               <h2 class="heading-1" id="how-heading">Climb, Switch, Play.<br><span class="gradient-text">Zero Physical
                   Resetting.</span></h2>
               <p style="color:var(--text-muted);font-size:1rem;line-height:1.7;margin-top:var(--space-xs);">
-                Our mobile app controls lights within the climbing holds, making it easy to create varied challenges for
-                different age groups and skill levels on the exact same wall.
+                Our mobile app controls lights inside the climbing holds, making it simple to switch difficulty and game
+                modes on the exact same wall.
               </p>
             </header>
 
             <ol class="steps-wrap" aria-label="How ClimbFit works — three steps">
-              <li class="step-item reveal reveal-delay-1">
+              <li class="step-item how-step-trigger is-active reveal reveal-delay-1" data-demo-step="0">
                 <div class="step-num" aria-hidden="true">01</div>
                 <div class="step-body">
                   <h3>Choose the Route</h3>
-                  <p>Pick any boulder problem, circuit, or interactive drill from the ClimbFit companion app. Filter by
-                    grade (V0–V14), setter, or movement focus.</p>
+                  <p>Pick a boulder problem, circuit, or interactive drill in the ClimbFit app by grade or movement
+                    focus.</p>
                 </div>
               </li>
-              <li class="step-item reveal reveal-delay-2">
+              <li class="step-item how-step-trigger reveal reveal-delay-2" data-demo-step="1">
                 <div class="step-num" aria-hidden="true">02</div>
                 <div class="step-body">
                   <h3>Light the Wall</h3>
-                  <p>Holds illuminate instantly with high-visibility LED colors (&lt;30ms), guiding your ascent clearly
-                    from start holds to the finish.</p>
+                  <p>Holds illuminate over Bluetooth in clear start, hand, foot, and finish colors — guiding every move.
+                  </p>
                 </div>
               </li>
-              <li class="step-item reveal reveal-delay-3">
+              <li class="step-item how-step-trigger reveal reveal-delay-3" data-demo-step="2">
                 <div class="step-num" aria-hidden="true">03</div>
                 <div class="step-body">
                   <h3>Share Your Progress</h3>
-                  <p>Log your sends, record flash attempts, track grade progression, and share problems with your gym
-                    community and coaching staff.</p>
+                  <p>Log sends and attempts, track progression over time, and share custom routes with your gym or class.
+                  </p>
                 </div>
               </li>
             </ol>
@@ -1626,34 +1774,34 @@
             </div>
           </div>
 
-          <!-- Right Column: Visual with Metric Overlay -->
-          <div class="reveal reveal-delay-1"
-            style="border-radius:var(--r-l);overflow:hidden;position:relative;border:1px solid var(--border);">
-            <button type="button" class="render-info-pill" aria-label="Conceptual 3D Renderings">
+          <!-- Right Column: Interactive 3-Step Visual Demo -->
+          <div class="how-demo-visual reveal reveal-delay-1">
+            <button type="button" class="render-info-pill is-labeled" aria-label="Conceptual 3D Rendering">
               <span aria-hidden="true">ⓘ</span>
-              <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
+              <span class="render-badge-text" id="how-demo-badge-text">Concept Render · App UI</span>
+              <span class="render-info-tip" role="tooltip">Conceptual visualization &amp; app interface preview</span>
             </button>
-            <img src="assets/images/climbfit-app-route-setting.jpg"
-              alt="ClimbFit mobile app route setter interface held in front of illuminated interactive climbing wall"
-              loading="lazy" style="width:100%;height:520px;object-fit:cover;object-position:center center;">
-            <div aria-hidden="true"
-              style="position:absolute;inset:0;background:linear-gradient(to top,rgba(8,8,16,0.65) 0%,transparent 55%);">
+            <div class="how-demo-stage">
+              <img src="assets/images/climbfit-app-route-setting.jpg"
+                alt="Selecting holds in the ClimbFit mobile route setter app in front of illuminated wall"
+                class="how-demo-frame is-active" data-frame-step="0" loading="lazy" decoding="async">
+              <img src="assets/images/climbfit-how-it-works-climber.jpg"
+                alt="Climber following lit start, middle, and finish RGB LED holds on ClimbFit wall"
+                class="how-demo-frame" data-frame-step="1" loading="lazy" decoding="async">
+              <img src="assets/app/bento-analytics.png"
+                alt="ClimbFit app logbook and analytics showing sends, sessions, and grade progression"
+                class="how-demo-frame how-demo-frame-ui" data-frame-step="2" loading="lazy" decoding="async">
             </div>
-            <div class="metric-badge" aria-label="Live session metrics">
-              <dl>
-                <div class="metric-item">
-                  <dt>Angle</dt>
-                  <dd style="color:var(--accent-cyan);">35°</dd>
-                </div>
-                <div class="metric-item">
-                  <dt>Grade</dt>
-                  <dd style="color:var(--accent-pink);">V6 (7A)</dd>
-                </div>
-                <div class="metric-item">
-                  <dt>Result</dt>
-                  <dd style="color:var(--accent-yellow);">Flash ⚡</dd>
-                </div>
-              </dl>
+            <div class="how-demo-footer">
+              <p class="how-demo-caption" id="how-demo-caption">01 · Choose a route or drill in the app</p>
+              <div class="how-demo-tabs" role="tablist" aria-label="Preview how ClimbFit works">
+                <button type="button" class="how-demo-tab is-active" data-demo-step="0" role="tab"
+                  aria-selected="true">01 · Route</button>
+                <button type="button" class="how-demo-tab" data-demo-step="1" role="tab"
+                  aria-selected="false">02 · Lights</button>
+                <button type="button" class="how-demo-tab" data-demo-step="2" role="tab"
+                  aria-selected="false">03 · Progress</button>
+              </div>
             </div>
           </div>
 
@@ -1755,8 +1903,8 @@
 
             <!-- 6. Feature Details -->
             <p class="board-config-features">
-              Includes precision CNC panels, addressable LED holds, steel chassis, sub-30ms app sync, and custom crash
-              mats.
+              Includes CNC-drilled BWP plywood panels, addressable LED holds, steel chassis, Bluetooth app sync, and
+              custom-fitted crash mats.
             </p>
 
             <!-- 7. Action Buttons -->
@@ -1786,18 +1934,18 @@
             gyms, and studios.</p>
         </header>
 
-        <div class="audience-grid" style="grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));" role="list"
-          aria-label="Who uses ClimbFit">
+        <div class="audience-grid" role="list" aria-label="Who uses ClimbFit">
 
           <!-- 01 Schools -->
           <article class="audience-card reveal reveal-delay-1" role="listitem">
             <div class="audience-card-img">
-              <button type="button" class="render-info-pill" aria-label="Conceptual 3D Renderings">
+              <button type="button" class="render-info-pill is-labeled" aria-label="Conceptual 3D Rendering">
                 <span aria-hidden="true">ⓘ</span>
-                <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
+                <span class="render-badge-text">Concept Render</span>
+                <span class="render-info-tip" role="tooltip">Conceptual 3D Render — illustrative visualization</span>
               </button>
               <img src="assets/images/climbfit-school-classroom.jpg"
-                alt="Students engaging with ClimbFit interactive climbing wall in school PE class" loading="lazy">
+                alt="Conceptual render of students using a ClimbFit interactive climbing wall in a school sports hall" loading="lazy" decoding="async">
             </div>
             <div class="audience-card-body">
               <h3>Schools &amp; Campuses</h3>
@@ -1809,13 +1957,14 @@
           <!-- 02 Residential Clubs -->
           <article class="audience-card reveal reveal-delay-2" role="listitem">
             <div class="audience-card-img">
-              <button type="button" class="render-info-pill" aria-label="Conceptual 3D Renderings">
+              <button type="button" class="render-info-pill is-labeled" aria-label="Conceptual 3D Rendering">
                 <span aria-hidden="true">ⓘ</span>
-                <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
+                <span class="render-badge-text">Concept Render</span>
+                <span class="render-info-tip" role="tooltip">Conceptual 3D Render — illustrative visualization</span>
               </button>
               <img src="assets/images/climbfit-residential-living-board.jpg"
-                alt="ClimbFit smart LED climbing wall in a modern residential living space and clubhouse"
-                loading="lazy">
+                alt="Conceptual render of ClimbFit LED climbing wall in a modern residential clubhouse"
+                loading="lazy" decoding="async">
             </div>
             <div class="audience-card-body">
               <h3>Residential Clubs &amp; Communities</h3>
@@ -1827,13 +1976,14 @@
           <!-- 03 Commercial Gyms -->
           <article class="audience-card reveal reveal-delay-3" role="listitem">
             <div class="audience-card-img">
-              <button type="button" class="render-info-pill" aria-label="Conceptual 3D Renderings">
+              <button type="button" class="render-info-pill is-labeled" aria-label="Conceptual 3D Rendering">
                 <span aria-hidden="true">ⓘ</span>
-                <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
+                <span class="render-badge-text">Concept Render</span>
+                <span class="render-info-tip" role="tooltip">Conceptual 3D Render — illustrative visualization</span>
               </button>
               <img src="assets/images/climbfit-commercial-gym-facility.jpg"
-                alt="ClimbFit commercial gym climbing facility with LED bouldering board and training wall"
-                loading="lazy">
+                alt="Conceptual render of ClimbFit commercial gym LED bouldering board and training wall"
+                loading="lazy" decoding="async">
             </div>
             <div class="audience-card-body">
               <h3>Commercial Gyms &amp; Fitness Clubs</h3>
@@ -1845,12 +1995,13 @@
           <!-- 04 Entertainment Centers -->
           <article class="audience-card reveal reveal-delay-1" role="listitem">
             <div class="audience-card-img">
-              <button type="button" class="render-info-pill" aria-label="Conceptual 3D Renderings">
+              <button type="button" class="render-info-pill is-labeled" aria-label="Conceptual 3D Rendering">
                 <span aria-hidden="true">ⓘ</span>
-                <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
+                <span class="render-badge-text">Concept Render</span>
+                <span class="render-info-tip" role="tooltip">Conceptual 3D Render — illustrative visualization</span>
               </button>
               <img src="assets/images/climbfit-gamezone-entertainment.jpg"
-                alt="ClimbFit GameZone interactive climbing attraction in an entertainment center" loading="lazy">
+                alt="Conceptual render of ClimbFit interactive climbing attraction in an entertainment center" loading="lazy" decoding="async">
             </div>
             <div class="audience-card-body">
               <h3>Entertainment Centers</h3>
@@ -1862,16 +2013,17 @@
           <!-- 05 Custom-Built for Any Space -->
           <article class="audience-card reveal reveal-delay-2" role="listitem">
             <div class="audience-card-img">
-              <button type="button" class="render-info-pill" aria-label="Conceptual 3D Renderings">
+              <button type="button" class="render-info-pill is-labeled" aria-label="Conceptual 3D Rendering">
                 <span aria-hidden="true">ⓘ</span>
-                <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
+                <span class="render-badge-text">Concept Render</span>
+                <span class="render-info-tip" role="tooltip">Conceptual 3D Render — illustrative visualization</span>
               </button>
               <img src="assets/images/climbfit-custom-column-geometry.jpg"
-                alt="Custom center-column interactive climbing wall installation" loading="lazy">
+                alt="Conceptual render of custom center-column interactive climbing wall" loading="lazy" decoding="async">
             </div>
             <div class="audience-card-body">
               <h3>Custom-Built for Any Space</h3>
-              <p>From cylindrical center-column installations to overhangs, caves, and continuous traverse corridors —
+              <p>From cylindrical center-column setups to overhangs, caves, and continuous traverse corridors —
                 we engineer custom interactive climbing walls tailored to any atrium, campus, or fitness facility.</p>
             </div>
           </article>
@@ -1894,7 +2046,7 @@
             <p>We handle every step from room assessment to staff handover — no third-party contractors or coordination
               headaches.</p>
             <div style="margin-top:var(--space-m);">
-              <a href="about.html#contact" class="btn btn-primary">Discuss Your Space →</a>
+              <a href="about.html?interest=facility#contact" class="btn btn-primary">Discuss Your Space →</a>
             </div>
           </div>
 
@@ -1960,8 +2112,8 @@
                   <h3 class="turnkey-step-title">Custom-Fitted Impact Matting</h3>
                   <span class="turnkey-step-tag">Phase 04 · Safety</span>
                 </div>
-                <p class="turnkey-card-desc">We fit dual-layer high-density crash mats tailored seamlessly to the exact
-                  wall footprint to ensure certified landing absorption with zero gap slippage.</p>
+                <p class="turnkey-card-desc">We fit dual-layer high-density crash mats sized to the wall footprint
+                  to cushion landings across the drop zone.</p>
               </div>
             </article>
 
@@ -1976,8 +2128,8 @@
                   <h3 class="turnkey-step-title">App Setup &amp; Calibration</h3>
                   <span class="turnkey-step-tag">Phase 05 · Software</span>
                 </div>
-                <p class="turnkey-card-desc">We pair the Bluetooth/Wi-Fi wall controller (<30ms latency), test all diode
-                    channels, and configure the local route library and interactive game modes.</p>
+                <p class="turnkey-card-desc">We pair the Bluetooth/Wi-Fi wall controller, test all LED channels, and
+                  configure the local route library and interactive game modes.</p>
               </div>
             </article>
 
@@ -2015,7 +2167,7 @@
             tailored to your space, with site assessment, installation, and onboarding options.</p>
 
           <div class="cta-strip-actions">
-            <a href="about.html#contact" class="btn btn-primary">Discuss Your Project <span
+            <a href="about.html?interest=facility#contact" class="btn btn-primary">Discuss Your Project <span
                 aria-hidden="true">→</span></a>
             <a href="assets/ClimbFit-Brochure-2026.pdf" download="ClimbFit-Brochure-2026.pdf" class="btn btn-outline"
               style="border-color:rgba(245,208,0,0.3);color:var(--accent-yellow);">Download Overview (PDF)</a>

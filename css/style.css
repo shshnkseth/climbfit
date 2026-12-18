@@ -1661,6 +1661,21 @@ body::before {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
+.render-info-pill.is-labeled {
+  width: auto;
+  height: auto;
+  padding: 0.26rem 0.65rem;
+  border-radius: 999px;
+  gap: 0.35rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+}
+
+.render-info-pill.is-labeled .render-badge-text {
+  font-weight: 600;
+  line-height: 1.2;
+}
+
 .render-info-pill:hover,
 .render-info-pill:focus-visible {
   background: rgba(0, 229, 255, 0.25);
@@ -1716,6 +1731,12 @@ body.light-theme .render-info-pill:hover,
 body.light-theme .render-info-pill:focus-visible {
   background: #ffffff;
   border-color: var(--accent-cyan);
+  color: #0f172a;
+}
+
+[data-theme="light"] .render-info-pill.is-labeled,
+body.light-theme .render-info-pill.is-labeled {
+  background: rgba(255, 255, 255, 0.9);
   color: #0f172a;
 }
 
@@ -2958,6 +2979,8 @@ body.light-theme .featured-story-card {
   }
   .board-config-btn-primary,
   .board-config-btn-secondary,
+  .board-config-btn-cyan,
+  .board-config-btn-pill-dark,
   .board-config-actions .btn {
     width: 100%;
     justify-content: center;

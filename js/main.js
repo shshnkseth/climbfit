@@ -1123,6 +1123,46 @@ window.CLIMBFIT_CONFIG = Object.assign({
       });
     });
 
+    // Interactive 3-Step Demo in How ClimbFit Works (index.html)
+    const howDemoPanel = document.querySelector('.how-demo-visual');
+    if (howDemoPanel) {
+      const demoTabs = document.querySelectorAll('[data-demo-step]');
+      const demoFrames = howDemoPanel.querySelectorAll('.how-demo-frame');
+      const demoBadgeText = document.getElementById('how-demo-badge-text');
+      const demoCaption = document.getElementById('how-demo-caption');
+      const demoLabels = [
+        { badge: 'Concept Render · App UI', caption: '01 · Choose a route or drill in the app' },
+        { badge: 'Concept Render', caption: '02 · LED holds light up the start, path & finish' },
+        { badge: 'App UI Preview', caption: '03 · Log sends and track progression' }
+      ];
+
+      function activateDemoStep(idx) {
+        const target = String(idx);
+        demoTabs.forEach(tab => {
+          const isMatch = tab.getAttribute('data-demo-step') === target;
+          tab.classList.toggle('is-active', isMatch);
+          if (tab.hasAttribute('aria-selected')) {
+            tab.setAttribute('aria-selected', String(isMatch));
+          }
+        });
+        demoFrames.forEach(frame => {
+          frame.classList.toggle('is-active', frame.getAttribute('data-frame-step') === target);
+        });
+        const meta = demoLabels[Number(idx)] || demoLabels[0];
+        if (demoBadgeText) demoBadgeText.textContent = meta.badge;
+        if (demoCaption) demoCaption.textContent = meta.caption;
+      }
+
+      demoTabs.forEach(tab => {
+        tab.addEventListener('click', (e) => {
+          if (e.target.closest('a')) return;
+          const step = tab.getAttribute('data-demo-step') || '0';
+          activateDemoStep(step);
+          window.cfTrack('how_demo_step_selected', { cta_name: `step_${Number(step) + 1}` });
+        });
+      });
+    }
+
     /* ── Mobile Touch Tooltips (.render-info-pill) & Global Event Tracking ── */
     document.addEventListener('click', (e) => {
       const infoPill = e.target.closest('.render-info-pill');
