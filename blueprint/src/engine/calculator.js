@@ -91,6 +91,9 @@ export function resolveConfig(rawConfig = {}) {
     studSpacingMm: clampNumber(adv.studSpacingMm, 300, 1220, 610),
     gridPitchXMm: clampNumber(adv.gridPitchXMm, 100, 400, 172.72),
     gridPitchYMm: clampNumber(adv.gridPitchYMm, 100, 400, 172.72),
+    gridMode: adv.gridMode === 'custom' ? 'custom' : 'auto',
+    customGridCols: Math.round(clampNumber(adv.customGridCols, 2, 48, 12)),
+    customGridRows: Math.round(clampNumber(adv.customGridRows, 2, 36, 19)),
     gridEdgeMarginMm: clampNumber(adv.gridEdgeMarginMm, 50, 400, 100),
     gridEdgeMarginYMm: clampNumber(adv.gridEdgeMarginYMm, 50, 500, 275.52),
     seamClearanceMm: clampNumber(adv.seamClearanceMm, 15, 80, 35),
@@ -322,17 +325,30 @@ export function calculateDrillingGrid(spec, panelLayout) {
     heightMm,
     gridPitchXMm,
     gridPitchYMm,
+    gridMode,
+    customGridCols,
+    customGridRows,
     gridEdgeMarginMm,
     gridEdgeMarginYMm,
     seamClearanceMm,
     gridPattern
   } = spec;
 
-  const usableW = Math.max(0, widthMm - 2 * gridEdgeMarginMm);
-  const usableH = Math.max(0, heightMm - 2 * gridEdgeMarginYMm);
+  const isCustomGrid = gridMode === 'custom';
+  const maxFitCols = Math.max(1, Math.floor((Math.max(0, widthMm - 50) + 0.01) / gridPitchXMm) + 1);
+  const maxFitRows = Math.max(1, Math.floor((Math.max(0, heightMm - 50) + 0.01) / gridPitchYMm) + 1);
 
-  const cols = usableW >= 0 ? Math.floor((usableW + 0.01) / gridPitchXMm) + 1 : 0;
-  const rows = usableH >= 0 ? Math.floor((usableH + 0.01) / gridPitchYMm) + 1 : 0;
+  let cols;
+  let rows;
+  if (isCustomGrid) {
+    cols = Math.min(maxFitCols, Math.max(1, customGridCols));
+    rows = Math.min(maxFitRows, Math.max(1, customGridRows));
+  } else {
+    const usableW = Math.max(0, widthMm - 2 * gridEdgeMarginMm);
+    const usableH = Math.max(0, heightMm - 2 * gridEdgeMarginYMm);
+    cols = usableW >= 0 ? Math.floor((usableW + 0.01) / gridPitchXMm) + 1 : 0;
+    rows = usableH >= 0 ? Math.floor((usableH + 0.01) / gridPitchYMm) + 1 : 0;
+  }
 
   const spanX = (cols - 1) * gridPitchXMm;
   const spanY = (rows - 1) * gridPitchYMm;
@@ -341,6 +357,7 @@ export function calculateDrillingGrid(spec, panelLayout) {
 
   const holes = [];
   const skippedNearSeam = [];
+  const seamWarningPoints = [];
 
   for (let r = 0; r < rows; r += 1) {
     const y = roundTo(startY + r * gridPitchYMm, 2);
@@ -349,7 +366,10 @@ export function calculateDrillingGrid(spec, panelLayout) {
 
     for (let c = 0; c < cols; c += 1) {
       const x = roundTo(startX + c * gridPitchXMm + xOffset, 2);
-      if (x < gridEdgeMarginMm - 0.1 || x > widthMm - gridEdgeMarginMm + 0.1) {
+      if (!isCustomGrid && (x < gridEdgeMarginMm - 0.1 || x > widthMm - gridEdgeMarginMm + 0.1)) {
+        continue;
+      }
+      if (isCustomGrid && (x < 25 || x > widthMm - 25)) {
         continue;
       }
 
@@ -363,8 +383,12 @@ export function calculateDrillingGrid(spec, panelLayout) {
       );
 
       if (nearestXSeam < seamClearanceMm || nearestYSeam < seamClearanceMm) {
-        skippedNearSeam.push({ row: r + 1, col: c + 1, x, y });
-        continue;
+        if (isCustomGrid) {
+          seamWarningPoints.push({ row: r + 1, col: c + 1, x, y });
+        } else {
+          skippedNearSeam.push({ row: r + 1, col: c + 1, x, y });
+          continue;
+        }
       }
 
       holes.push({
@@ -398,12 +422,13 @@ export function calculateDrillingGrid(spec, panelLayout) {
 
       for (let c = 0; c < cols; c += 1) {
         const kx = roundTo(startX + c * gridPitchXMm + xOffset, 2);
-        if (kx < gridEdgeMarginMm - 0.1 || kx > widthMm - gridEdgeMarginMm + 0.1) continue;
+        if (!isCustomGrid && (kx < gridEdgeMarginMm - 0.1 || kx > widthMm - gridEdgeMarginMm + 0.1)) continue;
+        if (isCustomGrid && (kx < 25 || kx > widthMm - 25)) continue;
         const nearestXSeam = panelLayout.xSeamsMm.reduce(
           (minD, sx) => Math.min(minD, Math.abs(kx - sx)),
           Infinity
         );
-        if (nearestXSeam < seamClearanceMm) continue;
+        if (!isCustomGrid && nearestXSeam < seamClearanceMm) continue;
         kickerHoles.push({
           index: kickerHoles.length + 1,
           row: kr + 1,
@@ -425,6 +450,10 @@ export function calculateDrillingGrid(spec, panelLayout) {
     holes,
     kickerHoles,
     skippedNearSeam,
+    seamWarningPoints,
+    gridMode: spec.gridMode,
+    maxFitCols,
+    maxFitRows,
     wallHolesCount: holes.length,
     kickerHolesCount: kickerHoles.length,
     kickerLedsCount: kickerHoles.length * spec.ledsPerHole,

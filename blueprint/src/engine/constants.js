@@ -107,6 +107,9 @@ export const DEFAULT_ADVANCED_PARAMS = {
   studSpacingMm: 610,         // 2 ft centers
   gridPitchXMm: 172.72,       // 6.8" center-to-center pitch (M10 T-nut + LED)
   gridPitchYMm: 172.72,       // 6.8" center-to-center pitch (M10 T-nut + LED)
+  gridMode: 'auto',           // 'auto' (by padding) | 'custom' (exact Cols x Rows)
+  customGridCols: 12,
+  customGridRows: 19,
   gridEdgeMarginMm: 100,      // Left/right edge padding (mm)
   gridEdgeMarginYMm: 275.52,  // Top/bottom edge padding (mm) -> 19 rows on 12 ft (3660 mm) wall
   seamClearanceMm: 35,

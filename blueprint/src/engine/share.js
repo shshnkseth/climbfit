@@ -1,5 +1,5 @@
-import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=10';
-import { normalizeUnit } from './units.js?v=10';
+import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=11';
+import { normalizeUnit } from './units.js?v=11';
 
 const ADV_PARAM_MAP = [
   ['pp', 'pipeProfileId', 'str'],
@@ -7,6 +7,9 @@ const ADV_PARAM_MAP = [
   ['ss', 'studSpacingMm', 'num'],
   ['px', 'gridPitchXMm', 'num'],
   ['py', 'gridPitchYMm', 'num'],
+  ['gm', 'gridMode', 'str'],
+  ['gc', 'customGridCols', 'num'],
+  ['gr', 'customGridRows', 'num'],
   ['gp', 'gridPattern', 'str'],
   ['lh', 'ledsPerHole', 'num'],
   ['em', 'gridEdgeMarginMm', 'num'],
@@ -98,6 +101,8 @@ export function parseShareSearch(searchStr) {
     } else if (advKey === 'pipeProfileId' && (raw === 'auto' || PIPE_PROFILES[raw])) {
       advPatch[advKey] = raw;
     } else if (advKey === 'gridPattern' && (raw === 'square' || raw === 'staggered')) {
+      advPatch[advKey] = raw;
+    } else if (advKey === 'gridMode' && (raw === 'auto' || raw === 'custom')) {
       advPatch[advKey] = raw;
     }
   }

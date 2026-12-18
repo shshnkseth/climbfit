@@ -2,13 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=10';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=10';
-import { buildAllViews } from '../drawings/views.js?v=10';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=10';
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=10';
-import { buildShareUrl } from '../engine/share.js?v=10';
-import { ICONS } from './icons.js?v=10';
+} from '../engine/constants.js?v=11';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=11';
+import { buildAllViews } from '../drawings/views.js?v=11';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=11';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=11';
+import { buildShareUrl } from '../engine/share.js?v=11';
+import { ICONS } from './icons.js?v=11';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -205,11 +205,31 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             </div>
 
             <div class="field">
+              <label for="adv-grid-mode">Grid Layout</label>
+              <select id="adv-grid-mode" class="select">
+                <option value="auto" ${spec.gridMode === 'auto' ? 'selected' : ''}>Auto (by padding)</option>
+                <option value="custom" ${spec.gridMode === 'custom' ? 'selected' : ''}>Custom Cols × Rows</option>
+              </select>
+            </div>
+
+            <div class="field">
               <label for="adv-grid-pattern">Grid Pattern</label>
               <select id="adv-grid-pattern" class="select">
                 <option value="square" ${spec.gridPattern === 'square' ? 'selected' : ''}>Square</option>
                 <option value="staggered" ${spec.gridPattern === 'staggered' ? 'selected' : ''}>Staggered</option>
               </select>
+            </div>
+
+            <div class="field">
+              <label for="adv-custom-cols">Cols (max ${drillingGrid.maxFitCols})</label>
+              <input id="adv-custom-cols" class="input input--mono" type="number" min="2" max="${drillingGrid.maxFitCols}" step="1"
+                value="${spec.gridMode === 'custom' ? spec.customGridCols : drillingGrid.wallCols}" ${spec.gridMode === 'custom' ? '' : 'disabled'} />
+            </div>
+
+            <div class="field">
+              <label for="adv-custom-rows">Rows (max ${drillingGrid.maxFitRows})</label>
+              <input id="adv-custom-rows" class="input input--mono" type="number" min="2" max="${drillingGrid.maxFitRows}" step="1"
+                value="${spec.gridMode === 'custom' ? spec.customGridRows : drillingGrid.wallRows}" ${spec.gridMode === 'custom' ? '' : 'disabled'} />
             </div>
 
             <div class="field">
@@ -312,19 +332,51 @@ export function renderDesignStage(container, state, blueprint, validation, handl
         </div>
 
         ${
-          activeTab === 'led'
+          activeTab === 'led' || activeTab === 'drilling'
             ? `
-              <div class="led-mode-bar" role="group" aria-label="LED circuit wiring mode">
-                <span class="export-bar__label">${ICONS.led()} Circuit Topology</span>
-                <div class="led-mode-switch">
-                  <button type="button" class="seg-btn seg-btn--sm ${ledLayout.wiringMode === 'series' ? 'is-selected' : ''}" data-led-mode="series">
-                    Series (Col Serpentine · 0 bottom-left ↑↓)
-                  </button>
-                  <button type="button" class="seg-btn seg-btn--sm ${ledLayout.wiringMode === 'parallel' ? 'is-selected' : ''}" data-led-mode="parallel">
-                    Parallel Rows (1 channel / row)
-                  </button>
+              <div class="led-mode-bar" role="group" aria-label="Grid and LED layout controls">
+                <div class="grid-bar-group">
+                  <span class="export-bar__label">Grid</span>
+                  <div class="led-mode-switch">
+                    <button type="button" class="seg-btn seg-btn--sm ${spec.gridMode === 'auto' ? 'is-selected' : ''}" data-grid-mode="auto">
+                      Auto Pad
+                    </button>
+                    <button type="button" class="seg-btn seg-btn--sm ${spec.gridMode === 'custom' ? 'is-selected' : ''}" data-grid-mode="custom">
+                      Custom C×R
+                    </button>
+                  </div>
+                  ${
+                    spec.gridMode === 'custom'
+                      ? `
+                        <label class="inline-num-label">Cols
+                          <input id="bar-custom-cols" type="number" class="input input--mono bar-num-input" min="2" max="${drillingGrid.maxFitCols}" step="1" value="${spec.customGridCols}" />
+                        </label>
+                        <label class="inline-num-label">Rows
+                          <input id="bar-custom-rows" type="number" class="input input--mono bar-num-input" min="2" max="${drillingGrid.maxFitRows}" step="1" value="${spec.customGridRows}" />
+                        </label>
+                        <button type="button" id="btn-balanced-preset" class="btn btn--ghost btn--sm" title="Apply balanced seam-safe Cols × Rows for current wall size">Balanced</button>
+                      `
+                      : `<span class="mono section-hint">${drillingGrid.wallCols}×${drillingGrid.wallRows} (Pad ${uLen(drillingGrid.actualStartXMm)} / ${uLen(drillingGrid.actualStartYMm)})</span>`
+                  }
                 </div>
-                <span class="mono section-hint">${ledLayout.totalLeds} LEDs · ${ledLayout.powerInjectionCount} pwr tap(s)</span>
+
+                ${
+                  activeTab === 'led'
+                    ? `
+                      <div class="grid-bar-group">
+                        <span class="export-bar__label">${ICONS.led()} Wiring</span>
+                        <div class="led-mode-switch">
+                          <button type="button" class="seg-btn seg-btn--sm ${ledLayout.wiringMode === 'series' ? 'is-selected' : ''}" data-led-mode="series">
+                            Series ↑↓
+                          </button>
+                          <button type="button" class="seg-btn seg-btn--sm ${ledLayout.wiringMode === 'parallel' ? 'is-selected' : ''}" data-led-mode="parallel">
+                            Parallel Rows
+                          </button>
+                        </div>
+                      </div>
+                    `
+                    : ''
+                }
               </div>
             `
             : ''
@@ -436,6 +488,8 @@ export function renderDesignStage(container, state, blueprint, validation, handl
   bindAdvNum('adv-ply-thickness', 'plywoodThicknessMm');
   bindAdvNum('adv-stud-spacing', 'studSpacingMm');
   bindAdvNum('adv-leds-per-hole', 'ledsPerHole');
+  bindAdvNum('adv-custom-cols', 'customGridCols');
+  bindAdvNum('adv-custom-rows', 'customGridRows');
   bindAdvNum('adv-edge-margin', 'gridEdgeMarginMm');
   bindAdvNum('adv-edge-margin-y', 'gridEdgeMarginYMm');
   bindAdvNum('adv-hinge-height', 'hingeHeightMm');
@@ -456,6 +510,13 @@ export function renderDesignStage(container, state, blueprint, validation, handl
   container.querySelector('#adv-grid-pattern').addEventListener('change', (e) => {
     handlers.updateAdvanced({ gridPattern: e.target.value });
   });
+
+  const advGridModeEl = container.querySelector('#adv-grid-mode');
+  if (advGridModeEl) {
+    advGridModeEl.addEventListener('change', (e) => {
+      handlers.updateAdvanced({ gridMode: e.target.value });
+    });
+  }
 
   // Pan & Zoom
   const viewportEl = container.querySelector('#svg-viewport');
@@ -534,6 +595,49 @@ export function renderDesignStage(container, state, blueprint, validation, handl
       handlers.updateConfig({ ledWiringMode: btn.dataset.ledMode });
     });
   });
+
+  container.querySelectorAll('[data-grid-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.gridMode;
+      if (mode === 'custom' && spec.gridMode !== 'custom') {
+        handlers.updateAdvanced({
+          gridMode: 'custom',
+          customGridCols: drillingGrid.wallCols,
+          customGridRows: drillingGrid.wallRows
+        });
+      } else {
+        handlers.updateAdvanced({ gridMode: mode });
+      }
+    });
+  });
+
+  const barColsEl = container.querySelector('#bar-custom-cols');
+  if (barColsEl) {
+    barColsEl.addEventListener('change', (e) => {
+      handlers.updateAdvanced({ gridMode: 'custom', customGridCols: Number(e.target.value) });
+    });
+  }
+
+  const barRowsEl = container.querySelector('#bar-custom-rows');
+  if (barRowsEl) {
+    barRowsEl.addEventListener('change', (e) => {
+      handlers.updateAdvanced({ gridMode: 'custom', customGridRows: Number(e.target.value) });
+    });
+  }
+
+  const balancedBtn = container.querySelector('#btn-balanced-preset');
+  if (balancedBtn) {
+    balancedBtn.addEventListener('click', () => {
+      // Ideal balanced seam-safe Cols x 19 Rows at 6.8" c/c (~270-281 mm L/R & 275.5 mm T/B)
+      const idealCols = spec.widthMm <= 2440 ? 12 : spec.widthMm <= 3660 ? 19 : 26;
+      const idealRows = Math.min(drillingGrid.maxFitRows, 19);
+      handlers.updateAdvanced({
+        gridMode: 'custom',
+        customGridCols: Math.min(drillingGrid.maxFitCols, idealCols),
+        customGridRows: idealRows
+      });
+    });
+  }
 
   // Export PNG / PDF / Shareable Link
   const statusEl = container.querySelector('#bp-export-status');

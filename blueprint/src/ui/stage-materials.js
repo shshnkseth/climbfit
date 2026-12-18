@@ -1,7 +1,7 @@
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=10';
-import { buildShareUrl } from '../engine/share.js?v=10';
-import { formatDims2D, formatLength } from '../engine/units.js?v=10';
-import { ICONS } from './icons.js?v=10';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=11';
+import { buildShareUrl } from '../engine/share.js?v=11';
+import { formatDims2D, formatLength } from '../engine/units.js?v=11';
+import { ICONS } from './icons.js?v=11';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {

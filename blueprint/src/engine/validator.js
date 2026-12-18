@@ -1,5 +1,5 @@
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=10';
-import { roundTo } from './calculator.js?v=10';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=11';
+import { roundTo } from './calculator.js?v=11';
 
 /**
  * Automated validation for dimensions, drilling coordinates, panel boundaries, and material totals.
@@ -114,41 +114,48 @@ export function validateBlueprint(blueprint) {
   );
 
   // 3. Drilling Coordinates
+  const minSafeMarginX = spec.gridMode === 'custom' ? Math.max(25, spec.pipeProfile.widthMm + 5) : spec.gridEdgeMarginMm - 0.5;
+  const minSafeMarginY = spec.gridMode === 'custom' ? Math.max(25, spec.pipeProfile.widthMm + 5) : spec.gridEdgeMarginYMm - 0.5;
   const holesWithinMargin = drillingGrid.holes.every(
     (h) =>
-      h.x >= spec.gridEdgeMarginMm - 0.5 &&
-      h.x <= spec.widthMm - spec.gridEdgeMarginMm + 0.5 &&
-      h.y >= spec.gridEdgeMarginYMm - 0.5 &&
-      h.y <= spec.heightMm - spec.gridEdgeMarginYMm + 0.5
+      h.x >= minSafeMarginX &&
+      h.x <= spec.widthMm - minSafeMarginX &&
+      h.y >= minSafeMarginY &&
+      h.y <= spec.heightMm - minSafeMarginY
   );
   const kickerHolesOk = (drillingGrid.kickerHoles || []).every(
     (h) =>
-      h.x >= spec.gridEdgeMarginMm - 0.5 &&
-      h.x <= spec.widthMm - spec.gridEdgeMarginMm + 0.5 &&
+      h.x >= minSafeMarginX &&
+      h.x <= spec.widthMm - minSafeMarginX &&
       h.y >= -spec.kickerHeightMm &&
       h.y <= 0
   );
   pushCheck(
     'drill-margins',
     'Drilling Coordinates',
-    'All T-nut holes satisfy outer edge margins',
+    'All T-nut holes clear frame & outer edges',
     holesWithinMargin && kickerHolesOk && drillingGrid.totalHoles > 0,
-    `${drillingGrid.totalHoles} holes within ${spec.gridEdgeMarginMm} mm margin`
+    `${drillingGrid.totalHoles} holes (pad ${drillingGrid.actualStartXMm} / ${drillingGrid.actualStartYMm} mm)`
   );
 
-  const holesClearSeams = [...drillingGrid.holes, ...(drillingGrid.kickerHoles || [])].every((h) => {
-    const dx = panelLayout.xSeamsMm.reduce((m, sx) => Math.min(m, Math.abs(h.x - sx)), Infinity);
-    const dy = h.isKicker
-      ? Infinity
-      : panelLayout.ySeamsMm.reduce((m, sy) => Math.min(m, Math.abs(h.y - sy)), Infinity);
-    return dx >= spec.seamClearanceMm - 0.1 && dy >= spec.seamClearanceMm - 0.1;
-  });
+  const holesClearSeams =
+    spec.gridMode === 'custom'
+      ? (drillingGrid.seamWarningPoints || []).length === 0
+      : [...drillingGrid.holes, ...(drillingGrid.kickerHoles || [])].every((h) => {
+          const dx = panelLayout.xSeamsMm.reduce((m, sx) => Math.min(m, Math.abs(h.x - sx)), Infinity);
+          const dy = h.isKicker
+            ? Infinity
+            : panelLayout.ySeamsMm.reduce((m, sy) => Math.min(m, Math.abs(h.y - sy)), Infinity);
+          return dx >= spec.seamClearanceMm - 0.1 && dy >= spec.seamClearanceMm - 0.1;
+        });
   pushCheck(
     'drill-seam-clearance',
     'Drilling Coordinates',
     'Zero holes collide with plywood panel seams',
     holesClearSeams,
-    `Min seam clearance ${spec.seamClearanceMm} mm (${drillingGrid.skippedNearSeam.length} grid point(s) filtered)`
+    spec.gridMode === 'custom'
+      ? `${(drillingGrid.seamWarningPoints || []).length} hole(s) within ${spec.seamClearanceMm} mm of seam`
+      : `Min seam clearance ${spec.seamClearanceMm} mm (${drillingGrid.skippedNearSeam.length} filtered)`
   );
 
   const seriesIndicesOk =
