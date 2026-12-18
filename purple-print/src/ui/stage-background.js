@@ -1,51 +1,93 @@
 /**
- * Background Print Mockup Visualiser Tab
- * Preset vector wall patterns (Topography, Lines, Grid, Geometric, Dots, Woodgrain, Solid)
- * plus custom image upload overlaid with exact Purple-Print T-nut holes, seams, and dimensions.
+ * Background Image Mockup Visualiser Tab
+ * Minimal upload + opacity + exact wall frame size guide that adapts automatically
+ * across S (8x12), M (12x12), L (16x12), Custom dimensions, and optional 1 ft kicker.
  */
 
-import { BASE_SVG_H, BASE_SVG_W } from '../drawings/svg-renderer.js?v=22';
-import { formatDims2D } from '../engine/units.js?v=22';
-
-export const BG_PATTERNS = [
-  { id: 'topography', label: 'Topography' },
-  { id: 'lines', label: 'Lines' },
-  { id: 'grid', label: 'Grid' },
-  { id: 'geometric', label: 'Geometric' },
-  { id: 'dots', label: 'Dots' },
-  { id: 'wood', label: 'Woodgrain' },
-  { id: 'solid', label: 'Solid' },
-  { id: 'custom', label: 'Upload Image' }
-];
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg } from '../drawings/svg-renderer.js?v=23';
+import { formatDims2D, formatLength } from '../engine/units.js?v=23';
 
 export const DEFAULT_BG_PRINT = {
-  pattern: 'topography',
-  baseColor: '#141418',
-  inkColor: '#8b5cf6',
-  opacity: 60,
-  scale: 1,
+  opacity: 85,
   showHoles: true,
   showSeams: true,
-  imageFit: 'cover',
+  imageFit: 'cover', // 'cover' (fill wall frame) | 'contain' (fit whole image inside frame)
   uploadedImageDataUrl: null,
-  uploadedFileName: ''
+  uploadedFileName: '',
+  uploadedWidthPx: 0,
+  uploadedHeightPx: 0
 };
 
-export function renderBackgroundBarMarkup(bgState) {
+function gcd(a, b) {
+  let x = Math.abs(Math.round(a));
+  let y = Math.abs(Math.round(b));
+  while (y) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x || 1;
+}
+
+export function computeWallFrameGuide(spec) {
+  const totalHeightFt = spec.heightFt + (spec.includeKicker ? spec.kickerHeightFt : 0);
+  const totalHeightMm = spec.heightMm + (spec.includeKicker ? spec.kickerHeightMm : 0);
+  const g = gcd(spec.widthFt, totalHeightFt);
+  const ratioW = Math.round(spec.widthFt / g);
+  const ratioH = Math.round(totalHeightFt / g);
+  const aspectDecimal = Number((spec.widthMm / Math.max(1, totalHeightMm)).toFixed(2));
+  // Print-ready guide target at 300 px per nominal foot (25.4 DPI full-scale / 12x12 = 3600x3600 px)
+  const recPxW = Math.round(spec.widthFt * 300);
+  const recPxH = Math.round(totalHeightFt * 300);
+  return {
+    totalHeightFt,
+    totalHeightMm,
+    ratioText: `${ratioW}:${ratioH}`,
+    aspectDecimal,
+    recPxW,
+    recPxH
+  };
+}
+
+export function renderBackgroundBarMarkup(bgState, blueprint, unit = 'mm') {
   const bg = { ...DEFAULT_BG_PRINT, ...(bgState || {}) };
+  const guide = computeWallFrameGuide(blueprint.spec);
+  const hasImage = Boolean(bg.uploadedImageDataUrl);
+
   return `
     <div class="bg-print-bar">
       <div class="bg-bar-row">
-        <div class="bg-pattern-pills" role="group" aria-label="Background print presets">
-          ${BG_PATTERNS.map(
-            (p) => `
-              <button
-                type="button"
-                class="seg-btn seg-btn--sm ${bg.pattern === p.id ? 'is-selected' : ''}"
-                data-bg-pattern="${p.id}"
-              >${p.label}</button>
-            `
-          ).join('')}
+        <div class="bg-upload-group">
+          <label class="btn btn--ghost btn--sm" style="cursor:pointer;">
+            <span>${hasImage ? 'Replace Image' : 'Upload Wall Image'}</span>
+            <input id="bg-file-input" type="file" accept="image/*" hidden />
+          </label>
+          ${
+            hasImage
+              ? `
+                <button type="button" id="bg-toggle-fit" class="btn btn--ghost btn--sm" title="Switch between Fill Frame (cover) and Fit Inside (contain)">
+                  ${bg.imageFit === 'contain' ? 'Fit Inside' : 'Fill Frame'}
+                </button>
+                <button type="button" id="bg-clear-img" class="btn btn--ghost btn--sm" title="Remove uploaded image">Clear</button>
+              `
+              : ''
+          }
+        </div>
+
+        <div class="bg-controls-row">
+          <label class="bg-ctrl">
+            <span>Opacity <b class="mono">${bg.opacity}%</b></span>
+            <input id="bg-opacity" type="range" class="range-slider bg-slider" min="10" max="100" step="5" value="${bg.opacity}" />
+          </label>
+
+          <label class="bg-check">
+            <input id="bg-show-holes" type="checkbox" ${bg.showHoles ? 'checked' : ''} />
+            <span>Holes</span>
+          </label>
+          <label class="bg-check">
+            <input id="bg-show-seams" type="checkbox" ${bg.showSeams ? 'checked' : ''} />
+            <span>Seams</span>
+          </label>
         </div>
 
         <button id="btn-bg-export-jpg" type="button" class="btn btn--primary btn--sm" title="Export wall mockup as high-res JPG">
@@ -53,53 +95,15 @@ export function renderBackgroundBarMarkup(bgState) {
         </button>
       </div>
 
-      <div class="bg-bar-row bg-controls-row">
-        <label class="bg-ctrl">
-          <span>Base</span>
-          <input id="bg-base-color" type="color" class="bg-color-inp" value="${bg.baseColor}" />
-        </label>
-        <label class="bg-ctrl">
-          <span>Ink</span>
-          <input id="bg-ink-color" type="color" class="bg-color-inp" value="${bg.inkColor}" />
-        </label>
-        <label class="bg-ctrl">
-          <span>Opacity <b class="mono">${bg.opacity}%</b></span>
-          <input id="bg-opacity" type="range" class="range-slider bg-slider" min="15" max="100" step="5" value="${bg.opacity}" />
-        </label>
-        <label class="bg-ctrl">
-          <span>Scale <b class="mono">${Number(bg.scale).toFixed(1)}×</b></span>
-          <input id="bg-scale" type="range" class="range-slider bg-slider" min="0.5" max="2.5" step="0.1" value="${bg.scale}" />
-        </label>
-
-        <label class="bg-check">
-          <input id="bg-show-holes" type="checkbox" ${bg.showHoles ? 'checked' : ''} />
-          <span>Holes / T-Nuts</span>
-        </label>
-        <label class="bg-check">
-          <input id="bg-show-seams" type="checkbox" ${bg.showSeams ? 'checked' : ''} />
-          <span>Panel Seams</span>
-        </label>
-
+      <div class="bg-guide-strip mono">
+        <span>Frame (${blueprint.spec.sizePreset}): ${blueprint.spec.widthFt}×${guide.totalHeightFt} ft (${formatDims2D(blueprint.spec.widthMm, guide.totalHeightMm, unit)})</span>
+        <span>·</span>
+        <span>Ratio ${guide.ratioText}</span>
+        <span>·</span>
+        <span>Recommended print file: ${guide.recPxW}×${guide.recPxH} px</span>
         ${
-          bg.pattern === 'custom'
-            ? `
-              <div class="bg-upload-group">
-                <label class="btn btn--ghost btn--xs" style="cursor:pointer;">
-                  ${bg.uploadedFileName ? 'Replace Image' : 'Choose Image'}
-                  <input id="bg-file-input" type="file" accept="image/*" hidden />
-                </label>
-                ${
-                  bg.uploadedImageDataUrl
-                    ? `
-                      <button type="button" id="bg-toggle-fit" class="btn btn--ghost btn--xs" title="Toggle Cover / Contain">
-                        ${bg.imageFit === 'contain' ? 'Contain' : 'Cover'}
-                      </button>
-                      <button type="button" id="bg-clear-img" class="btn btn--ghost btn--xs" title="Remove uploaded image">×</button>
-                    `
-                    : `<span class="mono" style="font-size:11px;color:var(--text-muted);">PNG/JPG mockup</span>`
-                }
-              </div>
-            `
+          hasImage && bg.uploadedWidthPx
+            ? `<span>·</span><span>Image: ${bg.uploadedWidthPx}×${bg.uploadedHeightPx} px (${bg.imageFit === 'contain' ? 'Fitted' : 'Cropped to frame'})</span>`
             : ''
         }
       </div>
@@ -108,27 +112,14 @@ export function renderBackgroundBarMarkup(bgState) {
 }
 
 export function bindBackgroundBarEvents(container, state, handlers, svgEl, showStatus) {
-  container.querySelectorAll('[data-bg-pattern]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      handlers.updateBackgroundPrint({ pattern: btn.dataset.bgPattern });
-    });
-  });
-
-  container.querySelector('#bg-base-color')?.addEventListener('input', (e) => {
-    handlers.updateBackgroundPrint({ baseColor: e.target.value });
-  });
-  container.querySelector('#bg-ink-color')?.addEventListener('input', (e) => {
-    handlers.updateBackgroundPrint({ inkColor: e.target.value });
-  });
   container.querySelector('#bg-opacity')?.addEventListener('change', (e) => {
     handlers.updateBackgroundPrint({ opacity: Number(e.target.value) });
   });
-  container.querySelector('#bg-scale')?.addEventListener('change', (e) => {
-    handlers.updateBackgroundPrint({ scale: Number(e.target.value) });
-  });
+
   container.querySelector('#bg-show-holes')?.addEventListener('change', (e) => {
     handlers.updateBackgroundPrint({ showHoles: e.target.checked });
   });
+
   container.querySelector('#bg-show-seams')?.addEventListener('change', (e) => {
     handlers.updateBackgroundPrint({ showSeams: e.target.checked });
   });
@@ -139,18 +130,24 @@ export function bindBackgroundBarEvents(container, state, handlers, svgEl, showS
   });
 
   container.querySelector('#bg-clear-img')?.addEventListener('click', () => {
-    handlers.updateBackgroundPrint({ uploadedImageDataUrl: null, uploadedFileName: '' });
+    handlers.updateBackgroundPrint({
+      uploadedImageDataUrl: null,
+      uploadedFileName: '',
+      uploadedWidthPx: 0,
+      uploadedHeightPx: 0
+    });
   });
 
   container.querySelector('#bg-file-input')?.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    compressImageFileToDataUrl(file, 1800)
-      .then((dataUrl) => {
+    compressImageFileToDataUrl(file, 2000)
+      .then(({ dataUrl, width, height }) => {
         handlers.updateBackgroundPrint({
-          pattern: 'custom',
           uploadedImageDataUrl: dataUrl,
-          uploadedFileName: file.name
+          uploadedFileName: file.name,
+          uploadedWidthPx: width,
+          uploadedHeightPx: height
         });
       })
       .catch(() => {
@@ -161,13 +158,12 @@ export function bindBackgroundBarEvents(container, state, handlers, svgEl, showS
   container.querySelector('#btn-bg-export-jpg')?.addEventListener('click', async () => {
     if (!svgEl) return;
     try {
-      const { exportSvgToJpg } = await import('../drawings/svg-renderer.js?v=22');
       const slug =
         String(state.docTitle || 'purple-print')
           .toLowerCase()
           .replace(/[^a-z0-9-_]+/g, '-')
           .replace(/^-|-$/g, '') || 'purple-print';
-      const fn = `${slug}-mockup.jpg`;
+      const fn = `${slug}-${state.blueprintTab || 'background'}.jpg`;
       await exportSvgToJpg(svgEl, fn, 0.94, state.theme === 'dark' ? '#0b0b0d' : '#f4f4f6');
       if (showStatus) showStatus(`Saved ${fn}`);
     } catch {
@@ -176,7 +172,7 @@ export function bindBackgroundBarEvents(container, state, handlers, svgEl, showS
   });
 }
 
-function compressImageFileToDataUrl(file, maxDim = 1800) {
+function compressImageFileToDataUrl(file, maxDim = 2000) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -184,15 +180,21 @@ function compressImageFileToDataUrl(file, maxDim = 1800) {
       const img = new Image();
       img.onerror = reject;
       img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
+        const origW = img.width || 1;
+        const origH = img.height || 1;
+        const scale = Math.min(1, maxDim / Math.max(origW, origH));
+        const w = Math.max(1, Math.round(origW * scale));
+        const h = Math.max(1, Math.round(origH * scale));
         const c = document.createElement('canvas');
         c.width = w;
         c.height = h;
         const ctx = c.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(c.toDataURL('image/jpeg', 0.9));
+        resolve({
+          dataUrl: c.toDataURL('image/jpeg', 0.9),
+          width: origW,
+          height: origH
+        });
       };
       img.src = reader.result;
     };
@@ -201,19 +203,23 @@ function compressImageFileToDataUrl(file, maxDim = 1800) {
 }
 
 /**
- * Render the 1:1 true-scale Mockup Visualiser SVG (preset patterns + uploaded image + T-nut holes + seams).
+ * Render the 1:1 true-scale Wall Frame & Uploaded Artwork Mockup Visualiser SVG.
  */
 export function renderBackgroundPrintSvg(svgEl, blueprint, state) {
   const bg = { ...DEFAULT_BG_PRINT, ...(state.backgroundPrint || {}) };
   const isDark = state.theme === 'dark';
   const unit = state.unit || 'mm';
   const { spec, panelLayout, drillingGrid } = blueprint;
+  const guide = computeWallFrameGuide(spec);
 
   const studioBg = isDark ? '#0e0e12' : '#eef0f4';
   const floorBg = isDark ? '#09090b' : '#dfe2e8';
-  const borderCol = isDark ? '#32323c' : '#9498a6';
+  const wallEmptyFill = isDark ? '#141418' : '#ffffff';
+  const borderCol = isDark ? '#464652' : '#8d92a0';
+  const guideCol = isDark ? '#353540' : '#c6c9d2';
   const textCol = isDark ? '#a1a1aa' : '#52525b';
   const headingCol = isDark ? '#f4f4f6' : '#09090b';
+  const accentCol = isDark ? '#a78bfa' : '#6d28d9';
 
   const padX = 110;
   const padTop = 58;
@@ -237,8 +243,8 @@ export function renderBackgroundPrintSvg(svgEl, blueprint, state) {
   svgEl.setAttribute('viewBox', `0 0 ${BASE_SVG_W} ${BASE_SVG_H}`);
   svgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
 
-  const patMarkup = buildPatternSvgMarkup(bg, wx0, wyTop, drawnW, drawnH);
-  const op = Math.max(0.1, Math.min(1, (bg.opacity || 60) / 100)).toFixed(2);
+  const op = Math.max(0.1, Math.min(1, (bg.opacity || 85) / 100)).toFixed(2);
+  const par = bg.imageFit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice';
 
   const parts = [];
   parts.push(`
@@ -246,191 +252,119 @@ export function renderBackgroundPrintSvg(svgEl, blueprint, state) {
       <clipPath id="bg-wall-clip">
         <rect x="${wx0.toFixed(1)}" y="${wyTop.toFixed(1)}" width="${drawnW.toFixed(1)}" height="${drawnH.toFixed(1)}" />
       </clipPath>
-      <linearGradient id="studio-sheen" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.06" />
-        <stop offset="50%" stop-color="#ffffff" stop-opacity="0.0" />
-        <stop offset="100%" stop-color="#000000" stop-opacity="0.16" />
-      </linearGradient>
     </defs>
   `);
 
-  // Clean architectural studio backdrop + ground plane
+  // Clean studio backdrop & floor line
   parts.push(`<rect x="0" y="0" width="${BASE_SVG_W}" height="${BASE_SVG_H}" fill="${studioBg}" />`);
   parts.push(`<rect x="0" y="${floorY.toFixed(1)}" width="${BASE_SVG_W}" height="${(BASE_SVG_H - floorY).toFixed(1)}" fill="${floorBg}" />`);
   parts.push(`<line x1="0" y1="${floorY.toFixed(1)}" x2="${BASE_SVG_W}" y2="${floorY.toFixed(1)}" stroke="${borderCol}" stroke-width="1" />`);
 
-  // Drop shadow & matte plinth under wall
+  // Subtle shadow behind wall frame
   parts.push(
-    `<rect x="${(wx0 + 10).toFixed(1)}" y="${(wyTop + 10).toFixed(1)}" width="${drawnW.toFixed(1)}" height="${drawnH.toFixed(1)}" fill="rgba(0,0,0,0.28)" />`
+    `<rect x="${(wx0 + 10).toFixed(1)}" y="${(wyTop + 10).toFixed(1)}" width="${drawnW.toFixed(1)}" height="${drawnH.toFixed(1)}" fill="rgba(0,0,0,0.25)" />`
   );
 
-  // Wall base coat
+  // Wall base frame surface
   parts.push(
-    `<rect x="${wx0.toFixed(1)}" y="${wyTop.toFixed(1)}" width="${drawnW.toFixed(1)}" height="${drawnH.toFixed(1)}" fill="${bg.baseColor}" />`
+    `<rect x="${wx0.toFixed(1)}" y="${wyTop.toFixed(1)}" width="${drawnW.toFixed(1)}" height="${drawnH.toFixed(1)}" fill="${wallEmptyFill}" />`
   );
 
-  // Artwork / Pattern Layer clipped strictly inside wall + kicker envelope
-  parts.push(`<g clip-path="url(#bg-wall-clip)" opacity="${op}">`);
-  if (bg.pattern === 'custom' && bg.uploadedImageDataUrl) {
-    const par = bg.imageFit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice';
+  // Uploaded artwork fitted accurately to the active S / M / L / Custom wall frame
+  if (bg.uploadedImageDataUrl) {
+    parts.push(`<g clip-path="url(#bg-wall-clip)" opacity="${op}">`);
     parts.push(
       `<image href="${bg.uploadedImageDataUrl}" x="${wx0.toFixed(1)}" y="${wyTop.toFixed(1)}" width="${drawnW.toFixed(1)}" height="${drawnH.toFixed(1)}" preserveAspectRatio="${par}" />`
     );
+    parts.push('</g>');
   } else {
-    parts.push(patMarkup);
+    // Frame Size Print Guide when no image is uploaded yet
+    const midX = (wx0 + drawnW / 2).toFixed(1);
+    const midY = (wyTop + drawnH / 2).toFixed(1);
+    const safeInset = 18;
+    parts.push(
+      `<line x1="${wx0.toFixed(1)}" y1="${wyTop.toFixed(1)}" x2="${(wx0 + drawnW).toFixed(1)}" y2="${floorY.toFixed(1)}" stroke="${guideCol}" stroke-width="0.9" stroke-dasharray="6 5" />`
+    );
+    parts.push(
+      `<line x1="${(wx0 + drawnW).toFixed(1)}" y1="${wyTop.toFixed(1)}" x2="${wx0.toFixed(1)}" y2="${floorY.toFixed(1)}" stroke="${guideCol}" stroke-width="0.9" stroke-dasharray="6 5" />`
+    );
+    parts.push(
+      `<rect x="${(wx0 + safeInset).toFixed(1)}" y="${(wyTop + safeInset).toFixed(1)}" width="${Math.max(10, drawnW - safeInset * 2).toFixed(1)}" height="${Math.max(10, drawnH - safeInset * 2).toFixed(1)}" fill="none" stroke="${accentCol}" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="4 4" />`
+    );
+    parts.push(
+      `<rect x="${(Number(midX) - 145).toFixed(1)}" y="${(Number(midY) - 42).toFixed(1)}" width="290" height="84" rx="4" fill="${wallEmptyFill}" fill-opacity="0.92" stroke="${borderCol}" stroke-width="1" />`
+    );
+    parts.push(
+      `<text x="${midX}" y="${(Number(midY) - 14).toFixed(1)}" text-anchor="middle" fill="${headingCol}" font-size="13" font-weight="600" font-family="IBM Plex Sans, sans-serif">PRINT FRAME · ${spec.sizePreset} (${spec.widthFt}×${guide.totalHeightFt} FT)</text>`
+    );
+    parts.push(
+      `<text x="${midX}" y="${(Number(midY) + 7).toFixed(1)}" text-anchor="middle" fill="${accentCol}" font-size="11.5" font-weight="600" font-family="IBM Plex Mono, monospace">Ratio ${guide.ratioText} · ${guide.recPxW}×${guide.recPxH} px</text>`
+    );
+    parts.push(
+      `<text x="${midX}" y="${(Number(midY) + 27).toFixed(1)}" text-anchor="middle" fill="${textCol}" font-size="10.5" font-family="IBM Plex Sans, sans-serif">Upload an image above to preview &amp; export JPG</text>`
+    );
   }
-  parts.push('</g>');
-
-  // Subtle ambient lighting sheen on board face
-  parts.push(
-    `<rect x="${wx0.toFixed(1)}" y="${wyTop.toFixed(1)}" width="${drawnW.toFixed(1)}" height="${drawnH.toFixed(1)}" fill="url(#studio-sheen)" pointer-events="none" />`
-  );
 
   // Plywood panel seams overlay
   if (bg.showSeams && panelLayout) {
+    const seamStroke = bg.uploadedImageDataUrl ? 'rgba(255,255,255,0.35)' : guideCol;
     for (const sx of panelLayout.xSeamsMm || []) {
       const px = toX(sx).toFixed(1);
-      parts.push(`<line x1="${px}" y1="${wyTop.toFixed(1)}" x2="${px}" y2="${floorY.toFixed(1)}" stroke="rgba(255,255,255,0.26)" stroke-width="1" stroke-dasharray="4 3" />`);
+      parts.push(`<line x1="${px}" y1="${wyTop.toFixed(1)}" x2="${px}" y2="${floorY.toFixed(1)}" stroke="${seamStroke}" stroke-width="1" stroke-dasharray="4 3" />`);
     }
     for (const sy of panelLayout.ySeamsMm || []) {
       const py = toY(sy).toFixed(1);
-      parts.push(`<line x1="${wx0.toFixed(1)}" y1="${py}" x2="${(wx0 + drawnW).toFixed(1)}" y2="${py}" stroke="rgba(255,255,255,0.26)" stroke-width="1" stroke-dasharray="4 3" />`);
+      parts.push(`<line x1="${wx0.toFixed(1)}" y1="${py}" x2="${(wx0 + drawnW).toFixed(1)}" y2="${py}" stroke="${seamStroke}" stroke-width="1" stroke-dasharray="4 3" />`);
     }
   }
 
-  // Kicker fold horizon line (at y = 0)
+  // Kicker boundary line
   if (kickerH > 0) {
     const foldY = (wyTop + wallH).toFixed(1);
-    parts.push(`<line x1="${wx0.toFixed(1)}" y1="${foldY}" x2="${(wx0 + drawnW).toFixed(1)}" y2="${foldY}" stroke="rgba(255,255,255,0.45)" stroke-width="1.4" />`);
+    parts.push(`<line x1="${wx0.toFixed(1)}" y1="${foldY}" x2="${(wx0 + drawnW).toFixed(1)}" y2="${foldY}" stroke="${accentCol}" stroke-width="1.3" />`);
   }
 
   // T-Nut / Hold Matrix overlay
   if (bg.showHoles && drillingGrid) {
     const allHoles = [...(drillingGrid.holes || []), ...(drillingGrid.kickerHoles || [])];
-    const r = Math.max(2.0, Math.min(3.8, spec.gridPitchXMm * scale * 0.11));
+    const r = Math.max(1.8, Math.min(3.5, spec.gridPitchXMm * scale * 0.1));
     for (const h of allHoles) {
       parts.push(
-        `<circle cx="${toX(h.x).toFixed(1)}" cy="${toY(h.y).toFixed(1)}" r="${r.toFixed(1)}" fill="rgba(18,18,22,0.85)" stroke="rgba(255,255,255,0.55)" stroke-width="0.7" />`
+        `<circle cx="${toX(h.x).toFixed(1)}" cy="${toY(h.y).toFixed(1)}" r="${r.toFixed(1)}" fill="${
+          bg.uploadedImageDataUrl ? 'rgba(12,12,16,0.85)' : 'none'
+        }" stroke="${bg.uploadedImageDataUrl ? 'rgba(255,255,255,0.65)' : borderCol}" stroke-width="0.7" />`
       );
     }
   }
 
-  // Outer Wall Framing Edge
+  // Outer Frame Border + Top/Side Dimension Guides
   parts.push(
     `<rect x="${wx0.toFixed(1)}" y="${wyTop.toFixed(1)}" width="${drawnW.toFixed(1)}" height="${drawnH.toFixed(1)}" fill="none" stroke="${borderCol}" stroke-width="1.6" />`
   );
 
-  // Architectural Dimension Labels & Footer Caption
-  const patLabel = BG_PATTERNS.find((p) => p.id === bg.pattern)?.label || bg.pattern;
+  // Dimension guide lines outside frame (Width across top, Height along left)
+  const dimY = (wyTop - 16).toFixed(1);
+  parts.push(`<line x1="${wx0.toFixed(1)}" y1="${dimY}" x2="${(wx0 + drawnW).toFixed(1)}" y2="${dimY}" stroke="${accentCol}" stroke-width="1" />`);
+  parts.push(`<line x1="${wx0.toFixed(1)}" y1="${(wyTop - 21).toFixed(1)}" x2="${wx0.toFixed(1)}" y2="${(wyTop - 11).toFixed(1)}" stroke="${accentCol}" stroke-width="1" />`);
+  parts.push(`<line x1="${(wx0 + drawnW).toFixed(1)}" y1="${(wyTop - 21).toFixed(1)}" x2="${(wx0 + drawnW).toFixed(1)}" y2="${(wyTop - 11).toFixed(1)}" stroke="${accentCol}" stroke-width="1" />`);
   parts.push(
-    `<text x="${wx0.toFixed(1)}" y="${(wyTop - 16).toFixed(1)}" fill="${headingCol}" font-size="12" font-weight="600" font-family="IBM Plex Sans, sans-serif">${(
+    `<text x="${(wx0 + drawnW / 2).toFixed(1)}" y="${(wyTop - 22).toFixed(1)}" text-anchor="middle" fill="${headingCol}" font-size="11" font-weight="600" font-family="IBM Plex Mono, monospace">${spec.sizePreset} WIDTH: ${formatLength(spec.widthMm, unit)} (${spec.widthFt} ft) · RATIO ${guide.ratioText}</text>`
+  );
+
+  const dimX = (wx0 - 18).toFixed(1);
+  parts.push(`<line x1="${dimX}" y1="${wyTop.toFixed(1)}" x2="${dimX}" y2="${floorY.toFixed(1)}" stroke="${accentCol}" stroke-width="1" />`);
+  parts.push(`<line x1="${(wx0 - 23).toFixed(1)}" y1="${wyTop.toFixed(1)}" x2="${(wx0 - 13).toFixed(1)}" y2="${wyTop.toFixed(1)}" stroke="${accentCol}" stroke-width="1" />`);
+  parts.push(`<line x1="${(wx0 - 23).toFixed(1)}" y1="${floorY.toFixed(1)}" x2="${(wx0 - 13).toFixed(1)}" y2="${floorY.toFixed(1)}" stroke="${accentCol}" stroke-width="1" />`);
+  const midLabelY = ((wyTop + floorY) / 2).toFixed(1);
+  parts.push(
+    `<text x="${(wx0 - 28).toFixed(1)}" y="${midLabelY}" text-anchor="middle" transform="rotate(-90 ${(wx0 - 28).toFixed(1)} ${midLabelY})" fill="${headingCol}" font-size="11" font-weight="600" font-family="IBM Plex Mono, monospace">HEIGHT: ${formatLength(guide.totalHeightMm, unit)} (${guide.totalHeightFt} ft)</text>`
+  );
+
+  parts.push(
+    `<text x="${(BASE_SVG_W / 2).toFixed(1)}" y="${(BASE_SVG_H - 26).toFixed(1)}" text-anchor="middle" fill="${textCol}" font-size="10.5" font-family="IBM Plex Mono, monospace">${(
       state.docTitle || 'purple-print'
-    ).toUpperCase()} — WALL PRINT MOCKUP</text>`
-  );
-  parts.push(
-    `<text x="${(wx0 + drawnW).toFixed(1)}" y="${(wyTop - 16).toFixed(1)}" text-anchor="end" fill="${textCol}" font-size="11" font-family="IBM Plex Mono, monospace">${
-      spec.sizePreset
-    } (${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ' + Kicker' : ''}) · ${patLabel}</text>`
-  );
-  parts.push(
-    `<text x="${(BASE_SVG_W / 2).toFixed(1)}" y="${(BASE_SVG_H - 28).toFixed(1)}" text-anchor="middle" fill="${textCol}" font-size="10.5" font-family="IBM Plex Mono, monospace">CLIMBFIT MOCKUP VISUALISER · ${drillingGrid.actualRows}×${drillingGrid.actualCols} HOLD MATRIX · ${drillingGrid.totalHoles} HOLES</text>`
+    ).toUpperCase()} · ${drillingGrid.actualRows}×${drillingGrid.actualCols} GRID · ${drillingGrid.totalHoles} HOLES</text>`
   );
 
   svgEl.innerHTML = parts.join('');
-}
-
-function buildPatternSvgMarkup(bg, x, y, w, h) {
-  const col = bg.inkColor || '#8b5cf6';
-  const sc = Math.max(0.4, Math.min(3, Number(bg.scale) || 1));
-
-  if (bg.pattern === 'topography') {
-    const paths = [];
-    const rings = Math.round(14 * Math.max(0.7, sc));
-    for (let i = 0; i < rings; i += 1) {
-      const f = i / rings;
-      const yBase = y + h * (0.08 + f * 0.88);
-      const amp1 = (18 + (i % 4) * 14) / sc;
-      const amp2 = (22 + ((i + 2) % 3) * 15) / sc;
-      const phase = (i * 0.55) % 3.14;
-      const d = [
-        `M ${(x - 20).toFixed(1)} ${(yBase + Math.sin(phase) * amp1).toFixed(1)}`,
-        `C ${(x + w * 0.25).toFixed(1)} ${(yBase - amp1 * 1.6).toFixed(1)}, ${(x + w * 0.38).toFixed(1)} ${(yBase + amp2 * 1.5).toFixed(1)}, ${(x + w * 0.56).toFixed(1)} ${(yBase - amp1 * 0.7).toFixed(1)}`,
-        `S ${(x + w * 0.82).toFixed(1)} ${(yBase + amp2 * 1.4).toFixed(1)}, ${(x + w + 20).toFixed(1)} ${(yBase - amp1 * 0.9).toFixed(1)}`
-      ].join(' ');
-      paths.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="${i % 3 === 0 ? 1.8 : 1.0}" />`);
-    }
-    // Closed peak contour rings around center-right
-    const peakCx = x + w * 0.62;
-    const peakCy = y + h * 0.38;
-    for (let r = 1; r <= 5; r += 1) {
-      const rx = (r * 28) / sc;
-      const ry = (r * 19) / sc;
-      paths.push(
-        `<ellipse cx="${peakCx.toFixed(1)}" cy="${peakCy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" transform="rotate(-18 ${peakCx.toFixed(1)} ${peakCy.toFixed(1)})" fill="none" stroke="${col}" stroke-width="1.1" />`
-      );
-    }
-    return paths.join('');
-  }
-
-  if (bg.pattern === 'lines') {
-    const step = 22 / sc;
-    const lines = [];
-    for (let lx = x - h; lx < x + w + h; lx += step) {
-      lines.push(`<line x1="${lx.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(lx + h * 0.72).toFixed(1)}" y2="${(y + h).toFixed(1)}" stroke="${col}" stroke-width="1.3" />`);
-    }
-    return lines.join('');
-  }
-
-  if (bg.pattern === 'grid') {
-    const step = 36 / sc;
-    const items = [];
-    for (let gx = x; gx <= x + w; gx += step) {
-      items.push(`<line x1="${gx.toFixed(1)}" y1="${y.toFixed(1)}" x2="${gx.toFixed(1)}" y2="${(y + h).toFixed(1)}" stroke="${col}" stroke-width="0.9" />`);
-    }
-    for (let gy = y; gy <= y + h; gy += step) {
-      items.push(`<line x1="${x.toFixed(1)}" y1="${gy.toFixed(1)}" x2="${(x + w).toFixed(1)}" y2="${gy.toFixed(1)}" stroke="${col}" stroke-width="0.9" />`);
-    }
-    return items.join('');
-  }
-
-  if (bg.pattern === 'geometric') {
-    const polys = [
-      `${x},${y + h} ${x + w * 0.34},${y + h * 0.32} ${x + w * 0.58},${y + h}`,
-      `${x + w * 0.25},${y + h} ${x + w * 0.64},${y + h * 0.18} ${x + w * 0.94},${y + h}`,
-      `${x + w * 0.52},${y + h} ${x + w * 0.85},${y + h * 0.44} ${x + w},${y + h}`
-    ];
-    return polys
-      .map(
-        (pts, idx) =>
-          `<polygon points="${pts}" fill="${idx === 1 ? col : 'none'}" fill-opacity="0.2" stroke="${col}" stroke-width="1.6" />`
-      )
-      .join('');
-  }
-
-  if (bg.pattern === 'dots') {
-    const step = 24 / sc;
-    const r = Math.max(1.4, 3.0 / Math.sqrt(sc));
-    const dots = [];
-    for (let dy = y + step / 2; dy < y + h; dy += step) {
-      for (let dx = x + step / 2; dx < x + w; dx += step) {
-        dots.push(`<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${r.toFixed(1)}" fill="${col}" />`);
-      }
-    }
-    return dots.join('');
-  }
-
-  if (bg.pattern === 'wood') {
-    const paths = [];
-    const lines = Math.round(28 * sc);
-    for (let i = 0; i < lines; i += 1) {
-      const lx = x + (i / lines) * w;
-      const sway = Math.sin(i * 0.9) * 14;
-      paths.push(
-        `<path d="M ${lx.toFixed(1)} ${y.toFixed(1)} Q ${(lx + sway).toFixed(1)} ${(y + h * 0.5).toFixed(1)} ${(lx - sway * 0.5).toFixed(1)} ${(y + h).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${i % 4 === 0 ? 1.5 : 0.7}" />`
-      );
-    }
-    return paths.join('');
-  }
-
-  return '';
 }

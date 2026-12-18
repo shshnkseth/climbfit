@@ -2,14 +2,14 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=22';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=22';
-import { buildAllViews } from '../drawings/views.js?v=22';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=22';
-import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=22';
-import { bindBackgroundBarEvents, renderBackgroundBarMarkup, renderBackgroundPrintSvg } from './stage-background.js?v=22';
-import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=22';
-import { ICONS } from './icons.js?v=22';
+} from '../engine/constants.js?v=23';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=23';
+import { buildAllViews } from '../drawings/views.js?v=23';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=23';
+import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=23';
+import { bindBackgroundBarEvents, renderBackgroundBarMarkup, renderBackgroundPrintSvg } from './stage-background.js?v=23';
+import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=23';
+import { ICONS } from './icons.js?v=23';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -406,7 +406,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             : ''
         }
 
-        ${isBackground ? renderBackgroundBarMarkup(state.backgroundPrint) : ''}
+        ${isBackground ? renderBackgroundBarMarkup(state.backgroundPrint, blueprint, unit) : ''}
 
         ${
           isMaterials
