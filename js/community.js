@@ -270,10 +270,6 @@
   }
 
   function renderProfileSidebar() {
-    const initials = getInitials(state.signedIn ? state.profile.name : 'Guest Climber');
-    const av1 = document.getElementById('composer-user-avatar');
-    if (av1) av1.textContent = initials;
-
     const postingAs = document.getElementById('composer-posting-as');
     if (postingAs) postingAs.textContent = state.profile.name;
 
