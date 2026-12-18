@@ -1,6 +1,6 @@
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=3';
-import { formatDims2D, formatLength } from '../engine/units.js?v=3';
-import { ICONS } from './icons.js?v=3';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=4';
+import { formatDims2D, formatLength } from '../engine/units.js?v=4';
+import { ICONS } from './icons.js?v=4';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {

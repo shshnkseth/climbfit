@@ -1,15 +1,15 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js?v=3';
-import { calculateBlueprint } from './engine/calculator.js?v=3';
-import { parseShareSearch } from './engine/share.js?v=3';
-import { formatDims2D } from './engine/units.js?v=3';
-import { validateBlueprint } from './engine/validator.js?v=3';
-import { ICONS } from './ui/icons.js?v=3';
-import { renderDesignStage } from './ui/stage-design.js?v=3';
-import { renderMaterialsStage } from './ui/stage-materials.js?v=3';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js?v=4';
+import { calculateBlueprint } from './engine/calculator.js?v=4';
+import { parseShareSearch } from './engine/share.js?v=4';
+import { formatDims2D } from './engine/units.js?v=4';
+import { validateBlueprint } from './engine/validator.js?v=4';
+import { ICONS } from './ui/icons.js?v=4';
+import { renderDesignStage } from './ui/stage-design.js?v=4';
+import { renderMaterialsStage } from './ui/stage-materials.js?v=4';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
-  config: 'wallspec_last_config_v1',
+  config: 'wallspec_last_config_v2',
   theme: 'wallspec_theme_v1',
   unit: 'wallspec_unit_v1'
 };

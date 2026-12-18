@@ -57,6 +57,14 @@ export const FRAME_CONFIGS = {
 export const ANGLE_PRESETS = [5, 10, 15, 20, 25, 30];
 
 export const PIPE_PROFILES = {
+  '40x20x1.8': {
+    id: '40x20x1.8',
+    label: '40 × 20 × 1.8 mm MS RHS',
+    widthMm: 20,
+    depthMm: 40,
+    thicknessMm: 1.8,
+    shape: 'rect'
+  },
   '40x40x2.0': {
     id: '40x40x2.0',
     label: '40 × 40 × 2.0 mm MS SHS',
@@ -102,7 +110,7 @@ export const PIPE_PROFILES = {
 export const DEFAULT_ADVANCED_PARAMS = {
   widthFt: 12,
   heightFt: 12,
-  pipeProfileId: '50x50x2.5',
+  pipeProfileId: '40x20x1.8',
   plywoodThicknessMm: 18,
   studSpacingMm: 610,         // 2 ft centers
   gridPitchXMm: 200,
@@ -128,7 +136,7 @@ export const DEFAULT_ADVANCED_PARAMS = {
  * Default unit prices in INR (editable by user and persisted in localStorage).
  */
 export const DEFAULT_UNIT_PRICES_INR = {
-  steel_pipe_m: 340,        // INR per running meter of MS pipe
+  steel_pipe_m: 145,        // INR per running meter of 40x20x1.8mm MS RHS pipe
   plywood_sheet: 3200,      // INR per 8x4 ft 18mm BWP plywood sheet
   tnut_set: 18,             // INR per M10 4-prong T-nut
   led_node: 45,             // INR per addressable RGB LED node

@@ -13,7 +13,7 @@ import {
   STANDARD_PIPE_STOCK_MM,
   STEEL_DENSITY_KG_M3,
   WALL_SIZE_PRESETS
-} from './constants.js?v=3';
+} from './constants.js?v=4';
 
 export function roundTo(value, decimals = 2) {
   const factor = 10 ** decimals;
@@ -56,7 +56,7 @@ export function resolveConfig(rawConfig = {}) {
   const heightMm = ftToMm(heightFt);
 
   const angleDeg = clampNumber(rawConfig.angleDeg ?? 20, 0, 55, 20);
-  const pipeProfile = PIPE_PROFILES[adv.pipeProfileId] || PIPE_PROFILES['50x50x2.5'];
+  const pipeProfile = PIPE_PROFILES[adv.pipeProfileId] || PIPE_PROFILES['40x20x1.8'];
   const includeKicker = Boolean(rawConfig.includeKicker);
   const kickerHeightFt = includeKicker ? KICKER_HEIGHT_FT : 0;
   const kickerHeightMm = includeKicker ? KICKER_HEIGHT_MM : 0;
