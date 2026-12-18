@@ -12,11 +12,11 @@
     href="https://fonts.googleapis.com/css2?family=Geist+Pixel&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <div id="studio-app" class="app-shell">
-    <!-- Minimal Header -->
+    <!-- Header -->
     <header class="top-bar">
       <div class="top-bar__brand">
         <button id="btn-toggle-left" type="button" class="btn btn--header btn--xs" title="Toggle sidebar" aria-label="Toggle sidebar">
@@ -43,28 +43,29 @@
         />
       </div>
 
-      <!-- 3 Focused Modes -->
-      <nav id="view-mode-nav" class="top-view-modes" aria-label="Studio modes">
+      <nav id="view-mode-nav" class="top-view-modes" aria-label="Workspace tabs">
         <button type="button" class="mode-tab is-active" data-view-mode="edit">Routes</button>
         <button type="button" class="mode-tab" data-view-mode="simulate">Games</button>
         <button type="button" class="mode-tab" data-view-mode="export">Export</button>
       </nav>
 
       <div class="top-bar__right">
+        <span id="hdr-grid-badge" class="ctrl-pill mono">M · 19×12 · 228 LEDs</span>
+        <button id="hdr-btn-export" type="button" class="btn btn--primary btn--sm">Export Code</button>
         <button id="hdr-btn-theme" type="button" class="btn btn--header btn--sm" title="Switch dark / light theme">Light</button>
       </div>
     </header>
 
-    <!-- Clean Three-Panel Workspace -->
+    <!-- 3-Panel Workspace: Left Navigation | Center Telemetry & Grid Preview | Right Selection & Contextual Controls -->
     <main class="studio-main">
       <div id="studio-grid" class="studio-grid">
-        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Library & AI Assistant"></aside>
+        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Navigation & Global Grid"></aside>
 
-        <section class="center-column" aria-label="Interactive Wall Canvas">
+        <section class="center-column" aria-label="Telemetry, Grid Preview & Hold Selection">
           <div id="center-canvas-wrap" class="center-canvas-wrap"></div>
         </section>
 
-        <aside id="inspector-sidebar" class="inspector-sidebar" aria-label="Properties"></aside>
+        <aside id="inspector-sidebar" class="inspector-sidebar" aria-label="Selection & Contextual Controls"></aside>
       </div>
     </main>
 
@@ -74,6 +75,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=4"></script>
+  <script type="module" src="./src/main.js?v=5"></script>
 </body>
 </html>

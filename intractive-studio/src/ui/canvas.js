@@ -1,9 +1,9 @@
 /**
- * Center Interactive Wall SVG Canvas & Minimal Essential Toolbar.
+ * Center Panel — Telemetry Strip, Toolbar, Interactive Grid Preview & LED Order Overlay.
  */
 
-import { rgbToHex } from '../engine/protocol.js?v=4';
-import { buildHoldShapeSvgTag, ICONS } from './icons.js?v=4';
+import { rgbToHex } from '../engine/protocol.js?v=5';
+import { buildHoldShapeSvgTag, ICONS } from './icons.js?v=5';
 
 const SVG_W = 1080;
 const SVG_H = 720;
@@ -13,8 +13,11 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
   const playState = playback.getState();
   const isPlaying = playState.status === 'playing';
   const isPaused = playState.status === 'paused';
+  const vSnap = transport.virtualEsp.getStatusSnapshot();
+  const totalLeds = layout.totalLeds || layout.holds.length * (layout.ledsPerHold || 1);
 
   container.innerHTML = `
+    <!-- Center Toolbar -->
     <div class="canvas-toolbar">
       <div class="toolbar-group">
         <div class="unit-switch" role="group" aria-label="Tool">
@@ -61,11 +64,22 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
 
       <div class="toolbar-group" style="margin-left:auto;">
         <button type="button" class="btn btn--ghost btn--xs ${state.canvas.showGrid ? 'is-toggled' : ''}" id="cv-toggle-grid" title="Toggle grid">${ICONS.grid()}</button>
-        <button type="button" class="btn btn--ghost btn--xs ${state.canvas.showHoldIds ? 'is-toggled' : ''}" id="cv-toggle-ids" title="Toggle hold numbers">IDs</button>
+        <button type="button" class="btn btn--ghost btn--xs ${state.canvas.showHoldIds ? 'is-toggled' : ''}" id="cv-toggle-ids" title="Show hold numbers">IDs</button>
+        <button type="button" class="btn btn--ghost btn--xs ${state.canvas.showLedOrder ? 'is-toggled' : ''}" id="cv-toggle-led-order" title="Show LED indices & series wiring path">LED#</button>
         <button id="cv-zoom-fit" type="button" class="btn btn--ghost btn--xs" title="Reset zoom">${ICONS.fit()}</button>
       </div>
     </div>
 
+    <!-- Live Center Telemetry Strip -->
+    <div class="center-telemetry-bar mono">
+      <span><b>Grid:</b> ${layout.presetKey} (${layout.rows}×${layout.columns})</span>
+      <span><b>Holds:</b> ${layout.holds.length}${state.selectedHoldIds.length ? ` (${state.selectedHoldIds.length} sel)` : ''}</span>
+      <span><b>LEDs:</b> ${totalLeds} (${layout.ledsPerHold || 1}/hold)</span>
+      <span><b>Order:</b> ${layout.wiringMode === 'parallel' ? 'Parallel Rows' : 'Series Col ↑↓'}</span>
+      <span class="tel-sim"><span class="ctrl-dot"></span> <span id="tel-sim-status">TX ${vSnap.commandCount} · Lit ${vSnap.activeLedCount}</span></span>
+    </div>
+
+    <!-- Interactive Wall Grid Preview -->
     <div id="studio-svg-stage" class="studio-svg-stage">
       <svg id="studio-wall-svg" class="studio-wall-svg" role="img" aria-label="${layout.name} interactive climbing wall"></svg>
     </div>
@@ -117,6 +131,9 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
 
   container.querySelector('#cv-toggle-grid')?.addEventListener('click', () => actions.setCanvasOption({ showGrid: !state.canvas.showGrid }));
   container.querySelector('#cv-toggle-ids')?.addEventListener('click', () => actions.setCanvasOption({ showHoldIds: !state.canvas.showHoldIds }));
+  container.querySelector('#cv-toggle-led-order')?.addEventListener('click', () =>
+    actions.setCanvasOption({ showLedOrder: !state.canvas.showLedOrder })
+  );
 
   const applyViewBox = () => {
     const z = state.canvas.zoom || 1;
@@ -240,8 +257,27 @@ export function renderWallSvg(svgEl, state, transport) {
     }
   }
 
+  // Optional Series/Parallel LED Wiring Order overlay path when LED# is active
+  if (state.canvas.showLedOrder && layout.holds.length > 1) {
+    const ordered = [...layout.holds].sort((a, b) => a.ledAddress - b.ledAddress);
+    if (layout.wiringMode === 'parallel') {
+      const byRow = new Map();
+      for (const h of ordered) {
+        if (!byRow.has(h.row)) byRow.set(h.row, []);
+        byRow.get(h.row).push(h);
+      }
+      for (const rowList of byRow.values()) {
+        const pts = rowList.map((h) => `${tx.toX(h.x).toFixed(1)},${tx.toY(h.y).toFixed(1)}`).join(' ');
+        parts.push(`<polyline points="${pts}" fill="none" stroke="#8b5cf6" stroke-opacity="0.45" stroke-width="1.4" stroke-dasharray="3 2" />`);
+      }
+    } else {
+      const pts = ordered.map((h) => `${tx.toX(h.x).toFixed(1)},${tx.toY(h.y).toFixed(1)}`).join(' ');
+      parts.push(`<polyline points="${pts}" fill="none" stroke="#8b5cf6" stroke-opacity="0.48" stroke-width="1.5" stroke-dasharray="3 2" />`);
+    }
+  }
+
   parts.push(
-    `<text x="${wx0.toFixed(1)}" y="${(wyTop - 12).toFixed(1)}" fill="${labelColor}" font-size="11" font-family="IBM Plex Mono, monospace">${layout.presetKey} (${layout.widthFt}×${layout.heightFt} ft) · ${layout.holds.length} holds</text>`
+    `<text x="${wx0.toFixed(1)}" y="${(wyTop - 12).toFixed(1)}" fill="${labelColor}" font-size="11" font-family="IBM Plex Mono, monospace">${layout.name} · ${layout.widthFt}×${layout.heightFt} ft · ${layout.rows}×${layout.columns} Grid</text>`
   );
 
   const holdR = Math.max(6.5, Math.min(13.5, tx.toLen((layout.pitchMm || 172.72) * 0.25)));
@@ -289,7 +325,11 @@ export function renderWallSvg(svgEl, state, transport) {
       })
     );
 
-    if (vis.routeRole === 'S' || vis.routeRole === 'F') {
+    if (state.canvas.showLedOrder) {
+      parts.push(
+        `<text x="${cx.toFixed(1)}" y="${(cy + 3).toFixed(1)}" text-anchor="middle" fill="${isDark ? '#f4f4f6' : '#09090b'}" font-size="${Math.max(6.5, Math.round(holdR * 0.65))}" font-family="IBM Plex Mono, monospace" font-weight="600" pointer-events="none">${h.ledAddress}</text>`
+      );
+    } else if (vis.routeRole === 'S' || vis.routeRole === 'F') {
       parts.push(
         `<text x="${cx.toFixed(1)}" y="${(cy + 3).toFixed(1)}" text-anchor="middle" fill="#09090b" font-size="${Math.max(7.5, Math.round(holdR * 0.72))}" font-family="IBM Plex Mono, monospace" font-weight="700" pointer-events="none">${vis.routeRole}</text>`
       );
@@ -338,7 +378,7 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
     return { x: transformed.x, y: transformed.y };
   };
 
-  let mode = null; // 'marquee' | 'pan' | 'brush' | 'hold_click'
+  let mode = null;
   let startSvg = { x: 0, y: 0 };
   let panStart = { x: 0, y: 0, panX: 0, panY: 0 };
   let marqueeMoved = false;

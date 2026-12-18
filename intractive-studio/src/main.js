@@ -1,13 +1,13 @@
 /**
- * Intractive Studio — Clean Entrypoint.
+ * Intractive Studio — Entrypoint.
  */
 
-import { StudioTransport } from './engine/transport.js?v=4';
-import { SharedPlaybackEngine } from './engine/playback.js?v=4';
-import { createStudioStore } from './state/store.js?v=4';
-import { renderExplorer } from './ui/explorer.js?v=4';
-import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=4';
-import { renderInspector } from './ui/inspector.js?v=4';
+import { StudioTransport } from './engine/transport.js?v=5';
+import { SharedPlaybackEngine } from './engine/playback.js?v=5';
+import { createStudioStore } from './state/store.js?v=5';
+import { renderExplorer } from './ui/explorer.js?v=5';
+import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=5';
+import { renderInspector } from './ui/inspector.js?v=5';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);
@@ -18,6 +18,7 @@ const gridEl = document.getElementById('studio-grid');
 const explorerEl = document.getElementById('explorer-sidebar');
 const canvasWrapEl = document.getElementById('center-canvas-wrap');
 const inspectorEl = document.getElementById('inspector-sidebar');
+const hdrGridBadgeEl = document.getElementById('hdr-grid-badge');
 const footerLeftEl = document.getElementById('footer-left-status');
 const footerRightEl = document.getElementById('footer-right-status');
 const themeBtnEl = document.getElementById('hdr-btn-theme');
@@ -36,8 +37,14 @@ function updateHeaderAndStatus(state) {
     b.classList.toggle('is-active', b.dataset.viewMode === state.viewMode);
   });
 
+  const l = state.activeLayout;
+  const totalLeds = l.totalLeds || l.holds.length * (l.ledsPerHold || 1);
+  if (hdrGridBadgeEl) {
+    hdrGridBadgeEl.textContent = `${l.presetKey} · ${l.rows}×${l.columns} · ${totalLeds} LEDs`;
+  }
+
   if (footerLeftEl) {
-    footerLeftEl.textContent = `${state.activeLayout.presetKey} (${state.activeLayout.widthFt}×${state.activeLayout.heightFt} ft) · ${state.activeLayout.holds.length} holds`;
+    footerLeftEl.textContent = `${l.name} · ${l.holds.length} holds · ${totalLeds} LEDs · ${l.wiringMode === 'parallel' ? 'Parallel Rows' : 'Series Col ↑↓'}`;
   }
   if (footerRightEl) {
     footerRightEl.textContent = state.viewMode === 'simulate' ? `Game: ${state.activeGame?.name || 'Ready'}` : `Route: ${state.activeRoute?.name || 'None'}`;
@@ -75,6 +82,11 @@ transport.subscribe(() => {
     updateHeaderAndStatus(state);
     const svgEl = canvasWrapEl.querySelector('#studio-wall-svg');
     updateCanvasLedStatesInPlace(svgEl, state, transport);
+    const simCell = canvasWrapEl.querySelector('#tel-sim-status');
+    if (simCell) {
+      const vSnap = transport.virtualEsp.getStatusSnapshot();
+      simCell.textContent = `TX ${vSnap.commandCount} · Lit ${vSnap.activeLedCount}`;
+    }
   });
 });
 
@@ -106,6 +118,7 @@ if (titleInputEl) {
 
 document.getElementById('btn-toggle-left')?.addEventListener('click', () => actions.toggleLeftSidebar());
 document.getElementById('hdr-btn-theme')?.addEventListener('click', () => actions.toggleTheme());
+document.getElementById('hdr-btn-export')?.addEventListener('click', () => actions.setViewMode('export'));
 
 document.querySelectorAll('[data-view-mode]').forEach((b) => {
   b.addEventListener('click', () => actions.setViewMode(b.dataset.viewMode));

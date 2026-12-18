@@ -1,13 +1,18 @@
 /**
- * Intractive Studio — Focused Core Store (Routes, Patterns, Games, AI Assistant, Undo/Redo & Persistence).
+ * Intractive Studio — Focused Store with Global Grid (S/M/L/Custom), LED Wiring Config,
+ * Routes, Patterns, Games, AI Assistant, Undo/Redo & Persistence.
  */
 
-import { CONTROLLER_PROFILES, DEFAULT_GAMES } from '../engine/constants.js?v=4';
-import { createDefaultWallLayouts } from '../engine/layouts.js?v=4';
-import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=4';
-import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=4';
+import { CONTROLLER_PROFILES, DEFAULT_GAMES } from '../engine/constants.js?v=5';
+import {
+  buildLayoutForGrid,
+  importFromPurplePrintStorage,
+  remapLayoutLedAddresses
+} from '../engine/layouts.js?v=5';
+import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=5';
+import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=5';
 
-const STORAGE_KEY = 'climbfit_intractive_studio_v2';
+const STORAGE_KEY = 'climbfit_intractive_studio_v3';
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -22,13 +27,51 @@ export function createStudioStore(transport) {
     saved = null;
   }
 
-  const defaultLayouts = createDefaultWallLayouts();
-  const initialLayouts = defaultLayouts;
-  const activeLayoutId = initialLayouts.some((l) => l.id === saved?.activeLayoutId)
-    ? saved.activeLayoutId
-    : initialLayouts[1]?.id || initialLayouts[0].id;
+  const initialGridConfig = {
+    presetKey: 'M',
+    widthFt: 12,
+    heightFt: 12,
+    gridMode: 'auto', // 'auto' | 'custom'
+    customGridCols: 12,
+    customGridRows: 19,
+    wiringMode: 'series', // 'series' | 'parallel'
+    ledsPerHold: 1,
+    ...(saved?.gridConfig || {})
+  };
 
-  const initialLayoutObj = initialLayouts.find((l) => l.id === activeLayoutId) || initialLayouts[0];
+  const buildInitialLayouts = () => [
+    buildLayoutForGrid({
+      presetKey: 'S',
+      wiringMode: initialGridConfig.wiringMode,
+      ledsPerHold: initialGridConfig.ledsPerHold
+    }),
+    buildLayoutForGrid({
+      presetKey: 'M',
+      wiringMode: initialGridConfig.wiringMode,
+      ledsPerHold: initialGridConfig.ledsPerHold
+    }),
+    buildLayoutForGrid({
+      presetKey: 'L',
+      wiringMode: initialGridConfig.wiringMode,
+      ledsPerHold: initialGridConfig.ledsPerHold
+    }),
+    buildLayoutForGrid({
+      presetKey: 'CUSTOM',
+      widthFt: initialGridConfig.widthFt,
+      heightFt: initialGridConfig.heightFt,
+      gridMode: initialGridConfig.gridMode,
+      customGridCols: initialGridConfig.customGridCols,
+      customGridRows: initialGridConfig.customGridRows,
+      wiringMode: initialGridConfig.wiringMode,
+      ledsPerHold: initialGridConfig.ledsPerHold
+    })
+  ];
+
+  const initialLayouts = buildInitialLayouts();
+  const activeLayoutId =
+    initialLayouts.find((l) => l.presetKey === initialGridConfig.presetKey)?.id || initialLayouts[1].id;
+  const initialLayoutObj = initialLayouts.find((l) => l.id === activeLayoutId) || initialLayouts[1];
+
   const defaultRoute = instantiateRouteTemplate(ROUTE_TEMPLATES[0], initialLayoutObj);
   defaultRoute.id = 'route_starter_01';
   defaultRoute.name = 'Starter Route 01';
@@ -53,6 +96,7 @@ export function createStudioStore(transport) {
       ...(saved?.expandedFolders || {})
     },
 
+    gridConfig: initialGridConfig,
     layouts: initialLayouts,
     activeLayoutId,
     routes: initialRoutes,
@@ -90,6 +134,7 @@ export function createStudioStore(transport) {
     canvas: {
       showGrid: saved?.canvas?.showGrid !== false,
       showHoldIds: Boolean(saved?.canvas?.showHoldIds),
+      showLedOrder: Boolean(saved?.canvas?.showLedOrder),
       zoom: 1,
       panX: 0,
       panY: 0
@@ -108,12 +153,14 @@ export function createStudioStore(transport) {
 
   function snapshot() {
     return deepClone({
+      gridConfig: state.gridConfig,
+      layouts: state.layouts,
+      activeLayoutId: state.activeLayoutId,
       routes: state.routes,
       activeRouteId: state.activeRouteId,
       games: state.games,
       activeGameId: state.activeGameId,
-      selectedHoldIds: state.selectedHoldIds,
-      layouts: state.layouts
+      selectedHoldIds: state.selectedHoldIds
     });
   }
 
@@ -133,7 +180,7 @@ export function createStudioStore(transport) {
           viewMode: state.viewMode,
           activeStudioSection: state.activeStudioSection,
           expandedFolders: state.expandedFolders,
-          activeLayoutId: state.activeLayoutId,
+          gridConfig: state.gridConfig,
           routes: state.routes,
           activeRouteId: state.activeRouteId,
           patternCategory: state.patternCategory,
@@ -145,7 +192,8 @@ export function createStudioStore(transport) {
           aiDockOpen: state.aiDockOpen,
           canvas: {
             showGrid: state.canvas.showGrid,
-            showHoldIds: state.canvas.showHoldIds
+            showHoldIds: state.canvas.showHoldIds,
+            showLedOrder: state.canvas.showLedOrder
           },
           leftSidebarCollapsed: state.leftSidebarCollapsed
         })
@@ -279,16 +327,80 @@ export function createStudioStore(transport) {
       await syncSelectedHoldsToTransport(changed);
     },
 
-    async switchLayout(layoutId) {
-      const target = state.layouts.find((l) => l.id === layoutId);
-      if (!target) return;
-      state.activeLayoutId = target.id;
+    // ---- Global Grid Selector (S, M, L, CUSTOM) & LED Config ----
+    async setGlobalGridConfig(patch) {
+      pushUndo();
+      const next = { ...state.gridConfig, ...patch };
+      state.gridConfig = next;
+
+      // Rebuild target layout cleanly from Purple-Print blueprint calculator
+      const rebuilt = buildLayoutForGrid({
+        presetKey: next.presetKey,
+        widthFt: next.widthFt,
+        heightFt: next.heightFt,
+        gridMode: next.presetKey === 'CUSTOM' ? next.gridMode : 'auto',
+        customGridCols: next.customGridCols,
+        customGridRows: next.customGridRows,
+        wiringMode: next.wiringMode,
+        ledsPerHold: next.ledsPerHold
+      });
+
+      const idx = state.layouts.findIndex((l) => l.id === rebuilt.id);
+      if (idx >= 0) state.layouts[idx] = rebuilt;
+      else state.layouts.push(rebuilt);
+
+      state.activeLayoutId = rebuilt.id;
       state.selectedHoldIds = [];
       state.canvas.zoom = 1;
       state.canvas.panX = 0;
       state.canvas.panY = 0;
       notify();
-      await transport.syncLayoutToController(target, state.hardware);
+      await transport.syncLayoutToController(rebuilt, state.hardware);
+    },
+
+    async updateLedConfig({ wiringMode, ledsPerHold }) {
+      pushUndo();
+      const nextWiring = wiringMode || state.gridConfig.wiringMode || 'series';
+      const nextChannels = Math.max(1, Math.min(6, Number(ledsPerHold ?? state.gridConfig.ledsPerHold ?? 1) || 1));
+      state.gridConfig = {
+        ...state.gridConfig,
+        wiringMode: nextWiring,
+        ledsPerHold: nextChannels
+      };
+      state.layouts = state.layouts.map((l) => remapLayoutLedAddresses(l, nextWiring, nextChannels));
+      notify();
+      await transport.syncLayoutToController(getActiveLayout(), state.hardware);
+    },
+
+    async syncFromPurplePrint() {
+      const imported = importFromPurplePrintStorage();
+      if (!imported) return false;
+      pushUndo();
+      state.gridConfig = {
+        ...state.gridConfig,
+        presetKey: imported.presetKey,
+        widthFt: imported.widthFt,
+        heightFt: imported.heightFt,
+        gridMode: imported.gridMode || 'auto',
+        customGridCols: imported.columns,
+        customGridRows: imported.rows,
+        wiringMode: imported.wiringMode,
+        ledsPerHold: imported.ledsPerHold
+      };
+      const idx = state.layouts.findIndex((l) => l.id === imported.id);
+      if (idx >= 0) state.layouts[idx] = imported;
+      else state.layouts.push(imported);
+      state.activeLayoutId = imported.id;
+      state.selectedHoldIds = [];
+      notify();
+      await transport.syncLayoutToController(imported, state.hardware);
+      return true;
+    },
+
+    async switchLayout(layoutId) {
+      const target = state.layouts.find((l) => l.id === layoutId);
+      if (!target) return;
+      await this.setGlobalGridConfig({ presetKey: target.presetKey });
     },
 
     // ---- Routes ----
@@ -570,7 +682,7 @@ export function createStudioStore(transport) {
       notify();
     },
 
-    // ---- Basic Hardware Export Settings ----
+    // ---- Hardware Export Config ----
     updateHardware(patch) {
       const next = { ...state.hardware, ...patch };
       if (patch.controller) {

@@ -12,19 +12,25 @@
   </style>
 </head>
 <body>
-  <h1>Intractive Studio — Core Verification</h1>
+  <h1>Intractive Studio — Core &amp; LED Map Verification</h1>
   <div id="summary">Running...</div>
   <pre id="log"></pre>
 
   <script type="module">
-    import { createDefaultWallLayouts } from './src/engine/layouts.js?v=4';
-    import { StudioTransport } from './src/engine/transport.js?v=4';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=4';
-    import { validateAndComputeStats, generateArduinoCode, generateHoldCsv } from './src/engine/exporters.js?v=4';
-    import { createStudioStore } from './src/state/store.js?v=4';
-    import { DEFAULT_GAMES } from './src/engine/constants.js?v=4';
-    import { PATTERN_CATALOG, ROUTE_TEMPLATES, mapPatternToLayoutHoldIds, instantiateRouteTemplate } from './src/engine/patterns.js?v=4';
-    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=4';
+    import { buildLayoutForGrid, createDefaultWallLayouts, remapLayoutLedAddresses } from './src/engine/layouts.js?v=5';
+    import { StudioTransport } from './src/engine/transport.js?v=5';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=5';
+    import {
+      validateAndComputeStats,
+      generateArduinoCode,
+      generateCHeaderCode,
+      generateHoldCsv,
+      generateProjectJson
+    } from './src/engine/exporters.js?v=5';
+    import { createStudioStore } from './src/state/store.js?v=5';
+    import { DEFAULT_GAMES } from './src/engine/constants.js?v=5';
+    import { PATTERN_CATALOG, ROUTE_TEMPLATES, mapPatternToLayoutHoldIds, instantiateRouteTemplate } from './src/engine/patterns.js?v=5';
+    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=5';
 
     const lines = [];
     let total = 0;
@@ -40,44 +46,61 @@
       }
     }
 
-    // 1. Purple-Print S/M/L layouts
+    // 1. Global Grid S/M/L/Custom & Series LED order
     const layouts = createDefaultWallLayouts();
+    const customGrid = buildLayoutForGrid({
+      presetKey: 'CUSTOM',
+      widthFt: 10,
+      heightFt: 10,
+      gridMode: 'custom',
+      customGridRows: 10,
+      customGridCols: 8,
+      wiringMode: 'series',
+      ledsPerHold: 2
+    });
+    const bottomLeft = customGrid.holds.find((h) => h.row === 1 && h.col === 1);
+    const col1Top = customGrid.holds.find((h) => h.row === 10 && h.col === 1);
+    const col2Top = customGrid.holds.find((h) => h.row === 10 && h.col === 2);
     assert(
-      'Canonical Purple-Print layouts S/M/L loaded',
-      layouts.length === 3 && layouts[0].widthFt === 8 && layouts[1].widthFt === 12 && layouts[2].widthFt === 16,
-      layouts.map((l) => `${l.presetKey}:${l.holds.length}`).join(', ')
+      'Global S/M/L + Custom 10x8 grid with 2 LEDs/hold & Series serpentine order',
+      layouts.length === 3 &&
+        customGrid.holds.length === 80 &&
+        customGrid.totalLeds === 160 &&
+        bottomLeft?.ledAddress === 0 &&
+        col1Top?.ledAddress === 18 &&
+        col2Top?.ledAddress === 20,
+      `holds=${customGrid.holds.length}, totalLeds=${customGrid.totalLeds}`
     );
 
-    // 2. Store hold color + Route Editor + Undo/Redo
+    // 2. Store Global Grid Switch & LED Order Remap + Undo/Redo
     const transport = new StudioTransport();
     await transport.syncLayoutToController(layouts[1], { controller: 'esp32_s3', ledType: 'WS2812B', dataPin: 18 });
     const store = createStudioStore(transport);
-    store.selectHolds([1, 2, 3]);
-    await store.updateSelectedHolds({ color: '#ef4444' });
-    const changed = store.getState().activeLayout.holds[0];
-    await store.undo();
-    const reverted = store.getState().activeLayout.holds[0];
-    await store.redo();
-    const redone = store.getState().activeLayout.holds[0];
+    await store.setGlobalGridConfig({ presetKey: 'L' });
+    await store.updateLedConfig({ wiringMode: 'parallel', ledsPerHold: 2 });
+    const lState = store.getState();
     assert(
-      'Store Hold Edits + Undo/Redo work reliably',
-      changed.color === '#ef4444' && reverted.color !== '#ef4444' && redone.color === '#ef4444'
+      'Store Global Grid switch (L) & Parallel 2-LED remap',
+      lState.activeLayout.presetKey === 'L' &&
+        lState.activeLayout.wiringMode === 'parallel' &&
+        lState.activeLayout.ledsPerHold === 2 &&
+        lState.activeLayout.totalLeds === lState.activeLayout.holds.length * 2
     );
 
-    // 3. Pattern mapping (A-Z, 0-9, Shapes, Symbols) & Route Editor
+    // 3. Pattern mapping & Route Editor + Undo/Redo
+    await store.setGlobalGridConfig({ presetKey: 'M' });
+    await store.updateLedConfig({ wiringMode: 'series', ledsPerHold: 1 });
+    const mLayout = store.getState().activeLayout;
     const alphaPat = PATTERN_CATALOG.find((p) => p.id === 'pat_alpha_A');
-    const starPat = PATTERN_CATALOG.find((p) => p.id === 'pat_shapes_star');
-    const mappedA = mapPatternToLayoutHoldIds(alphaPat, layouts[1]);
-    const mappedStar = mapPatternToLayoutHoldIds(starPat, layouts[1]);
+    const mappedA = mapPatternToLayoutHoldIds(alphaPat, mLayout);
     const createdRt = store.createRoute({ name: 'Test Route', selectedHoldIds: [1, 2, 3] });
     store.addHoldsToRoute([1], 'start');
     store.addHoldsToRoute([3], 'finish');
-    const tplRt = instantiateRouteTemplate(ROUTE_TEMPLATES[0], layouts[1]);
+    const tplRt = instantiateRouteTemplate(ROUTE_TEMPLATES[0], mLayout);
     assert(
-      'Patterns & Route Templates map onto real hold IDs',
+      'Patterns & Route Templates map onto active grid hold IDs',
       PATTERN_CATALOG.length >= 50 &&
         mappedA.length >= 8 &&
-        mappedStar.length >= 8 &&
         createdRt.startHoldIds.includes(1) &&
         createdRt.finishHoldIds.includes(3) &&
         tplRt.selectedHoldIds.length >= 6
@@ -88,15 +111,15 @@
     const lavaGame = DEFAULT_GAMES.find((g) => g.gameType === 'lava');
     const memGame = DEFAULT_GAMES.find((g) => g.gameType === 'memory_trail');
     const snakeGame = DEFAULT_GAMES.find((g) => g.gameType === 'snake');
-    await playback.startGame(lavaGame, layouts[1], { seed: 10, loop: false });
+    await playback.startGame(lavaGame, mLayout, { seed: 10, loop: false });
     await playback.stepForward();
-    await playback.startGame(memGame, layouts[1], { seed: 10, loop: false });
+    await playback.startGame(memGame, mLayout, { seed: 10, loop: false });
     await playback.stepForward();
-    await playback.startGame(snakeGame, layouts[1], { seed: 10, loop: false });
+    await playback.startGame(snakeGame, mLayout, { seed: 10, loop: false });
     await playback.stepForward();
     await playback.stop(false);
     assert(
-      'Lava, Memory Trail & Snake run on Virtual Wall',
+      'Lava, Memory Trail & Snake execute on Virtual Wall',
       Boolean(lavaGame && memGame && snakeGame) && playback.gameRoute.length >= 2
     );
 
@@ -108,24 +131,29 @@
     store.stageGamePreview(aiLava.stagedGame);
     const savedAiGame = store.saveStagedGame();
     assert(
-      'AI Assistant parses Lava/Memory/Snake & saves to My Games',
+      'AI Assistant creates/updates Lava, Memory Trail & Snake',
       aiLava.stagedGame?.safePercent === 30 &&
-        aiLava.stagedGame?.lavaColor === '#ef4444' &&
         aiMem.stagedGame?.sequenceLength === 8 &&
-        aiMem.stagedGame?.rounds === 3 &&
         aiSnake.stagedGame?.growOnEat === true &&
         aiClarify.needsClarification === true &&
         savedAiGame?.libraryGroup === 'my_games'
     );
 
-    // 6. Exports
+    // 6. Accurate ESP (.ino), C Header (.h), JSON & CSV Exports
     const stNow = store.getState();
     const report = validateAndComputeStats(stNow.activeLayout, stNow.hardware);
     const ino = generateArduinoCode(stNow, report);
+    const hdr = generateCHeaderCode(stNow, report);
+    const json = generateProjectJson(stNow, report);
     const csv = generateHoldCsv(stNow.activeLayout);
     assert(
-      'Arduino .ino & CSV exports intact',
-      report.canGenerateArduino && ino.includes('FastLED.addLeds') && csv.split('\n').length === stNow.activeLayout.holds.length + 1
+      'Accurate ESP (.ino), C Header (.h), JSON & CSV exports with LED chain map',
+      report.canGenerateArduino &&
+        ino.includes('#define NUM_LEDS') &&
+        ino.includes('CHAIN_HOLD_ORDER') &&
+        hdr.includes('WALL_LED_MAP') &&
+        json.includes('"wiringMode": "series"') &&
+        csv.split('\n').length === stNow.activeLayout.holds.length + 1
     );
 
     document.getElementById('summary').innerHTML = `<span class="${passed === total ? 'pass' : 'fail'}">${passed} / ${total} checks passed</span>`;

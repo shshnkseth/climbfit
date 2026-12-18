@@ -1,7 +1,7 @@
 /**
- * Wall Layout & Hold Mapping Engine for Intractive Studio.
- * Integrates directly with Purple-Print's shared geometry engine so layouts 01/02/03
- * preserve exact wall dimensions, coordinates, and LED serpentine/parallel addressing.
+ * Wall Layout & LED Mapping Engine for Intractive Studio.
+ * Integrates directly with Purple-Print's shared geometry engine so S, M, L, and Custom
+ * grids preserve exact physical hold coordinates and series/parallel LED order.
  */
 
 import { calculateBlueprint } from '../../../purple-print/src/engine/calculator.js?v=25';
@@ -9,26 +9,17 @@ import { WALL_SIZE_PRESETS } from '../../../purple-print/src/engine/constants.js
 
 const DEFAULT_HOLD_COLOR = '#27272e';
 
-function assignDefaultHoldShape(row, totalRows) {
-  if (row <= 2) return 'large_circle';
-  if (row >= totalRows - 1) return 'jug' === 'jug' ? 'circle' : 'square';
-  return 'circle';
-}
-
-function assignDefaultHoldType(row, col, totalRows) {
-  if (row === 1) return 'foot';
-  if (row === totalRows) return 'jug';
-  return (row + col) % 3 === 0 ? 'crimp' : (row + col) % 2 === 0 ? 'pinch' : 'sloper';
-}
-
 /**
  * Build an Intractive Studio WallLayout directly from a Purple-Print blueprint calculation.
  */
-export function buildLayoutFromPurplePrint(blueprint, { id, name, sourceLabel, wiringMode = 'series', ledsPerHold = 1 }) {
+export function buildLayoutFromPurplePrint(
+  blueprint,
+  { id, name, sourceLabel, wiringMode = 'series', ledsPerHold = 1, gridMode = 'auto' }
+) {
   const { spec, drillingGrid, ledLayout } = blueprint;
   const pitchMm = spec.gridPitchXMm || 172.72;
+  const channels = Math.max(1, Number(ledsPerHold) || 1);
 
-  // Build ordered LED index lookup from Purple-Print ledLayout
   const ledIndexByCoord = new Map();
   const sourceNodes =
     wiringMode === 'parallel'
@@ -50,7 +41,6 @@ export function buildLayoutFromPurplePrint(blueprint, { id, name, sourceLabel, w
   const holds = allHoles.map((h, idx) => {
     const coordKey = `${h.x.toFixed(1)}_${h.y.toFixed(1)}`;
     const ledAddr = ledIndexByCoord.has(coordKey) ? ledIndexByCoord.get(coordKey) : idx;
-    const channels = Math.max(1, Number(ledsPerHold) || 1);
     return {
       id: idx + 1,
       row: h.row,
@@ -58,16 +48,12 @@ export function buildLayoutFromPurplePrint(blueprint, { id, name, sourceLabel, w
       x: h.x,
       y: h.y,
       isKicker: Boolean(h.isKicker),
-      physicalShape: assignDefaultHoldShape(h.row, drillingGrid.actualRows),
-      lightShape: 'circle',
-      holdType: assignDefaultHoldType(h.row, h.col, drillingGrid.actualRows),
+      physicalShape: 'circle',
       color: DEFAULT_HOLD_COLOR,
       brightness: 80,
       ledAddress: ledAddr * channels,
       ledChannels: channels,
-      enabled: true,
-      animationId: null,
-      gameId: null
+      enabled: true
     };
   });
 
@@ -75,8 +61,9 @@ export function buildLayoutFromPurplePrint(blueprint, { id, name, sourceLabel, w
     id,
     name,
     sourceLabel,
-    presetKey: spec.sizePreset,
+    presetKey: spec.useCustomDimensions ? 'CUSTOM' : spec.sizePreset,
     useCustomDimensions: Boolean(spec.useCustomDimensions),
+    gridMode: gridMode || spec.gridMode || 'auto',
     frameConfig: spec.frameConfig,
     angleDeg: spec.angleDeg,
     includeKicker: Boolean(spec.includeKicker),
@@ -89,49 +76,18 @@ export function buildLayoutFromPurplePrint(blueprint, { id, name, sourceLabel, w
     columns: drillingGrid.actualCols,
     pitchMm,
     wiringMode,
+    ledsPerHold: channels,
+    totalLeds: holds.length * channels,
     panelLayout: blueprint.panelLayout,
     holds
   };
 }
 
 /**
- * Create the 3 canonical layouts straight from Purple-Print S / M / L presets.
+ * Create a WallLayout for S, M, L, or CUSTOM with exact LED wiring order & LEDs per hold.
  */
-export function createDefaultWallLayouts() {
-  return [
-    buildLayoutFromPurplePrint(
-      calculateBlueprint({ sizePreset: 'S', frameConfig: 'modular', angleDeg: 20 }),
-      {
-        id: 'layout_01_s',
-        name: 'Layout 01 · Small (8×12)',
-        sourceLabel: `Purple-Print ${WALL_SIZE_PRESETS.S.nominalLabel}`
-      }
-    ),
-    buildLayoutFromPurplePrint(
-      calculateBlueprint({ sizePreset: 'M', frameConfig: 'modular', angleDeg: 20 }),
-      {
-        id: 'layout_02_m',
-        name: 'Layout 02 · Medium (12×12)',
-        sourceLabel: `Purple-Print ${WALL_SIZE_PRESETS.M.nominalLabel}`
-      }
-    ),
-    buildLayoutFromPurplePrint(
-      calculateBlueprint({ sizePreset: 'L', frameConfig: 'modular', angleDeg: 20 }),
-      {
-        id: 'layout_03_l',
-        name: 'Layout 03 · Large (16×12)',
-        sourceLabel: `Purple-Print ${WALL_SIZE_PRESETS.L.nominalLabel}`
-      }
-    )
-  ];
-}
-
-/**
- * Generate a custom layout using Purple-Print's shared geometry engine.
- */
-export function createCustomLayout({
-  id,
-  name,
+export function buildLayoutForGrid({
+  presetKey = 'M',
   widthFt = 12,
   heightFt = 12,
   includeKicker = false,
@@ -140,30 +96,60 @@ export function createCustomLayout({
   gridMode = 'auto',
   customGridCols = 12,
   customGridRows = 19,
-  ledsPerHole = 1
-}) {
+  ledsPerHold = 1
+} = {}) {
+  const isCustom = presetKey === 'CUSTOM';
+  const preset = WALL_SIZE_PRESETS[presetKey] || WALL_SIZE_PRESETS.M;
+  const effectiveW = isCustom ? Number(widthFt) || 12 : preset.widthFt;
+  const effectiveH = isCustom ? Number(heightFt) || 12 : preset.heightFt;
+
   const bp = calculateBlueprint({
-    sizePreset: 'M',
+    sizePreset: isCustom ? 'M' : presetKey,
     frameConfig: 'modular',
     angleDeg,
     includeKicker,
     ledWiringMode: wiringMode,
-    useCustomDimensions: true,
+    useCustomDimensions: isCustom,
     advanced: {
-      widthFt,
-      heightFt,
+      widthFt: effectiveW,
+      heightFt: effectiveH,
       gridMode,
-      customGridCols,
-      customGridRows,
-      ledsPerHole
+      customGridCols: Math.max(2, Math.min(48, Number(customGridCols) || 12)),
+      customGridRows: Math.max(2, Math.min(40, Number(customGridRows) || 19)),
+      ledsPerHole: Math.max(1, Math.min(6, Number(ledsPerHold) || 1))
     }
   });
+
+  const label = isCustom
+    ? `Custom (${bp.spec.widthFt}×${bp.spec.heightFt} ft)`
+    : `${presetKey} · ${preset.nominalLabel}`;
+
   return buildLayoutFromPurplePrint(bp, {
-    id: id || `layout_${Date.now()}`,
-    name: name || `Custom ${widthFt}×${heightFt} ft`,
-    sourceLabel: `Custom ${widthFt}×${heightFt} ft`,
+    id: isCustom ? 'layout_custom' : `layout_${presetKey.toLowerCase()}`,
+    name: label,
+    sourceLabel: `Purple-Print ${label}`,
     wiringMode,
-    ledsPerHold
+    ledsPerHold,
+    gridMode
+  });
+}
+
+/**
+ * Create the 3 canonical S/M/L layouts from Purple-Print.
+ */
+export function createDefaultWallLayouts() {
+  return [
+    buildLayoutForGrid({ presetKey: 'S' }),
+    buildLayoutForGrid({ presetKey: 'M' }),
+    buildLayoutForGrid({ presetKey: 'L' })
+  ];
+}
+
+export function createCustomLayout(opts = {}) {
+  return buildLayoutForGrid({
+    presetKey: 'CUSTOM',
+    ...opts,
+    ledsPerHold: opts.ledsPerHold ?? opts.ledsPerHole ?? 1
   });
 }
 
@@ -177,11 +163,12 @@ export function importFromPurplePrintStorage() {
     const cfg = JSON.parse(raw);
     const bp = calculateBlueprint(cfg);
     return buildLayoutFromPurplePrint(bp, {
-      id: `layout_pp_${Date.now()}`,
-      name: `Imported Purple-Print (${bp.spec.sizePreset} ${bp.spec.widthFt}×${bp.spec.heightFt})`,
+      id: bp.spec.useCustomDimensions ? 'layout_custom' : `layout_${bp.spec.sizePreset.toLowerCase()}`,
+      name: `${bp.spec.sizePreset} (${bp.spec.widthFt}×${bp.spec.heightFt} ft)`,
       sourceLabel: 'Purple-Print Active Config',
       wiringMode: cfg.ledWiringMode === 'parallel' ? 'parallel' : 'series',
-      ledsPerHold: cfg.advanced?.ledsPerHole || 1
+      ledsPerHold: cfg.advanced?.ledsPerHole || 1,
+      gridMode: cfg.advanced?.gridMode || 'auto'
     });
   } catch {
     return null;
@@ -189,12 +176,16 @@ export function importFromPurplePrintStorage() {
 }
 
 /**
- * Re-map LED addresses across a layout (Serpentine, Parallel Rows, or Row-Major) without moving holds.
+ * Re-map LED addresses & LEDs-per-hold across a layout (Series Col Serpentine or Parallel Rows)
+ * without moving holds or altering Hold IDs.
  */
-export function remapLayoutLedAddresses(layout, wiringMode = 'series') {
+export function remapLayoutLedAddresses(layout, wiringMode = 'series', ledsPerHold = null) {
+  const channels = Math.max(1, Number(ledsPerHold ?? layout.ledsPerHold ?? 1) || 1);
   const sorted = [...layout.holds];
+  const addrMap = new Map();
+
   if (wiringMode === 'series') {
-    // Group columns left->right, alternate bottom->top & top->bottom
+    // Column-by-column serpentine: LED 0 at bottom-left, col 1 goes up, col 2 goes down, etc.
     const cols = new Map();
     for (const h of sorted) {
       if (!cols.has(h.col)) cols.set(h.col, []);
@@ -202,33 +193,33 @@ export function remapLayoutLedAddresses(layout, wiringMode = 'series') {
     }
     const keys = Array.from(cols.keys()).sort((a, b) => a - b);
     let addrCursor = 0;
-    const addrMap = new Map();
     keys.forEach((ck, ci) => {
       const up = ci % 2 === 0;
       const list = cols.get(ck).slice().sort((a, b) => (up ? a.y - b.y : b.y - a.y));
       for (const h of list) {
         addrMap.set(h.id, addrCursor);
-        addrCursor += Math.max(1, h.ledChannels || 1);
+        addrCursor += channels;
       }
     });
-    return {
-      ...layout,
-      wiringMode,
-      holds: layout.holds.map((h) => ({ ...h, ledAddress: addrMap.get(h.id) ?? h.ledAddress }))
-    };
+  } else {
+    // Parallel rows: row bottom -> top, left -> right
+    const ordered = sorted.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
+    let addrCursor = 0;
+    for (const h of ordered) {
+      addrMap.set(h.id, addrCursor);
+      addrCursor += channels;
+    }
   }
 
-  // Row-major / parallel rows bottom -> top, left -> right
-  const ordered = sorted.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
-  let addrCursor = 0;
-  const addrMap = new Map();
-  for (const h of ordered) {
-    addrMap.set(h.id, addrCursor);
-    addrCursor += Math.max(1, h.ledChannels || 1);
-  }
   return {
     ...layout,
     wiringMode,
-    holds: layout.holds.map((h) => ({ ...h, ledAddress: addrMap.get(h.id) ?? h.ledAddress }))
+    ledsPerHold: channels,
+    totalLeds: layout.holds.length * channels,
+    holds: layout.holds.map((h) => ({
+      ...h,
+      ledChannels: channels,
+      ledAddress: addrMap.get(h.id) ?? h.ledAddress
+    }))
   };
 }

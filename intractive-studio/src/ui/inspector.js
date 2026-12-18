@@ -1,23 +1,18 @@
 /**
- * Right Sidebar — Clean Contextual Properties Panel.
- * Handles only 4 clear contexts:
- *  1) Selected Hold(s)
- *  2) Route Editor
- *  3) Patterns & Templates
- *  4) Games & Simulation (Lava, Memory Trail, Snake)
- *  5) Export (JSON, CSV, Arduino .ino)
+ * Right Sidebar — Selection, Contextual Controls & Global Code Export.
  */
 
-import { BASIC_SWATCHES, CONTROLLER_PROFILES, LED_CHIPSETS } from '../engine/constants.js?v=4';
+import { BASIC_SWATCHES, CONTROLLER_PROFILES, LED_CHIPSETS } from '../engine/constants.js?v=5';
 import {
   downloadTextFile,
   generateArduinoCode,
+  generateCHeaderCode,
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from '../engine/exporters.js?v=4';
-import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=4';
-import { ICONS } from './icons.js?v=4';
+} from '../engine/exporters.js?v=5';
+import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=5';
+import { ICONS } from './icons.js?v=5';
 
 export function renderInspector(container, state, actions, transport, playback) {
   const { activeLayout, selectedHoldIds, hardware } = state;
@@ -38,11 +33,13 @@ export function renderInspector(container, state, actions, transport, playback) 
 function renderSelectionInspector(holds, state) {
   const single = holds.length === 1;
   const h = holds[0];
+  const ledRange =
+    (h.ledChannels || 1) > 1 ? `LED #${h.ledAddress}..#${h.ledAddress + h.ledChannels - 1}` : `LED #${h.ledAddress}`;
   return `
     <div class="insp-header">
       <div>
         <div class="insp-title">${single ? `Hold #${h.id}` : `${holds.length} Holds Selected`}</div>
-        <div class="insp-sub mono">${single ? `Row ${h.row} · Col ${h.col}` : 'Bulk Edit'}</div>
+        <div class="insp-sub mono">${single ? `R${h.row} · C${h.col} · ${ledRange}` : 'Bulk Selection'}</div>
       </div>
       <button type="button" class="btn btn--ghost btn--xs" id="insp-clear-sel">Clear</button>
     </div>
@@ -92,7 +89,7 @@ function renderSectionInspector(state, validationReport, playback) {
       <div class="insp-header">
         <div>
           <div class="insp-title">Patterns &amp; Templates</div>
-          <div class="insp-sub">Highlight directly on wall holds</div>
+          <div class="insp-sub">Mapped to active ${activeLayout.rows}×${activeLayout.columns} holds</div>
         </div>
       </div>
 
@@ -252,42 +249,65 @@ function renderSectionInspector(state, validationReport, playback) {
   }
 
   if (sec === 'export' || state.viewMode === 'export') {
+    const chipset = LED_CHIPSETS.find((c) => c.id === hardware.ledType) || LED_CHIPSETS[0];
     const inoCode = generateArduinoCode(state, validationReport);
+    const { stats, controller } = validationReport;
     return `
       <div class="insp-header">
         <div>
-          <div class="insp-title">Export</div>
-          <div class="insp-sub mono">${activeLayout.presetKey} · ${validationReport.stats.totalHolds} holds · ${validationReport.stats.totalLeds} LEDs</div>
+          <div class="insp-title">Global Export</div>
+          <div class="insp-sub mono">${activeLayout.presetKey} · ${stats.rows}×${stats.columns} · ${stats.totalLeds} LEDs</div>
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="spec-list">
+          <div class="spec-row"><span>Holds / LEDs</span><span>${stats.totalHolds} / ${stats.totalLeds}</span></div>
+          <div class="spec-row"><span>LEDs per Hold</span><span>${stats.ledsPerHold}</span></div>
+          <div class="spec-row"><span>Wiring Order</span><span>${stats.wiringMode === 'parallel' ? 'Parallel Rows' : 'Series Col ↑↓'}</span></div>
         </div>
       </div>
 
       <div class="insp-section">
         <div class="field">
-          <label for="hw-controller">Controller</label>
+          <label for="hw-controller">ESP / Controller Board</label>
           <select id="hw-controller" class="select">
-            ${CONTROLLER_PROFILES.map((c) => `<option value="${c.id}" ${hardware.controller === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+            ${CONTROLLER_PROFILES.map((c) => `<option value="${c.id}" ${hardware.controller === c.id ? 'selected' : ''}>${c.label} (max ${c.maxLeds})</option>`).join('')}
           </select>
         </div>
         <div class="field-grid-2">
           <div class="field">
-            <label for="hw-chipset">LED Type</label>
+            <label for="hw-chipset">LED Chipset</label>
             <select id="hw-chipset" class="select">
               ${LED_CHIPSETS.map((l) => `<option value="${l.id}" ${hardware.ledType === l.id ? 'selected' : ''}>${l.label}</option>`).join('')}
             </select>
           </div>
           <div class="field">
-            <label for="hw-pin">Data Pin</label>
-            <input id="hw-pin" type="number" class="input input--mono" min="0" max="48" value="${hardware.dataPin}" />
+            <label for="hw-order">Color Order</label>
+            <select id="hw-order" class="select">
+              ${chipset.colorOrders.map((o) => `<option value="${o}" ${hardware.colorOrder === o ? 'selected' : ''}>${o}</option>`).join('')}
+            </select>
           </div>
         </div>
+        <div class="field-grid-2">
+          <div class="field"><label for="hw-pin">Data Pin</label><input id="hw-pin" type="number" class="input input--mono" min="0" max="48" value="${hardware.dataPin}" /></div>
+          <div class="field"><label for="hw-bright">Max Brightness %</label><input id="hw-bright" type="number" class="input input--mono" min="10" max="100" value="${hardware.brightnessLimit || 85}" /></div>
+        </div>
+        ${
+          !validationReport.canGenerateArduino
+            ? `<div class="insp-err">LED count (${stats.totalLeds}) exceeds ${controller.label} limit (${controller.maxLeds}) or invalid pin.</div>`
+            : ''
+        }
       </div>
 
       <div class="insp-section">
-        <div class="field-grid-3">
-          <button type="button" id="exp-dl-ino" class="btn btn--primary btn--xs" ${validationReport.canGenerateArduino ? '' : 'disabled'}>Arduino</button>
-          <button type="button" id="exp-dl-json" class="btn btn--ghost btn--xs">JSON</button>
-          <button type="button" id="exp-dl-csv" class="btn btn--ghost btn--xs">CSV</button>
+        <div class="field-grid-2">
+          <button type="button" id="exp-dl-ino" class="btn btn--primary btn--xs">ESP / Arduino (.ino)</button>
+          <button type="button" id="exp-dl-h" class="btn btn--ghost btn--xs">C Header (.h)</button>
+          <button type="button" id="exp-dl-json" class="btn btn--ghost btn--xs">Project JSON</button>
+          <button type="button" id="exp-dl-csv" class="btn btn--ghost btn--xs">LED Map CSV</button>
         </div>
+        <button type="button" id="exp-copy-ino" class="btn btn--ghost btn--xs" style="width:100%;justify-content:center;">${ICONS.copy()} Copy Sketch Code</button>
         <pre class="code-preview mono">${inoCode.replace(/</g, '&lt;')}</pre>
       </div>
     `;
@@ -328,7 +348,7 @@ function renderSectionInspector(state, validationReport, playback) {
           </div>
 
           <div class="insp-section">
-            <div class="insp-sub">Click holds or use <b>Brush</b> in top bar to add holds.</div>
+            <div class="insp-sub">Click holds or use <b>Brush</b> in center bar to add holds.</div>
             <button type="button" id="rt-open-lib" class="btn btn--ghost btn--xs">Patterns &amp; Templates</button>
             <div class="field-grid-3">
               <button type="button" id="rt-clear" class="btn btn--ghost btn--xs">Clear</button>
@@ -459,17 +479,31 @@ function wireInspectorEvents(container, state, actions, playback, validationRepo
     else actions.deleteGame(state.activeGame.id);
   });
 
-  // Export
+  // Global Export
   container.querySelector('#hw-controller')?.addEventListener('change', (e) => actions.updateHardware({ controller: e.target.value }));
   container.querySelector('#hw-chipset')?.addEventListener('change', (e) => actions.updateHardware({ ledType: e.target.value }));
+  container.querySelector('#hw-order')?.addEventListener('change', (e) => actions.updateHardware({ colorOrder: e.target.value }));
   container.querySelector('#hw-pin')?.addEventListener('change', (e) => actions.updateHardware({ dataPin: Number(e.target.value) }));
+  container.querySelector('#hw-bright')?.addEventListener('change', (e) => actions.updateHardware({ brightnessLimit: Number(e.target.value) }));
+
+  const slug = state.docTitle || 'intractive-studio';
   container.querySelector('#exp-dl-ino')?.addEventListener('click', () => {
-    downloadTextFile(generateArduinoCode(state, validationReport), `${state.docTitle || 'intractive-studio'}.ino`, 'text/plain;charset=utf-8');
+    downloadTextFile(generateArduinoCode(state, validationReport), `${slug}.ino`, 'text/plain;charset=utf-8');
+  });
+  container.querySelector('#exp-dl-h')?.addEventListener('click', () => {
+    downloadTextFile(generateCHeaderCode(state, validationReport), 'led_map.h', 'text/plain;charset=utf-8');
   });
   container.querySelector('#exp-dl-json')?.addEventListener('click', () => {
-    downloadTextFile(generateProjectJson(state), `${state.docTitle || 'intractive-studio'}.json`, 'application/json');
+    downloadTextFile(generateProjectJson(state, validationReport), `${slug}.json`, 'application/json');
   });
   container.querySelector('#exp-dl-csv')?.addEventListener('click', () => {
-    downloadTextFile(generateHoldCsv(state.activeLayout), `${state.docTitle || 'intractive-studio'}-holds.csv`, 'text/csv;charset=utf-8');
+    downloadTextFile(generateHoldCsv(state.activeLayout), `${slug}-led-map.csv`, 'text/csv;charset=utf-8');
+  });
+  container.querySelector('#exp-copy-ino')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(generateArduinoCode(state, validationReport));
+    } catch {
+      // ignore clipboard restrictions
+    }
   });
 }

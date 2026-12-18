@@ -1,6 +1,5 @@
 /**
  * Intractive Studio — Minimal Core Constants.
- * Basic palettes, controller options, and the 3 core preloaded games (Lava, Memory Trail, Snake).
  */
 
 export const PROTOCOL_VERSION = '1.0';
@@ -75,7 +74,8 @@ export const DEFAULT_GAMES = [
 
 export const CONTROLLER_PROFILES = [
   { id: 'esp32_s3', label: 'ESP32-S3', maxLeds: 1024, defaultPin: 18 },
-  { id: 'esp32_wroom', label: 'ESP32-WROOM', maxLeds: 600, defaultPin: 16 },
+  { id: 'esp32_wroom', label: 'ESP32-WROOM-32', maxLeds: 600, defaultPin: 16 },
+  { id: 'esp8266', label: 'ESP8266 NodeMCU', maxLeds: 400, defaultPin: 2 },
   { id: 'arduino_mega', label: 'Arduino Mega 2560', maxLeds: 800, defaultPin: 6 }
 ];
 

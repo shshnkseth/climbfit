@@ -1,40 +1,91 @@
 /**
- * Left Sidebar — Minimal Wall Switcher, Routes, Games & AI Assistant Dock.
+ * Left Sidebar — Global Grid Selector (S/M/L/Custom), LED Wiring Config,
+ * Navigation (Routes, Patterns, Games), and Integrated AI Assistant.
  */
 
-import { processAssistantPrompt } from '../engine/ai-assistant.js?v=4';
-import { ICONS } from './icons.js?v=4';
+import { processAssistantPrompt } from '../engine/ai-assistant.js?v=5';
+import { ICONS } from './icons.js?v=5';
 
 export function renderExplorer(container, state, actions, playback) {
-  const { expandedFolders, layouts, routes, games } = state;
+  const { expandedFolders, gridConfig, activeLayout, routes, games } = state;
 
   const preloadedGames = games.filter((g) => g.libraryGroup === 'preloaded');
   const myGames = games.filter((g) => !g.isPreloaded);
+  const isCustom = gridConfig.presetKey === 'CUSTOM';
 
   container.innerHTML = `
     <div class="explorer-scroll">
-      <!-- Wall Size Presets (S / M / L) -->
-      <div class="tree-group">
-        <div class="tree-folder-row" style="padding:2px 4px;">
-          <span class="tree-folder-title" style="padding:2px 4px;font-size:11px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Wall Size</span>
+      <!-- Global Grid Selector (S / M / L / Custom) & LED Wiring -->
+      <div class="tree-group grid-config-box">
+        <div class="tree-folder-row">
+          <span class="tree-folder-title" style="padding:2px 2px;font-size:10.5px;color:var(--text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Global Grid</span>
+          <span class="mono" style="font-size:10.5px;color:var(--accent-soft);">${activeLayout.rows}×${activeLayout.columns}</span>
         </div>
-        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);">
-          ${layouts
+
+        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);">
+          ${['S', 'M', 'L', 'CUSTOM']
             .map(
-              (l) => `
+              (key) => `
                 <button
                   type="button"
-                  class="unit-btn ${state.activeLayoutId === l.id ? 'is-active' : ''}"
-                  data-switch-layout="${l.id}"
-                  title="${l.name} (${l.holds.length} holds)"
-                >${l.presetKey} (${l.widthFt}×${l.heightFt})</button>
+                  class="unit-btn ${gridConfig.presetKey === key ? 'is-active' : ''}"
+                  data-grid-preset="${key}"
+                  title="${key === 'CUSTOM' ? 'Custom wall & grid dimensions' : `Preset ${key}`}"
+                >${key === 'CUSTOM' ? 'Custom' : key}</button>
               `
             )
             .join('')}
         </div>
+
+        ${
+          isCustom
+            ? `
+              <div class="grid-subpanel">
+                <div class="field-grid-2">
+                  <div class="field"><label for="cg-w">W (ft)</label><input id="cg-w" type="number" class="input input--mono" min="4" max="32" value="${gridConfig.widthFt}" /></div>
+                  <div class="field"><label for="cg-h">H (ft)</label><input id="cg-h" type="number" class="input input--mono" min="6" max="20" value="${gridConfig.heightFt}" /></div>
+                </div>
+                <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
+                  <button type="button" class="unit-btn ${gridConfig.gridMode === 'auto' ? 'is-active' : ''}" data-grid-mode="auto">Auto 6.8"</button>
+                  <button type="button" class="unit-btn ${gridConfig.gridMode === 'custom' ? 'is-active' : ''}" data-grid-mode="custom">Custom R×C</button>
+                </div>
+                ${
+                  gridConfig.gridMode === 'custom'
+                    ? `
+                      <div class="field-grid-2">
+                        <div class="field"><label for="cg-rows">Rows</label><input id="cg-rows" type="number" class="input input--mono" min="2" max="40" value="${gridConfig.customGridRows}" /></div>
+                        <div class="field"><label for="cg-cols">Cols</label><input id="cg-cols" type="number" class="input input--mono" min="2" max="48" value="${gridConfig.customGridCols}" /></div>
+                      </div>
+                    `
+                    : ''
+                }
+                <div class="field-grid-2">
+                  <button type="button" id="cg-apply-custom" class="btn btn--primary btn--xs" style="justify-content:center;">Apply Grid</button>
+                  <button type="button" id="cg-sync-pp" class="btn btn--ghost btn--xs" style="justify-content:center;" title="Import active Purple-Print wall">Sync PP</button>
+                </div>
+              </div>
+            `
+            : ''
+        }
+
+        <div class="field-grid-2" style="margin-top:4px;">
+          <div class="field">
+            <label for="cg-wiring">LED Order</label>
+            <select id="cg-wiring" class="select">
+              <option value="series" ${gridConfig.wiringMode !== 'parallel' ? 'selected' : ''}>Series ↑↓</option>
+              <option value="parallel" ${gridConfig.wiringMode === 'parallel' ? 'selected' : ''}>Parallel Rows</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cg-lph">LEDs / Hold</label>
+            <select id="cg-lph" class="select">
+              ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(gridConfig.ledsPerHold || 1) === n ? 'selected' : ''}>${n}</option>`).join('')}
+            </select>
+          </div>
+        </div>
       </div>
 
-      <!-- Studio Views -->
+      <!-- Studio Navigation -->
       <div class="tree-group">
         <div class="tree-children">
           <button
@@ -206,10 +257,41 @@ export function renderExplorer(container, state, actions, playback) {
     </div>
   `;
 
-  container.querySelectorAll('[data-switch-layout]').forEach((btn) => {
-    btn.addEventListener('click', () => actions.switchLayout(btn.dataset.switchLayout));
+  // Global Grid Selector bindings
+  container.querySelectorAll('[data-grid-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      actions.setGlobalGridConfig({ presetKey: btn.dataset.gridPreset });
+    });
   });
 
+  container.querySelectorAll('[data-grid-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      actions.setGlobalGridConfig({ gridMode: btn.dataset.gridMode });
+    });
+  });
+
+  container.querySelector('#cg-apply-custom')?.addEventListener('click', () => {
+    const widthFt = Number(container.querySelector('#cg-w')?.value || gridConfig.widthFt);
+    const heightFt = Number(container.querySelector('#cg-h')?.value || gridConfig.heightFt);
+    const customGridRows = Number(container.querySelector('#cg-rows')?.value || gridConfig.customGridRows);
+    const customGridCols = Number(container.querySelector('#cg-cols')?.value || gridConfig.customGridCols);
+    actions.setGlobalGridConfig({ presetKey: 'CUSTOM', widthFt, heightFt, customGridRows, customGridCols });
+  });
+
+  container.querySelector('#cg-sync-pp')?.addEventListener('click', async () => {
+    const ok = await actions.syncFromPurplePrint();
+    if (!ok) window.alert('No saved Purple-Print config found yet.');
+  });
+
+  container.querySelector('#cg-wiring')?.addEventListener('change', (e) => {
+    actions.updateLedConfig({ wiringMode: e.target.value });
+  });
+
+  container.querySelector('#cg-lph')?.addEventListener('change', (e) => {
+    actions.updateLedConfig({ ledsPerHold: Number(e.target.value) });
+  });
+
+  // Navigation & Tree bindings
   container.querySelectorAll('[data-open-sec]').forEach((btn) => {
     btn.addEventListener('click', () => actions.openSection(btn.dataset.openSec));
   });
