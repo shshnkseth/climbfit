@@ -210,6 +210,8 @@
   const composerTitleInput = document.getElementById('composer-title');
   const composerCircleSelect = document.getElementById('composer-circle');
 
+  const mobileCircleSelect = document.getElementById('mobile-circle-select');
+  const mobileSortSelect = document.getElementById('mobile-sort-select');
   const threadModal = document.getElementById('thread-modal');
   const threadModalBody = document.getElementById('thread-modal-body');
 
@@ -505,26 +507,23 @@
 
           <footer class="thread-actions">
             <div class="thread-actions-left">
-              <button type="button" class="action-pill ${isUpvoted ? 'is-active' : ''}" data-upvote-post="${escapeHtml(post.id)}" aria-pressed="${isUpvoted}">
-                ▲ <span>${upvoteCount}</span>
+              <button type="button" class="action-pill" data-open-thread="${escapeHtml(post.id)}" aria-label="Replies (${replyCount})">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span>${replyCount}</span>
               </button>
-              <button type="button" class="action-pill" data-open-thread="${escapeHtml(post.id)}">
-                💬 <span>${replyCount} ${replyCount === 1 ? 'Reply' : 'Replies'}</span>
+              <button type="button" class="action-pill ${isUpvoted ? 'is-active' : ''}" data-upvote-post="${escapeHtml(post.id)}" aria-pressed="${isUpvoted}" aria-label="Upvote (${upvoteCount})">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="${isUpvoted ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+                <span>${upvoteCount}</span>
               </button>
-              <button type="button" class="action-pill ${isSaved ? 'is-saved' : ''}" data-save-post="${escapeHtml(post.id)}" aria-pressed="${isSaved}">
-                ${isSaved ? '★ Saved' : '☆ Save'}
+              <button type="button" class="action-pill ${isSaved ? 'is-saved' : ''}" data-save-post="${escapeHtml(post.id)}" aria-pressed="${isSaved}" aria-label="${isSaved ? 'Saved' : 'Save'}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
               </button>
-              <button type="button" class="action-pill" data-share-post="${escapeHtml(post.id)}">
-                Share
+              <button type="button" class="action-pill" data-share-post="${escapeHtml(post.id)}" aria-label="Share post">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
               </button>
-            </div>
-            <div style="display:flex;align-items:center;gap:0.5rem;">
               ${post.authorId === 'me' ? `
-                <button type="button" class="action-pill btn-danger-ghost" data-delete-post="${escapeHtml(post.id)}">Delete</button>
+                <button type="button" class="action-pill btn-danger-ghost" data-delete-post="${escapeHtml(post.id)}" style="margin-left:auto;">Delete</button>
               ` : ''}
-              <button type="button" class="action-pill" data-open-thread="${escapeHtml(post.id)}" style="color:var(--accent-cyan);">
-                ${post.type === 'blog' ? 'Read Story →' : 'Open Thread →'}
-              </button>
             </div>
           </footer>
         </article>
@@ -621,29 +620,52 @@
     renderFeed();
   }
 
-  // Circle click handlers
+  function syncFilterControls() {
+    document.querySelectorAll('.circle-btn').forEach(b => {
+      b.classList.toggle('active', (b.getAttribute('data-circle') || 'all') === activeCircle);
+    });
+    document.querySelectorAll('.feed-tab-btn').forEach(b => {
+      const isMatch = (b.getAttribute('data-sort') || 'latest') === activeSort;
+      b.classList.toggle('active', isMatch);
+      b.setAttribute('aria-selected', String(isMatch));
+    });
+    if (mobileCircleSelect) mobileCircleSelect.value = activeCircle;
+    if (mobileSortSelect) mobileSortSelect.value = activeSort;
+  }
+
+  // Circle click handlers (Desktop + Mobile Dropdown)
   document.querySelectorAll('.circle-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.circle-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
       activeCircle = btn.getAttribute('data-circle') || 'all';
+      syncFilterControls();
       renderFeed();
     });
   });
 
-  // Sort tabs handlers
+  if (mobileCircleSelect) {
+    mobileCircleSelect.addEventListener('change', (e) => {
+      activeCircle = e.target.value || 'all';
+      syncFilterControls();
+      renderFeed();
+    });
+  }
+
+  // Sort tabs handlers (Desktop + Mobile Dropdown)
   document.querySelectorAll('.feed-tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.feed-tab-btn').forEach(b => {
-        b.classList.remove('active');
-        b.setAttribute('aria-selected', 'false');
-      });
-      btn.classList.add('active');
-      btn.setAttribute('aria-selected', 'true');
       activeSort = btn.getAttribute('data-sort') || 'latest';
+      syncFilterControls();
       renderFeed();
     });
   });
+
+  if (mobileSortSelect) {
+    mobileSortSelect.addEventListener('change', (e) => {
+      activeSort = e.target.value || 'latest';
+      syncFilterControls();
+      renderFeed();
+    });
+  }
 
   // Live search
   if (searchInput) {
@@ -808,15 +830,7 @@
       activeUserId = null;
       activeTag = null;
       activeSort = 'latest';
-
-      document.querySelectorAll('.circle-btn').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-circle') === 'all');
-      });
-      document.querySelectorAll('.feed-tab-btn').forEach(b => {
-        const isLatest = b.getAttribute('data-sort') === 'latest';
-        b.classList.toggle('active', isLatest);
-        b.setAttribute('aria-selected', String(isLatest));
-      });
+      syncFilterControls();
 
       closeModal(composerModal);
       refreshAll();
