@@ -1,7 +1,7 @@
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=6';
-import { buildShareUrl } from '../engine/share.js?v=6';
-import { formatDims2D, formatLength } from '../engine/units.js?v=6';
-import { ICONS } from './icons.js?v=6';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=7';
+import { buildShareUrl } from '../engine/share.js?v=7';
+import { formatDims2D, formatLength } from '../engine/units.js?v=7';
+import { ICONS } from './icons.js?v=7';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -36,8 +36,8 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
         </div>
         <div class="kpi-card">
           <div class="kpi-card__label">${ICONS.panels()} Total Est. Weight</div>
-          <div class="kpi-card__value">${bom.totalWeightKg.toFixed(1)} kg</div>
-          <div class="kpi-card__sub">Steel ${frame.totalPipeWeightKg} kg + Ply/Hw</div>
+          <div id="kpi-weight" class="kpi-card__value">${bom.totalWeightKg.toFixed(1)} kg</div>
+          <div class="kpi-card__sub">${bom.includedCount}/${bom.totalItemCount} items selected</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-card__label">${activeIsModular ? ICONS.modular() : ICONS.fixedFrame()} Active Frame</div>
@@ -52,7 +52,7 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
           <div class="section-title-row">
             ${ICONS.bom()}
             <h2 class="section-title">Bill of Materials</h2>
-            <span class="section-hint mono">· ${spec.sizePreset} (${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ' + 1ft Kicker' : ''})</span>
+            <span class="section-hint mono">· ${spec.sizePreset} (${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ' + 1ft Kicker' : ''}) · ${bom.includedCount}/${bom.totalItemCount} included</span>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button id="btn-reset-prices" type="button" class="btn btn--ghost btn--sm">${ICONS.reset()}<span>Reset Rates</span></button>
@@ -68,6 +68,15 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
         <table class="data-table">
           <thead>
             <tr>
+              <th style="width:38px; text-align:center;">
+                <input
+                  id="bom-toggle-all"
+                  type="checkbox"
+                  ${bom.includedCount === bom.totalItemCount ? 'checked' : ''}
+                  title="Include / exclude all items"
+                  aria-label="Include or exclude all material items"
+                />
+              </th>
               <th>Material</th>
               <th class="num-col">Qty</th>
               <th>Unit</th>
@@ -80,14 +89,23 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
             ${bom.items
               .map(
                 (item) => `
-                  <tr>
+                  <tr class="${item.included ? '' : 'bom-row--excluded'}">
+                    <td style="text-align:center;">
+                      <input
+                        type="checkbox"
+                        class="bom-include-cb"
+                        data-bom-include="${item.key}"
+                        ${item.included ? 'checked' : ''}
+                        aria-label="Include ${item.material} in estimate"
+                      />
+                    </td>
                     <td>
                       <strong>${item.material}</strong>
-                      <span class="item-sub">${item.note}</span>
+                      <span class="item-sub">${item.included ? item.note : `Excluded from total · ${item.note}`}</span>
                     </td>
                     <td class="num-col">${item.qty}</td>
                     <td>${item.unit}</td>
-                    <td class="num-col">${item.weightKg.toFixed(1)}</td>
+                    <td class="num-col">${item.included ? item.weightKg.toFixed(1) : '0.0'}</td>
                     <td class="num-col">
                       <input
                         type="number"
@@ -203,6 +221,23 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
       </div>
     </div>
   `;
+
+  const toggleAllEl = container.querySelector('#bom-toggle-all');
+  if (toggleAllEl) {
+    toggleAllEl.indeterminate = bom.includedCount > 0 && bom.includedCount < bom.totalItemCount;
+    toggleAllEl.addEventListener('change', (e) => {
+      handlers.toggleAllBomItems(
+        e.target.checked,
+        bom.items.map((i) => i.key)
+      );
+    });
+  }
+
+  container.querySelectorAll('[data-bom-include]').forEach((cb) => {
+    cb.addEventListener('change', (e) => {
+      handlers.toggleBomItem(cb.dataset.bomInclude, e.target.checked);
+    });
+  });
 
   container.querySelectorAll('[data-price-key]').forEach((input) => {
     input.addEventListener('input', () => {

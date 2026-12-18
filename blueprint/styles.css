@@ -902,6 +902,22 @@ body {
   background: var(--bg-hover);
 }
 
+.bom-row--excluded td {
+  opacity: 0.5;
+}
+
+.bom-row--excluded [data-line-total] {
+  text-decoration: line-through;
+}
+
+.bom-include-cb,
+#bom-toggle-all {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .num-col {
   text-align: right !important;
   font-family: var(--font-mono);

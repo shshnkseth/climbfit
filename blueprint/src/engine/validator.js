@@ -1,5 +1,5 @@
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=6';
-import { roundTo } from './calculator.js?v=6';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=7';
+import { roundTo } from './calculator.js?v=7';
 
 /**
  * Automated validation for dimensions, drilling coordinates, panel boundaries, and material totals.
@@ -178,7 +178,10 @@ export function validateBlueprint(blueprint) {
     `${plyBomItem?.qty ?? 0} sheets, ${tnutBomItem?.qty ?? 0} T-nuts, ${ledBomItem?.qty ?? 0} LEDs`
   );
 
-  const sumLines = roundTo(bom.items.reduce((s, i) => s + i.qty * i.unitPriceInr, 0), 2);
+  const sumLines = roundTo(
+    bom.items.reduce((s, i) => s + (i.included !== false ? i.qty * i.unitPriceInr : 0), 0),
+    2
+  );
   const expectedGrand = roundTo(
     sumLines + bom.wastageInr + bom.labourInr + bom.gstInr,
     2

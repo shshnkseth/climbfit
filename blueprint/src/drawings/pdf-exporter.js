@@ -4,8 +4,8 @@
  * Page format: A4 Landscape (841.89 x 595.28 pt), Y-up PDF user space.
  */
 
-import { buildAllViews } from './views.js?v=6';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=6';
+import { buildAllViews } from './views.js?v=7';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=7';
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -498,7 +498,9 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm') {
     color: '#0f62fe'
   });
 
-  const bomRows = bom.items.map((item) => [
+  const includedBomItems = bom.items.filter((item) => item.included !== false);
+  const excludedBomItems = bom.items.filter((item) => item.included === false);
+  const bomRows = (includedBomItems.length ? includedBomItems : [{ material: 'No items selected in BOM', qty: 0, unit: '-', weightKg: 0, unitPriceInr: 0, lineTotalInr: 0 }]).map((item) => [
     item.material,
     item.qty,
     item.unit,
@@ -548,6 +550,12 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm') {
   p5.text(32, sumY - 28, '1. Manual hand winch must be mounted to an independent supporting column/wall.', { size: 7.5, color: '#525252' });
   p5.text(32, sumY - 40, '2. Engage mechanical pin-lock safety strut at the target angle before climbing.', { size: 7.5, color: '#525252' });
   p5.text(32, sumY - 52, '3. Pipe sizes, anchors, and weld details require structural engineer verification.', { size: 7.5, color: '#525252' });
+  if (excludedBomItems.length > 0) {
+    p5.text(32, sumY - 68, `Excluded BOM items (${excludedBomItems.length}): ${excludedBomItems.map((i) => i.material).join(', ')}`, {
+      size: 7.0,
+      color: '#525252'
+    });
+  }
 
   return assemblePdfBytes([p1, p2, p3, p4, p5]);
 }

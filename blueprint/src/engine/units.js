@@ -1,5 +1,5 @@
-import { MM_PER_NOMINAL_FT } from './constants.js?v=6';
-import { roundTo } from './calculator.js?v=6';
+import { MM_PER_NOMINAL_FT } from './constants.js?v=7';
+import { roundTo } from './calculator.js?v=7';
 
 export const UNIT_OPTIONS = ['mm', 'ft', 'm'];
 

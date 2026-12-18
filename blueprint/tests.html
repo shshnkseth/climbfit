@@ -106,6 +106,17 @@
       customBp.bom.items.find((i) => i.key === 'steel_pipe_m').unitPriceInr === 500
     );
 
+    // 4b. Excluded BOM items reconcile cleanly
+    const partialBp = calculateBlueprint({ sizePreset: 'M', frameConfig: 'modular', angleDeg: 20 }, {}, { led_node: true, hand_winch: true });
+    const partialVal = validateBlueprint(partialBp);
+    assert(
+      'Excluded BOM items reconcile subtotal, GST & grand total',
+      partialVal.valid &&
+        partialBp.bom.includedCount === partialBp.bom.totalItemCount - 2 &&
+        partialBp.bom.items.find((i) => i.key === 'led_node').lineTotalInr === 0,
+      `${partialBp.bom.includedCount}/${partialBp.bom.totalItemCount} included`
+    );
+
     // 5. Vector PDF 1.4 generation check (header, 5 pages, xref, EOF)
     const pdfBytes = generateBlueprintPdfBytes(modBp, validateBlueprint(modBp));
     const pdfText = new TextDecoder('latin1').decode(pdfBytes);

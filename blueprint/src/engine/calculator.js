@@ -13,7 +13,7 @@ import {
   STANDARD_PIPE_STOCK_MM,
   STEEL_DENSITY_KG_M3,
   WALL_SIZE_PRESETS
-} from './constants.js?v=6';
+} from './constants.js?v=7';
 
 export function roundTo(value, decimals = 2) {
   const factor = 10 ** decimals;
@@ -1047,7 +1047,7 @@ export function calculateAngleGeometry(spec) {
 /**
  * Build Bill of Materials and pricing summary for a given frame & shared geometry.
  */
-export function buildBOM(spec, frame, panelLayout, drillingGrid, angleGeo, unitPrices = {}) {
+export function buildBOM(spec, frame, panelLayout, drillingGrid, angleGeo, unitPrices = {}, excludedKeys = {}) {
   const prices = { ...DEFAULT_UNIT_PRICES_INR, ...unitPrices };
   const screwCount = computePlywoodScrewCount(spec, frame);
   const hingeCount = Math.max(2, Math.ceil(spec.widthMm / 1220));
@@ -1153,26 +1153,31 @@ export function buildBOM(spec, frame, panelLayout, drillingGrid, angleGeo, unitP
   ];
 
   const items = rawItems.map((item) => {
+    const included = !excludedKeys[item.key];
     const unitPriceInr = Math.max(0, Number(prices[item.key]) || 0);
-    const lineTotalInr = roundTo(item.qty * unitPriceInr, 2);
+    const lineTotalInr = included ? roundTo(item.qty * unitPriceInr, 2) : 0;
     return {
       ...item,
+      included,
       unitPriceInr,
       lineTotalInr
     };
   });
 
-  const subtotalInr = roundTo(items.reduce((s, i) => s + i.lineTotalInr, 0), 2);
+  const includedItems = items.filter((i) => i.included);
+  const subtotalInr = roundTo(includedItems.reduce((s, i) => s + i.lineTotalInr, 0), 2);
   const wastageInr = roundTo(subtotalInr * (spec.wastagePct / 100), 2);
   const labourInr = roundTo(subtotalInr * (spec.labourPct / 100), 2);
   const taxableBaseInr = roundTo(subtotalInr + wastageInr + labourInr, 2);
   const gstInr = roundTo(taxableBaseInr * (spec.gstPct / 100), 2);
   const grandTotalInr = roundTo(taxableBaseInr + gstInr, 2);
-  const totalWeightKg = roundTo(items.reduce((s, i) => s + i.weightKg, 0), 1);
+  const totalWeightKg = roundTo(includedItems.reduce((s, i) => s + i.weightKg, 0), 1);
 
   return {
     currency: 'INR',
     items,
+    includedCount: includedItems.length,
+    totalItemCount: items.length,
     totalWeightKg,
     subtotalInr,
     wastagePct: spec.wastagePct,
@@ -1195,7 +1200,7 @@ function computePlywoodScrewCount(spec, frame) {
  * Complete unified calculation entry point.
  * Evaluates both frame options on the shared wall/panel/drilling/angle engine for live comparison.
  */
-export function calculateBlueprint(rawConfig = {}, unitPrices = {}) {
+export function calculateBlueprint(rawConfig = {}, unitPrices = {}, excludedKeys = {}) {
   const spec = resolveConfig(rawConfig);
   const panelLayout = calculatePanelLayout(spec);
   const drillingGrid = calculateDrillingGrid(spec, panelLayout);
@@ -1215,8 +1220,8 @@ export function calculateBlueprint(rawConfig = {}, unitPrices = {}) {
 
   const activeFrame = spec.frameConfig === 'modular' ? modularFrame : fixedFrame;
 
-  const modularBom = buildBOM(modularSpec, modularFrame, panelLayout, drillingGrid, angleGeometry, unitPrices);
-  const fixedBom = buildBOM(fixedSpec, fixedFrame, panelLayout, drillingGrid, angleGeometry, unitPrices);
+  const modularBom = buildBOM(modularSpec, modularFrame, panelLayout, drillingGrid, angleGeometry, unitPrices, excludedKeys);
+  const fixedBom = buildBOM(fixedSpec, fixedFrame, panelLayout, drillingGrid, angleGeometry, unitPrices, excludedKeys);
   const activeBom = spec.frameConfig === 'modular' ? modularBom : fixedBom;
 
   const comparison = {

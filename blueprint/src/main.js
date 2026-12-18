@@ -1,14 +1,15 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js?v=6';
-import { calculateBlueprint } from './engine/calculator.js?v=6';
-import { parseShareSearch } from './engine/share.js?v=6';
-import { formatDims2D } from './engine/units.js?v=6';
-import { validateBlueprint } from './engine/validator.js?v=6';
-import { ICONS } from './ui/icons.js?v=6';
-import { renderDesignStage } from './ui/stage-design.js?v=6';
-import { renderMaterialsStage } from './ui/stage-materials.js?v=6';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js?v=7';
+import { calculateBlueprint } from './engine/calculator.js?v=7';
+import { parseShareSearch } from './engine/share.js?v=7';
+import { formatDims2D } from './engine/units.js?v=7';
+import { validateBlueprint } from './engine/validator.js?v=7';
+import { ICONS } from './ui/icons.js?v=7';
+import { renderDesignStage } from './ui/stage-design.js?v=7';
+import { renderMaterialsStage } from './ui/stage-materials.js?v=7';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
+  excludedBom: 'wallspec_excluded_bom_v1',
   config: 'wallspec_last_config_v3',
   theme: 'wallspec_theme_v1',
   unit: 'wallspec_unit_v1'
@@ -53,6 +54,7 @@ function loadUnit() {
 
 const savedConfig = loadJson(STORAGE_KEYS.config, {});
 const savedPrices = loadJson(STORAGE_KEYS.unitPrices, {});
+const savedExcludedBom = loadJson(STORAGE_KEYS.excludedBom, {});
 const sharedFromUrl = parseShareSearch(window.location.search);
 
 const baseConfig = {
@@ -83,7 +85,8 @@ const state = {
   unitPrices: {
     ...DEFAULT_UNIT_PRICES_INR,
     ...savedPrices
-  }
+  },
+  excludedBomItems: savedExcludedBom
 };
 
 const stageContainers = {
@@ -112,7 +115,7 @@ function applyUnitButtons(unit) {
 }
 
 function computeAll() {
-  const blueprint = calculateBlueprint(state.config, state.unitPrices);
+  const blueprint = calculateBlueprint(state.config, state.unitPrices, state.excludedBomItems);
   const validation = validateBlueprint(blueprint);
   return { blueprint, validation };
 }
@@ -165,6 +168,28 @@ const handlers = {
   resetUnitPrices() {
     state.unitPrices = { ...DEFAULT_UNIT_PRICES_INR };
     saveJson(STORAGE_KEYS.unitPrices, state.unitPrices);
+    render();
+  },
+  toggleBomItem(key, included) {
+    const next = { ...state.excludedBomItems };
+    if (included) {
+      delete next[key];
+    } else {
+      next[key] = true;
+    }
+    state.excludedBomItems = next;
+    saveJson(STORAGE_KEYS.excludedBom, state.excludedBomItems);
+    render();
+  },
+  toggleAllBomItems(included, allKeys = []) {
+    if (included) {
+      state.excludedBomItems = {};
+    } else {
+      const next = {};
+      for (const k of allKeys) next[k] = true;
+      state.excludedBomItems = next;
+    }
+    saveJson(STORAGE_KEYS.excludedBom, state.excludedBomItems);
     render();
   },
   getLatest() {
