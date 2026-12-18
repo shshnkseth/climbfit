@@ -13,7 +13,7 @@ import {
   STANDARD_PIPE_STOCK_MM,
   STEEL_DENSITY_KG_M3,
   WALL_SIZE_PRESETS
-} from './constants.js?v=18';
+} from './constants.js?v=19';
 
 export function roundTo(value, decimals = 2) {
   const factor = 10 ** decimals;

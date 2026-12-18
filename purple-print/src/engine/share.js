@@ -1,5 +1,5 @@
-import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=18';
-import { normalizeUnit } from './units.js?v=18';
+import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=19';
+import { normalizeUnit } from './units.js?v=19';
 
 const ADV_PARAM_MAP = [
   ['pp', 'pipeProfileId', 'str'],

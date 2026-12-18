@@ -286,16 +286,32 @@ body {
 }
 
 /* Per-Tab Download Dropdown (PNG / PDF) */
-.tab-download-details {
+.tab-download-details,
+.toolbar-details {
   position: relative;
 }
 
-.tab-download-details > summary {
+.tab-download-details > summary,
+.toolbar-details > summary {
   list-style: none;
 }
 
-.tab-download-details > summary::-webkit-details-marker {
+.tab-download-details > summary::-webkit-details-marker,
+.toolbar-details > summary::-webkit-details-marker {
   display: none;
+}
+
+.toolbar-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  max-width: 90vw;
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  padding: 10px;
+  z-index: 50;
 }
 
 .tab-download-btn {

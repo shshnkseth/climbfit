@@ -2,13 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=18';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=18';
-import { buildAllViews } from '../drawings/views.js?v=18';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=18';
-import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=18';
-import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=18';
-import { ICONS } from './icons.js?v=18';
+} from '../engine/constants.js?v=19';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=19';
+import { buildAllViews } from '../drawings/views.js?v=19';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=19';
+import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=19';
+import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=19';
+import { ICONS } from './icons.js?v=19';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -361,6 +361,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
 
           <div class="toolbar-right-group">
             <span id="tab-dl-status" class="mono bp-status-msg" aria-live="polite"></span>
+            ${!isMaterials ? renderDetailPopover(activeTab, blueprint, unit) : ''}
             ${
               !isMaterials
                 ? `
@@ -416,38 +417,6 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             : `
               <div id="svg-viewport" class="svg-viewport">
                 <svg id="blueprint-svg" class="svg-canvas" role="img" aria-label="${activeScene.meta.title}"></svg>
-              </div>
-
-              <!-- Bottom Highlight Telemetry & Validation Strip -->
-              <div class="blueprint-bottom-bar">
-                <div class="bp-kpis">
-                  ${renderBottomKpis(activeTab, blueprint, unit)}
-                </div>
-
-                <div class="bp-actions-right">
-                  ${renderDetailPopover(activeTab, blueprint, unit)}
-                  <details class="validation-details validation-details--up">
-                    <summary class="status-pill ${validation.valid ? 'status-pill--ok' : 'status-pill--err'}">
-                      <span style="display:inline-flex;align-items:center;gap:5px;">${ICONS.check()} ${validation.passedCount}/${validation.totalCount} PASS</span>
-                    </summary>
-                    <div class="validation-popover">
-                      <div class="check-list">
-                        ${validation.checks
-                          .map(
-                            (c) => `
-                              <div class="check-item" title="${c.detail}">
-                                <span>${c.label}</span>
-                                <span class="mono" style="color:${c.passed ? 'var(--success)' : 'var(--danger)'}">${
-                                  c.passed ? 'PASS' : 'FAIL'
-                                }</span>
-                              </div>
-                            `
-                          )
-                          .join('')}
-                      </div>
-                    </div>
-                  </details>
-                </div>
               </div>
             `
         }
@@ -747,68 +716,6 @@ export function renderDesignStage(container, state, blueprint, validation, handl
   });
 }
 
-function renderBottomKpis(tabId, blueprint, unit) {
-  const { spec, frame, angleGeometry, panelLayout, drillingGrid, ledLayout } = blueprint;
-  const uLen = (mm) => formatLength(mm, unit);
-
-  let items;
-  if (tabId === 'led') {
-    items = [
-      ['Total LEDs', `${ledLayout.totalLeds} (${ledLayout.ledsPerHole}/hole)`],
-      ['LED Numbers', `0 → ${Math.max(0, ledLayout.totalNodes - 1)}`],
-      ['Wiring Mode', ledLayout.wiringMode === 'parallel' ? `Parallel (${ledLayout.rowsCount} rows)` : `Series (${ledLayout.columnsCount} cols ↑↓)`],
-      ['Power / Est. Peak', `${ledLayout.powerInjectionCount} tap(s) · ~${ledLayout.estimatedPeakAmps5V} A`]
-    ];
-  } else if (tabId === 'rear') {
-    items = [
-      ['Pipe Spec', `${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm`],
-      ['Pipe Length', uLen(frame.totalPipeLengthMm)],
-      ['Steel Weight', `${frame.totalPipeWeightKg} kg`],
-      ['Seam Bolts', `${frame.joiningBoltsCount}`]
-    ];
-  } else if (tabId === 'side') {
-    items = [
-      ['Overhang', uLen(angleGeometry.overhangProjectionMm)],
-      ['Cable Span', uLen(angleGeometry.cableSpanMm)],
-      ['Total Rope', uLen(angleGeometry.cableTotalMm)],
-      ['Lock Strut', uLen(angleGeometry.lockStrutMm)]
-    ];
-  } else if (tabId === 'panels') {
-    items = [
-      ['Stock Sheets', `${panelLayout.totalStockSheets}`],
-      ['Utilization', `${panelLayout.utilizationPct}%`],
-      ['Full / Cut', `${panelLayout.fullSheetsCount} / ${panelLayout.partialPanelsCount}`],
-      ['Ply Weight', `${panelLayout.grossPlywoodWeightKg} kg`]
-    ];
-  } else if (tabId === 'drilling') {
-    const pitchIn = Math.round((spec.gridPitchXMm / 25.4) * 100) / 100;
-    items = [
-      ['Rows × Cols', `${drillingGrid.actualRows} × ${drillingGrid.actualCols}`],
-      ['Holes / T-Nuts / LEDs', `${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}`],
-      ['Pitch (c/c)', `${formatDims2D(spec.gridPitchXMm, spec.gridPitchYMm, unit)} (${pitchIn}")`],
-      ['Pad X / Y', `${uLen(drillingGrid.actualStartXMm)} / ${uLen(drillingGrid.actualStartYMm)}`]
-    ];
-  } else {
-    items = [
-      ['Rows × Cols', `${drillingGrid.actualRows} × ${drillingGrid.actualCols}`],
-      ['Holes / LEDs', `${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}`],
-      ['Area', formatArea(spec.widthMm * spec.heightMm, unit)],
-      ['Pipe Setback', `${uLen(spec.pipeProfile.widthMm)} inside`]
-    ];
-  }
-
-  return items
-    .map(
-      ([label, val]) => `
-        <div class="bp-kpi-item">
-          <span class="bp-kpi-label">${label}</span>
-          <span class="bp-kpi-val mono">${val}</span>
-        </div>
-      `
-    )
-    .join('');
-}
-
 function renderDetailPopover(tabId, blueprint, unit) {
   const { frame, angleGeometry, ledLayout } = blueprint;
   const uLen = (mm) => formatLength(mm, unit);
@@ -847,9 +754,9 @@ function renderDetailPopover(tabId, blueprint, unit) {
     }
 
     return `
-      <details class="validation-details validation-details--up">
+      <details class="toolbar-details">
         <summary class="btn btn--ghost btn--sm">LED Order ▾</summary>
-        <div class="validation-popover" style="width:290px;">
+        <div class="toolbar-popover" style="width:290px;">
           <div style="font-weight:600; font-size:11px; margin-bottom:6px;">
             ${ledLayout.wiringMode === 'parallel' ? 'Parallel Row Branches' : 'Series Column Serpentine Order'}
           </div>
@@ -861,9 +768,9 @@ function renderDetailPopover(tabId, blueprint, unit) {
 
   if (tabId === 'rear') {
     return `
-      <details class="validation-details validation-details--up">
+      <details class="toolbar-details">
         <summary class="btn btn--ghost btn--sm">Cut Schedule ▾</summary>
-        <div class="validation-popover" style="width:300px;">
+        <div class="toolbar-popover" style="width:300px;">
           ${frame.moduleSchedules
             .map(
               (s) => `
@@ -893,9 +800,9 @@ function renderDetailPopover(tabId, blueprint, unit) {
 
   if (tabId === 'side') {
     return `
-      <details class="validation-details validation-details--up">
+      <details class="toolbar-details">
         <summary class="btn btn--ghost btn--sm">Coords ▾</summary>
-        <div class="validation-popover" style="width:260px;">
+        <div class="toolbar-popover" style="width:260px;">
           <div class="spec-list">
             <div class="spec-row"><span>Hinge</span><span>${formatCoordPair(angleGeometry.hinge.x, angleGeometry.hinge.y, unit)}</span></div>
             <div class="spec-row"><span>Sheave</span><span>${formatCoordPair(angleGeometry.sheave.x, angleGeometry.sheave.y, unit)}</span></div>
