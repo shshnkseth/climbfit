@@ -1,12 +1,15 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js?v=13';
-import { calculateBlueprint } from './engine/calculator.js?v=13';
-import { parseShareSearch } from './engine/share.js?v=13';
-import { formatDims2D } from './engine/units.js?v=13';
-import { validateBlueprint } from './engine/validator.js?v=13';
-import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=13';
-import { ICONS } from './ui/icons.js?v=13';
-import { renderDesignStage } from './ui/stage-design.js?v=13';
-import { renderMaterialsStage } from './ui/stage-materials.js?v=13';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=14';
+import { calculateBlueprint } from './engine/calculator.js?v=14';
+import { parseShareSearch, buildShareUrl } from './engine/share.js?v=14';
+import { formatDims2D } from './engine/units.js?v=14';
+import { validateBlueprint } from './engine/validator.js?v=14';
+import { buildAllViews } from './drawings/views.js?v=14';
+import { exportSvgToPng, renderSceneToSvg } from './drawings/svg-renderer.js?v=14';
+import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=14';
+import { ICONS } from './ui/icons.js?v=14';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=14';
+import { renderDesignStage } from './ui/stage-design.js?v=14';
+import { renderMaterialsStage } from './ui/stage-materials.js?v=14';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
@@ -103,25 +106,8 @@ const stageContainers = {
   materials: document.getElementById('stage-materials')
 };
 
-const contextBarEl = document.getElementById('context-pill-bar');
+const headerExportBarEl = document.getElementById('header-export-bar');
 const validationFooterEl = document.getElementById('validation-footer-status');
-const themeToggleBtn = document.getElementById('btn-theme-toggle');
-
-function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  if (themeToggleBtn) {
-    themeToggleBtn.innerHTML =
-      theme === 'dark'
-        ? `${ICONS.sun()}<span>Light</span>`
-        : `${ICONS.moon()}<span>Dark</span>`;
-  }
-}
-
-function applyUnitButtons(unit) {
-  document.querySelectorAll('#unit-switcher [data-unit]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.unit === unit);
-  });
-}
 
 function computeAll() {
   const blueprint = calculateBlueprint(state.config, state.unitPrices, state.excludedBomItems);
@@ -129,18 +115,90 @@ function computeAll() {
   return { blueprint, validation };
 }
 
-function updateContextBar(blueprint, validation) {
-  if (!contextBarEl || !validationFooterEl) return;
-  const { spec, drillingGrid } = blueprint;
-  const frameLabel = FRAME_CONFIGS[spec.frameConfig]?.shortLabel || spec.frameConfig;
-  contextBarEl.innerHTML = `
-    <span class="context-chip"><strong>${spec.sizePreset}</strong> · ${formatDims2D(spec.widthMm, spec.heightMm, state.unit)}${spec.includeKicker ? ' +K' : ''} · ${drillingGrid.actualRows}×${drillingGrid.actualCols} · ${frameLabel} · ${spec.angleDeg}°</span>
+function showHeaderStatus(msg) {
+  const statusEl = headerExportBarEl?.querySelector('#header-export-status');
+  if (!statusEl) return;
+  statusEl.textContent = msg;
+  setTimeout(() => {
+    if (statusEl.textContent === msg) statusEl.textContent = '';
+  }, 3200);
+}
+
+function renderHeaderExports(blueprint, validation) {
+  if (!headerExportBarEl) return;
+  const wasPickerOpen = Boolean(headerExportBarEl.querySelector('.pdf-sheet-details')?.open);
+
+  headerExportBarEl.innerHTML = `
+    <span id="header-export-status" class="mono header-status-msg" aria-live="polite"></span>
+    <div class="header-export-controls">
+      <button id="btn-header-png" type="button" class="btn btn--header btn--sm" title="Download high-res PNG of active view">
+        ${ICONS.image()}<span>PNG</span>
+      </button>
+      ${renderPdfPickerMarkup(state.pdfSheets, 'btn-header-pdf', { headerStyle: true })}
+      <button id="btn-header-share" type="button" class="btn btn--header btn--sm" title="Copy shareable link">
+        ${ICONS.share()}<span>Share</span>
+      </button>
+    </div>
   `;
 
-  validationFooterEl.textContent = `${validation.passedCount}/${validation.totalCount} ${
-    validation.valid ? 'OK' : 'CHECK'
-  }`;
-  validationFooterEl.style.color = validation.valid ? 'var(--success)' : 'var(--danger)';
+  if (wasPickerOpen) {
+    const detailsEl = headerExportBarEl.querySelector('.pdf-sheet-details');
+    if (detailsEl) detailsEl.open = true;
+  }
+
+  bindPdfPickerEvents(headerExportBarEl, state, handlers, {
+    btnId: 'btn-header-pdf',
+    onExported: (filename) => showHeaderStatus(`Saved ${filename}`)
+  });
+
+  headerExportBarEl.querySelector('#btn-header-png').addEventListener('click', async () => {
+    const { spec, frame } = blueprint;
+    const activeTab = state.blueprintTab || 'front';
+    const filename = `climbfit-${spec.sizePreset}-${spec.frameConfig}-${activeTab}.png`;
+    try {
+      let svgEl = document.getElementById('blueprint-svg');
+      let tempSvg = null;
+      if (!svgEl || state.stage !== 'design') {
+        tempSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        const scenes = buildAllViews(blueprint, state.unit);
+        renderSceneToSvg(tempSvg, scenes[activeTab] || scenes.front, {
+          theme: state.theme,
+          unit: state.unit,
+          configSummary: `${spec.sizePreset} ${formatDims2D(spec.widthMm, spec.heightMm, state.unit)} | ${
+            frame.type === 'modular' ? '20×40×2 RHS' : '40×40×2 SHS'
+          } | ${spec.angleDeg}°`
+        });
+        svgEl = tempSvg;
+      }
+      await exportSvgToPng(svgEl, filename);
+      showHeaderStatus(`Saved ${filename}`);
+    } catch {
+      showHeaderStatus('PNG failed');
+    }
+  });
+
+  headerExportBarEl.querySelector('#btn-header-share').addEventListener('click', async () => {
+    const shareUrl = buildShareUrl(state);
+    try {
+      window.history.replaceState(null, '', shareUrl);
+    } catch {
+      // Ignore history error
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showHeaderStatus('Link copied');
+    } catch {
+      window.prompt('Copy shareable blueprint link:', shareUrl);
+      showHeaderStatus('Link ready');
+    }
+  });
+
+  if (validationFooterEl) {
+    validationFooterEl.textContent = `${validation.passedCount}/${validation.totalCount} ${
+      validation.valid ? 'OK' : 'CHECK'
+    }`;
+    validationFooterEl.style.color = validation.valid ? 'var(--success)' : 'var(--danger)';
+  }
 }
 
 const handlers = {
@@ -150,6 +208,24 @@ const handlers = {
   },
   setBlueprintTab(tabId) {
     state.blueprintTab = tabId;
+    render();
+  },
+  setUnit(unit) {
+    state.unit = unit;
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.unit, state.unit);
+    } catch {
+      // Ignore storage error
+    }
+    render();
+  },
+  toggleTheme() {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.theme, state.theme);
+    } catch {
+      // Ignore storage error
+    }
     render();
   },
   updateConfig(patch) {
@@ -169,7 +245,11 @@ const handlers = {
     state.unitPrices = { ...state.unitPrices, [key]: priceValue };
     saveJson(STORAGE_KEYS.unitPrices, state.unitPrices);
     const { blueprint, validation } = computeAll();
-    updateContextBar(blueprint, validation);
+    if (validationFooterEl) {
+      validationFooterEl.textContent = `${validation.passedCount}/${validation.totalCount} ${
+        validation.valid ? 'OK' : 'CHECK'
+      }`;
+    }
     return blueprint;
   },
   resetUnitPrices() {
@@ -211,10 +291,9 @@ const handlers = {
 
 function render() {
   try {
-    applyTheme(state.theme);
-    applyUnitButtons(state.unit);
+    document.documentElement.setAttribute('data-theme', state.theme);
     const { blueprint, validation } = computeAll();
-    updateContextBar(blueprint, validation);
+    renderHeaderExports(blueprint, validation);
 
     document.querySelectorAll('.stage-tab').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.stage === state.stage);
@@ -235,7 +314,7 @@ function render() {
     if (target) {
       target.hidden = false;
       target.innerHTML = `<div style="max-width:640px;margin:32px auto;background:#fff;border:1px solid #da1e28;padding:18px;font-family:monospace;font-size:12px;color:#161616;">
-        <strong style="color:#da1e28;">WallSpec render error:</strong> ${String(err?.message || err)}
+        <strong style="color:#da1e28;">ClimbFit Walls render error:</strong> ${String(err?.message || err)}
       </div>`;
     }
   }
@@ -246,29 +325,5 @@ document.querySelectorAll('.stage-tab').forEach((btn) => {
     handlers.goToStage(btn.dataset.stage);
   });
 });
-
-document.querySelectorAll('#unit-switcher [data-unit]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    state.unit = btn.dataset.unit;
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.unit, state.unit);
-    } catch {
-      // Ignore storage error
-    }
-    render();
-  });
-});
-
-if (themeToggleBtn) {
-  themeToggleBtn.addEventListener('click', () => {
-    state.theme = state.theme === 'dark' ? 'light' : 'dark';
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.theme, state.theme);
-    } catch {
-      // Ignore storage error
-    }
-    render();
-  });
-}
 
 render();

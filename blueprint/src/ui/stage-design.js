@@ -2,13 +2,11 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=13';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=13';
-import { buildAllViews } from '../drawings/views.js?v=13';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=13';
-import { buildShareUrl } from '../engine/share.js?v=13';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './pdf-picker.js?v=13';
-import { ICONS } from './icons.js?v=13';
+} from '../engine/constants.js?v=14';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=14';
+import { buildAllViews } from '../drawings/views.js?v=14';
+import { BASE_SVG_H, BASE_SVG_W, renderSceneToSvg } from '../drawings/svg-renderer.js?v=14';
+import { ICONS } from './icons.js?v=14';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -35,6 +33,29 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     <div class="design-workspace">
       <!-- LEFT: Clean Aligned Configure Sidebar -->
       <aside class="config-sidebar" aria-label="Wall Configuration">
+        <!-- Display Controls: Units & Theme -->
+        <div class="sidebar-display-bar">
+          <div id="unit-switcher" class="unit-switch sidebar-unit-switch" role="group" aria-label="Display units">
+            ${['mm', 'ft', 'm']
+              .map(
+                (u) => `
+                  <button type="button" class="unit-btn ${unit === u ? 'is-active' : ''}" data-unit="${u}">${u}</button>
+                `
+              )
+              .join('')}
+          </div>
+          <button
+            id="btn-theme-toggle"
+            type="button"
+            class="btn btn--ghost btn--sm sidebar-theme-btn"
+            aria-label="Toggle dark/light theme"
+            title="Switch light / dark theme"
+          >
+            ${state.theme === 'dark' ? ICONS.sun() : ICONS.moon()}
+            <span>${state.theme === 'dark' ? 'Light' : 'Dark'}</span>
+          </button>
+        </div>
+
         <!-- 1. Wall Size -->
         <div class="cfg-block">
           <div class="cfg-head">
@@ -160,7 +181,44 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           </div>
         </div>
 
-        <!-- 4. Collapsed Advanced Parameters -->
+        <!-- 4. Custom Hole & LED Grid -->
+        <div class="cfg-block">
+          <div class="cfg-head">
+            <span class="cfg-title">${ICONS.drilling()} Hole &amp; LED Grid</span>
+            <span class="cfg-value mono">${drillingGrid.actualCols}×${drillingGrid.actualRows} · ${drillingGrid.totalLeds} LEDs</span>
+          </div>
+
+          <div class="led-mode-switch sidebar-grid-switch" role="group" aria-label="Grid layout mode">
+            <button type="button" class="seg-btn seg-btn--sm ${spec.gridMode === 'auto' ? 'is-selected' : ''}" data-grid-mode="auto">
+              Auto Pad
+            </button>
+            <button type="button" class="seg-btn seg-btn--sm ${spec.gridMode === 'custom' ? 'is-selected' : ''}" data-grid-mode="custom">
+              Custom C×R
+            </button>
+          </div>
+
+          ${
+            spec.gridMode === 'custom'
+              ? `
+                <div class="custom-dims-inline">
+                  <div class="field">
+                    <label for="bar-custom-cols">Cols (max ${drillingGrid.maxFitCols})</label>
+                    <input id="bar-custom-cols" type="number" class="input input--mono" min="2" max="${drillingGrid.maxFitCols}" step="1" value="${spec.customGridCols}" />
+                  </div>
+                  <div class="field">
+                    <label for="bar-custom-rows">Rows (max ${drillingGrid.maxFitRows})</label>
+                    <input id="bar-custom-rows" type="number" class="input input--mono" min="2" max="${drillingGrid.maxFitRows}" step="1" value="${spec.customGridRows}" />
+                  </div>
+                  <button type="button" id="btn-balanced-preset" class="btn btn--ghost btn--sm" style="grid-column: span 2; justify-content:center;" title="Apply balanced seam-safe Cols × Rows for current wall size">
+                    Balanced Seam-Safe Preset
+                  </button>
+                </div>
+              `
+              : `<div class="cfg-subline mono">Pad X ${uLen(drillingGrid.actualStartXMm)} · Y ${uLen(drillingGrid.actualStartYMm)} (6.8" c/c)</div>`
+          }
+        </div>
+
+        <!-- 5. Collapsed Advanced Parameters -->
         <details id="advanced-params-details" class="advanced-details advanced-details--sidebar" ${advancedWasOpen ? 'open' : ''}>
           <summary>
             <span class="section-title-row">${ICONS.sliders()} <span>Advanced Engineering</span></span>
@@ -305,67 +363,22 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           </div>
         </div>
 
-        <!-- Dedicated Accessible Export Bar -->
-        <div class="export-bar">
-          <span class="export-bar__label">Export &amp; Share</span>
-          <div class="export-controls">
-            <button id="btn-export-png" type="button" class="btn btn--ghost btn--sm" title="Download high-res PNG of current view">
-              ${ICONS.image()}<span>PNG</span>
-            </button>
-            ${renderPdfPickerMarkup(state.pdfSheets, 'btn-export-pdf-bp')}
-            <button id="btn-share-link" type="button" class="btn btn--ghost btn--sm" title="Copy shareable link with current settings">
-              ${ICONS.share()}<span>Share</span>
-            </button>
-          </div>
-          <span id="bp-export-status" class="mono bp-status-msg" aria-live="polite"></span>
-        </div>
-
         ${
-          activeTab === 'led' || activeTab === 'drilling'
+          activeTab === 'led'
             ? `
-              <div class="led-mode-bar" role="group" aria-label="Grid and LED layout controls">
+              <div class="led-mode-bar" role="group" aria-label="LED wiring layout controls">
                 <div class="grid-bar-group">
-                  <span class="export-bar__label">Grid</span>
+                  <span class="export-bar__label">${ICONS.led()} Circuit Topology</span>
                   <div class="led-mode-switch">
-                    <button type="button" class="seg-btn seg-btn--sm ${spec.gridMode === 'auto' ? 'is-selected' : ''}" data-grid-mode="auto">
-                      Auto Pad
+                    <button type="button" class="seg-btn seg-btn--sm ${ledLayout.wiringMode === 'series' ? 'is-selected' : ''}" data-led-mode="series">
+                      Series ↑↓
                     </button>
-                    <button type="button" class="seg-btn seg-btn--sm ${spec.gridMode === 'custom' ? 'is-selected' : ''}" data-grid-mode="custom">
-                      Custom C×R
+                    <button type="button" class="seg-btn seg-btn--sm ${ledLayout.wiringMode === 'parallel' ? 'is-selected' : ''}" data-led-mode="parallel">
+                      Parallel Rows
                     </button>
                   </div>
-                  ${
-                    spec.gridMode === 'custom'
-                      ? `
-                        <label class="inline-num-label">Cols
-                          <input id="bar-custom-cols" type="number" class="input input--mono bar-num-input" min="2" max="${drillingGrid.maxFitCols}" step="1" value="${spec.customGridCols}" />
-                        </label>
-                        <label class="inline-num-label">Rows
-                          <input id="bar-custom-rows" type="number" class="input input--mono bar-num-input" min="2" max="${drillingGrid.maxFitRows}" step="1" value="${spec.customGridRows}" />
-                        </label>
-                        <button type="button" id="btn-balanced-preset" class="btn btn--ghost btn--sm" title="Apply balanced seam-safe Cols × Rows for current wall size">Balanced</button>
-                      `
-                      : `<span class="mono section-hint">${drillingGrid.wallCols}×${drillingGrid.wallRows} (Pad ${uLen(drillingGrid.actualStartXMm)} / ${uLen(drillingGrid.actualStartYMm)})</span>`
-                  }
                 </div>
-
-                ${
-                  activeTab === 'led'
-                    ? `
-                      <div class="grid-bar-group">
-                        <span class="export-bar__label">${ICONS.led()} Wiring</span>
-                        <div class="led-mode-switch">
-                          <button type="button" class="seg-btn seg-btn--sm ${ledLayout.wiringMode === 'series' ? 'is-selected' : ''}" data-led-mode="series">
-                            Series ↑↓
-                          </button>
-                          <button type="button" class="seg-btn seg-btn--sm ${ledLayout.wiringMode === 'parallel' ? 'is-selected' : ''}" data-led-mode="parallel">
-                            Parallel Rows
-                          </button>
-                        </div>
-                      </div>
-                    `
-                    : ''
-                }
+                <span class="mono section-hint">${ledLayout.totalNodes} nodes · ${ledLayout.powerInjectionCount} power tap(s)</span>
               </div>
             `
             : ''
@@ -628,46 +641,19 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     });
   }
 
-  // Export PNG / PDF / Shareable Link
-  const statusEl = container.querySelector('#bp-export-status');
-  const showStatus = (msg) => {
-    if (!statusEl) return;
-    statusEl.textContent = msg;
-    setTimeout(() => {
-      if (statusEl.textContent === msg) statusEl.textContent = '';
-    }, 3500);
-  };
-
-  container.querySelector('#btn-export-png').addEventListener('click', async () => {
-    const filename = `climbing-wall-${spec.sizePreset}-${spec.frameConfig}-${activeTab}.png`;
-    try {
-      await exportSvgToPng(svgEl, filename);
-      showStatus(`Saved ${filename}`);
-    } catch {
-      showStatus('PNG export failed');
-    }
+  // Sidebar display controls: Units & Theme
+  container.querySelectorAll('#unit-switcher [data-unit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      handlers.setUnit(btn.dataset.unit);
+    });
   });
 
-  bindPdfPickerEvents(container, state, handlers, {
-    btnId: 'btn-export-pdf-bp',
-    onExported: (filename) => showStatus(`Saved ${filename}`)
-  });
-
-  container.querySelector('#btn-share-link').addEventListener('click', async () => {
-    const shareUrl = buildShareUrl(state);
-    try {
-      window.history.replaceState(null, '', shareUrl);
-    } catch {
-      // Ignore history error on restricted origins
-    }
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      showStatus('Share link copied');
-    } catch {
-      window.prompt('Copy shareable blueprint link:', shareUrl);
-      showStatus('Link ready');
-    }
-  });
+  const themeToggleBtn = container.querySelector('#btn-theme-toggle');
+  if (themeToggleBtn) {
+    themeToggleBtn.addEventListener('click', () => {
+      handlers.toggleTheme();
+    });
+  }
 
   container.querySelector('#btn-to-materials').addEventListener('click', () => {
     handlers.goToStage('materials');

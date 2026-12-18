@@ -1,17 +1,18 @@
-import { PDF_SHEET_DEFS, downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=13';
-import { ICONS } from './icons.js?v=13';
+import { PDF_SHEET_DEFS, downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=14';
+import { ICONS } from './icons.js?v=14';
 
 /**
  * Shared PDF sheet selector popover + Export PDF trigger.
  */
-export function renderPdfPickerMarkup(selectedSheets, btnId = 'btn-export-pdf') {
+export function renderPdfPickerMarkup(selectedSheets, btnId = 'btn-export-pdf', { headerStyle = false } = {}) {
   const active = new Set(selectedSheets && selectedSheets.length ? selectedSheets : PDF_SHEET_DEFS.map((s) => s.id));
   const count = active.size;
+  const sheetsBtnClass = headerStyle ? 'btn btn--header btn--sm' : 'btn btn--ghost btn--sm';
 
   return `
     <div class="pdf-picker-group">
       <details class="pdf-sheet-details">
-        <summary class="btn btn--ghost btn--sm" title="Choose which PDF sheets to print">
+        <summary class="${sheetsBtnClass}" title="Choose which PDF sheets to print">
           <span>Sheets (${count}) ▾</span>
         </summary>
         <div class="pdf-sheet-popover">
@@ -33,7 +34,7 @@ export function renderPdfPickerMarkup(selectedSheets, btnId = 'btn-export-pdf') 
         </div>
       </details>
       <button id="${btnId}" type="button" class="btn btn--primary btn--sm" ${count === 0 ? 'disabled' : ''} title="Download selected PDF sheets">
-        ${ICONS.pdf()}<span>Export PDF (${count})</span>
+        ${ICONS.pdf()}<span>PDF (${count})</span>
       </button>
     </div>
   `;

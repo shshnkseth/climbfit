@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <title>ClimbFit Walls — Blueprint &amp; BOM</title>
-  <link rel="stylesheet" href="./styles.css?v=13" />
+  <link rel="stylesheet" href="./styles.css?v=14" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -31,15 +31,7 @@
         </button>
       </nav>
 
-      <div class="top-bar__right">
-        <div id="context-pill-bar" class="context-bar" aria-live="polite"></div>
-        <div id="unit-switcher" class="unit-switch" role="group" aria-label="Display units">
-          <button type="button" class="unit-btn" data-unit="mm">mm</button>
-          <button type="button" class="unit-btn" data-unit="ft">ft</button>
-          <button type="button" class="unit-btn" data-unit="m">m</button>
-        </div>
-        <button id="btn-theme-toggle" type="button" class="theme-toggle" title="Toggle Light / Dark theme" aria-label="Toggle Light or Dark theme"></button>
-      </div>
+      <div id="header-export-bar" class="top-bar__right"></div>
     </header>
 
     <!-- Main Workspace with subtle drafting grid -->
@@ -55,7 +47,7 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=13"></script>
+  <script type="module" src="./src/main.js?v=14"></script>
   <script>
     (function () {
       var target = document.getElementById('stage-design');

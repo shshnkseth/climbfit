@@ -1,7 +1,5 @@
-import { buildShareUrl } from '../engine/share.js?v=13';
-import { formatDims2D, formatLength } from '../engine/units.js?v=13';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './pdf-picker.js?v=13';
-import { ICONS } from './icons.js?v=13';
+import { formatDims2D, formatLength } from '../engine/units.js?v=14';
+import { ICONS } from './icons.js?v=14';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -47,8 +45,6 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <button id="btn-reset-prices" type="button" class="btn btn--ghost btn--sm">${ICONS.reset()}<span>Reset Rates</span></button>
             <button id="btn-back-blueprint" type="button" class="btn btn--ghost btn--sm">${ICONS.arrowLeft()}<span>Blueprint</span></button>
-            <button id="btn-share-bom" type="button" class="btn btn--ghost btn--sm">${ICONS.share()}<span>Share</span></button>
-            ${renderPdfPickerMarkup(state.pdfSheets, 'btn-export-pdf')}
           </div>
         </div>
       </div>
@@ -268,24 +264,5 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
 
   container.querySelector('#btn-back-blueprint').addEventListener('click', () => {
     handlers.goToStage('design');
-  });
-
-  container.querySelector('#btn-share-bom').addEventListener('click', async () => {
-    const shareUrl = buildShareUrl(state);
-    const fb = container.querySelector('#pdf-export-feedback');
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      if (fb) fb.textContent = 'Share link copied';
-    } catch {
-      window.prompt('Copy shareable blueprint link:', shareUrl);
-    }
-  });
-
-  bindPdfPickerEvents(container, state, handlers, {
-    btnId: 'btn-export-pdf',
-    onExported: (filename) => {
-      const fb = container.querySelector('#pdf-export-feedback');
-      if (fb) fb.textContent = `Downloaded ${filename}`;
-    }
   });
 }
