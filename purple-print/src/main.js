@@ -1,14 +1,15 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=20';
-import { calculateBlueprint } from './engine/calculator.js?v=20';
-import { parseShareSearch, buildShareUrl } from './engine/share.js?v=20';
-import { validateBlueprint } from './engine/validator.js?v=20';
-import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=20';
-import { ICONS } from './ui/icons.js?v=20';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=20';
-import { renderDesignStage } from './ui/stage-design.js?v=20';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=21';
+import { calculateBlueprint, convertBomUnitPrice } from './engine/calculator.js?v=21';
+import { parseShareSearch, buildShareUrl } from './engine/share.js?v=21';
+import { validateBlueprint } from './engine/validator.js?v=21';
+import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=21';
+import { ICONS } from './ui/icons.js?v=21';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=21';
+import { renderDesignStage } from './ui/stage-design.js?v=21';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
+  bomUnits: 'wallspec_bom_units_v1',
   excludedBom: 'wallspec_excluded_bom_v1',
   pdfSheets: 'wallspec_pdf_sheets_v1',
   config: 'wallspec_last_config_v5',
@@ -65,6 +66,7 @@ function loadDocTitle() {
 
 const savedConfig = loadJson(STORAGE_KEYS.config, {});
 const savedPrices = loadJson(STORAGE_KEYS.unitPrices, {});
+const savedBomUnits = loadJson(STORAGE_KEYS.bomUnits, {});
 const savedExcludedBom = loadJson(STORAGE_KEYS.excludedBom, {});
 const defaultSheetIds = PDF_SHEET_DEFS.map((s) => s.id);
 const savedPdfSheetsRaw = loadJson(STORAGE_KEYS.pdfSheets, null);
@@ -103,6 +105,7 @@ const state = {
     ...DEFAULT_UNIT_PRICES_INR,
     ...savedPrices
   },
+  bomUnits: savedBomUnits,
   excludedBomItems: savedExcludedBom,
   pdfSheets: initialPdfSheets.length ? initialPdfSheets : defaultSheetIds
 };
@@ -160,7 +163,12 @@ if (docTitleInputEl) {
 }
 
 function computeAll() {
-  const blueprint = calculateBlueprint(state.config, state.unitPrices, state.excludedBomItems);
+  const blueprint = calculateBlueprint(
+    state.config,
+    state.unitPrices,
+    state.excludedBomItems,
+    state.bomUnits
+  );
   const validation = validateBlueprint(blueprint);
   return { blueprint, validation };
 }
@@ -271,6 +279,21 @@ const handlers = {
   },
   resetUnitPrices() {
     state.unitPrices = { ...DEFAULT_UNIT_PRICES_INR };
+    state.bomUnits = {};
+    saveJson(STORAGE_KEYS.unitPrices, state.unitPrices);
+    saveJson(STORAGE_KEYS.bomUnits, state.bomUnits);
+    render();
+  },
+  changeBomUnit(key, newUnitId) {
+    const { blueprint } = computeAll();
+    const item = blueprint.bom.items.find((i) => i.key === key);
+    const oldUnitId = item ? item.unitId : state.bomUnits[key];
+    if (!item || oldUnitId === newUnitId) return;
+    const currentPrice = state.unitPrices[key] !== undefined ? state.unitPrices[key] : item.unitPriceInr;
+    const convertedPrice = convertBomUnitPrice(key, oldUnitId, newUnitId, currentPrice, blueprint.spec);
+    state.bomUnits = { ...state.bomUnits, [key]: newUnitId };
+    state.unitPrices = { ...state.unitPrices, [key]: convertedPrice };
+    saveJson(STORAGE_KEYS.bomUnits, state.bomUnits);
     saveJson(STORAGE_KEYS.unitPrices, state.unitPrices);
     render();
   },

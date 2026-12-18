@@ -17,7 +17,7 @@
   <pre id="log"></pre>
 
   <script type="module">
-    import { calculateBlueprint } from './src/engine/calculator.js';
+    import { calculateBlueprint, convertBomUnitPrice } from './src/engine/calculator.js';
     import { validateBlueprint } from './src/engine/validator.js';
     import { buildAllViews } from './src/drawings/views.js';
     import { generateBlueprintPdfBytes } from './src/drawings/pdf-exporter.js';
@@ -126,7 +126,7 @@
       'Vector PDF 1.4 header, 6-page full & 2-page selective export intact',
       pdfText.startsWith('%PDF-1.4') &&
         pdfText.includes('/Count 6') &&
-        pdfText.includes('CLIMBFIT WALLS') &&
+        pdfText.includes('CLIMBFIT // PURPLE-PRINT') &&
         pdfText.includes('xref') &&
         pdfText.trim().endsWith('%%EOF') &&
         pdfPartialText.includes('/Count 2'),
@@ -161,6 +161,27 @@
         harnessBp.drillingGrid.wallRows === 19 &&
         harnessBp.ledLayout.totalLeds === 209,
       `${harnessBp.ledLayout.totalLeds} LEDs (pad ${harnessBp.drillingGrid.actualStartXMm} / ${harnessBp.drillingGrid.actualStartYMm} mm)`
+    );
+
+    // 8. BOM unit switching & proportional price conversion
+    const convSteelKg = convertBomUnitPrice('steel_pipe_m', 'm', 'kg', 175, modBp.spec);
+    const convPlySqft = convertBomUnitPrice('plywood_sheet', 'sheets', 'sqft', 3200, modBp.spec);
+    const unitSwitchedBp = calculateBlueprint(
+      { sizePreset: 'M', frameConfig: 'modular', angleDeg: 20 },
+      { steel_pipe_m: convSteelKg, plywood_sheet: convPlySqft },
+      {},
+      { steel_pipe_m: 'kg', plywood_sheet: 'sqft' }
+    );
+    const basePipeTotal = modBp.bom.items.find((i) => i.key === 'steel_pipe_m').lineTotalInr;
+    const kgPipeItem = unitSwitchedBp.bom.items.find((i) => i.key === 'steel_pipe_m');
+    const sqftPlyItem = unitSwitchedBp.bom.items.find((i) => i.key === 'plywood_sheet');
+    assert(
+      'BOM unit switching converts qty and unit price proportionally',
+      kgPipeItem.unit === 'kg' &&
+        Math.abs(kgPipeItem.lineTotalInr - basePipeTotal) < 5 &&
+        sqftPlyItem.unit === 'sq ft' &&
+        sqftPlyItem.unitPriceInr === 100,
+      `Steel: ${kgPipeItem.qty} kg @ ₹${kgPipeItem.unitPriceInr}, Ply: ${sqftPlyItem.qty} sq ft @ ₹${sqftPlyItem.unitPriceInr}`
     );
 
     summaryEl.innerHTML = `<span class="${passed === total ? 'pass' : 'fail'}">${passed} / ${total} checks passed</span>`;

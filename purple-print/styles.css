@@ -1117,26 +1117,63 @@ body {
   width: 100%;
   border-collapse: collapse;
   background: var(--bg-surface);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .data-table th {
   background: var(--bg-subtle);
-  color: var(--text-primary);
+  color: var(--text-secondary);
   font-weight: 600;
-  font-size: 11.5px;
+  font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   text-align: left;
-  padding: 9px 12px;
+  padding: 8px 9px;
   border-bottom: 1px solid var(--border-strong);
   white-space: nowrap;
 }
 
 .data-table td {
-  padding: 8px 12px;
+  padding: 7px 9px;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
+}
+
+.bom-table .bom-cell-material {
+  min-width: 160px;
+}
+
+.bom-unit-select {
+  height: 28px;
+  padding: 0 6px;
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  min-width: 68px;
+  max-width: 84px;
+  border-radius: 5px;
+}
+
+.bom-unit-static {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.bom-mobile-wt {
+  display: none;
+}
+
+.price-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.price-prefix {
+  display: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
 }
 
 .data-table tr:hover td {
@@ -1173,26 +1210,27 @@ body {
 }
 
 .price-input {
-  width: 102px;
-  height: 29px;
-  padding: 0 8px;
+  width: 86px;
+  height: 28px;
+  padding: 0 7px;
   text-align: right;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
   border: 1px solid var(--border-strong);
-  background: var(--bg-shell);
+  border-radius: 5px;
+  background: var(--bg-subtle);
   color: var(--text-primary);
 }
 
 .price-input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: 1.5px solid var(--accent);
+  border-color: var(--accent);
 }
 
 .bom-footer-grid {
   display: grid;
-  grid-template-columns: 1fr 350px;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 12px;
   align-items: start;
 }
 
@@ -1238,12 +1276,17 @@ body {
   font-weight: 600;
 }
 
+@media (max-width: 1140px) {
+  .bom-footer-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 980px) {
   .kpi-strip,
   .grid-3,
   .grid-2,
-  .advanced-body,
-  .bom-footer-grid {
+  .advanced-body {
     grid-template-columns: 1fr;
   }
 
@@ -1867,6 +1910,106 @@ body {
   }
 }
 
+@media (max-width: 720px) {
+  .bom-table-wrap {
+    overflow-x: visible;
+  }
+
+  .bom-table,
+  .bom-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .bom-table thead {
+    display: none;
+  }
+
+  .bom-table tbody tr {
+    display: grid;
+    grid-template-columns: 24px auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "chk mat mat total"
+      ".   qty unit price";
+    align-items: center;
+    gap: 8px 8px;
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .bom-table td {
+    padding: 0;
+    border-bottom: none;
+    min-width: 0;
+  }
+
+  .bom-table .bom-cell-check {
+    grid-area: chk;
+    align-self: start;
+    padding-top: 2px;
+  }
+
+  .bom-table .bom-cell-material {
+    grid-area: mat;
+    min-width: 0;
+  }
+
+  .bom-table .bom-cell-total {
+    grid-area: total;
+    align-self: start;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+
+  .bom-table .bom-cell-qty {
+    grid-area: qty;
+    text-align: left !important;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .bom-table .bom-cell-unit {
+    grid-area: unit;
+  }
+
+  .bom-table .bom-cell-weight {
+    display: none;
+  }
+
+  .bom-table .bom-mobile-wt {
+    display: inline;
+  }
+
+  .bom-table .bom-cell-price {
+    grid-area: price;
+    justify-self: end;
+  }
+
+  .bom-unit-select {
+    height: 32px;
+    font-size: 12px;
+  }
+
+  .price-prefix {
+    display: inline;
+  }
+
+  .price-input {
+    width: 84px;
+    height: 32px;
+    font-size: 12.5px;
+  }
+
+  .cmp-table th,
+  .cmp-table td {
+    padding: 6px 7px;
+    font-size: 11.5px;
+    white-space: normal;
+  }
+}
+
 @media (max-width: 640px) {
   .top-bar__brand {
     padding: 0 12px;
@@ -1900,11 +2043,6 @@ body {
     right: 0;
     left: auto;
     max-width: calc(100vw - 24px);
-  }
-
-  .price-input {
-    width: 86px;
-    height: 36px;
   }
 
   .bom-header {

@@ -13,7 +13,7 @@ import {
   STANDARD_PIPE_STOCK_MM,
   STEEL_DENSITY_KG_M3,
   WALL_SIZE_PRESETS
-} from './constants.js?v=20';
+} from './constants.js?v=21';
 
 export function roundTo(value, decimals = 2) {
   const factor = 10 ** decimals;
@@ -1174,9 +1174,73 @@ export function calculateAngleGeometry(spec) {
 }
 
 /**
+ * Supported selectable units per BOM line item (factor = units per canonical base unit).
+ */
+export function getBomUnitOptions(key, spec) {
+  const pipeKgPerM = spec?.pipeKgPerM || 1.77;
+  switch (key) {
+    case 'steel_pipe_m':
+      return [
+        { id: 'm', label: 'm', factor: 1, decimals: 2 },
+        { id: 'ft', label: 'ft', factor: 3.28084, decimals: 2 },
+        { id: 'kg', label: 'kg', factor: pipeKgPerM, decimals: 1 },
+        { id: 'bar6m', label: '6m bar', factor: 1 / 6, decimals: 2 }
+      ];
+    case 'plywood_sheet':
+      return [
+        { id: 'sheets', label: 'sheets', factor: 1, decimals: 0 },
+        { id: 'sqft', label: 'sq ft', factor: 32, decimals: 1 },
+        { id: 'sqm', label: 'm²', factor: 2.9768, decimals: 2 }
+      ];
+    case 'wire_rope_m':
+      return [
+        { id: 'm', label: 'm', factor: 1, decimals: 2 },
+        { id: 'ft', label: 'ft', factor: 3.28084, decimals: 2 }
+      ];
+    case 'tnut_set':
+    case 'ply_screw_nos':
+      return [
+        { id: 'nos', label: 'nos', factor: 1, decimals: 0 },
+        { id: 'pack100', label: '100-pk', factor: 0.01, decimals: 2 }
+      ];
+    case 'led_node':
+      return [
+        { id: 'nos', label: 'nos', factor: 1, decimals: 0 },
+        { id: 'pack50', label: '50-pk', factor: 0.02, decimals: 2 },
+        { id: 'pack100', label: '100-pk', factor: 0.01, decimals: 2 }
+      ];
+    case 'module_bolt_set':
+      return [
+        { id: 'sets', label: 'sets', factor: 1, decimals: 0 },
+        { id: 'pack25', label: '25-pk', factor: 0.04, decimals: 2 }
+      ];
+    default:
+      return null;
+  }
+}
+
+export function convertBomUnitPrice(key, oldUnitId, newUnitId, currentPrice, spec) {
+  const options = getBomUnitOptions(key, spec);
+  if (!options) return Math.max(0, Number(currentPrice) || 0);
+  const oldOpt = options.find((o) => o.id === oldUnitId) || options[0];
+  const newOpt = options.find((o) => o.id === newUnitId) || options[0];
+  if (!oldOpt || !newOpt || newOpt.factor <= 0) return Math.max(0, Number(currentPrice) || 0);
+  return roundTo(Math.max(0, Number(currentPrice) || 0) * (oldOpt.factor / newOpt.factor), 2);
+}
+
+/**
  * Build Bill of Materials and pricing summary for a given frame & shared geometry.
  */
-export function buildBOM(spec, frame, panelLayout, drillingGrid, angleGeo, unitPrices = {}, excludedKeys = {}) {
+export function buildBOM(
+  spec,
+  frame,
+  panelLayout,
+  drillingGrid,
+  angleGeo,
+  unitPrices = {},
+  excludedKeys = {},
+  bomUnits = {}
+) {
   const prices = { ...DEFAULT_UNIT_PRICES_INR, ...unitPrices };
   const screwCount = computePlywoodScrewCount(spec, frame);
   const hingeCount = Math.max(2, Math.ceil(spec.widthMm / 1220));
@@ -1283,10 +1347,24 @@ export function buildBOM(spec, frame, panelLayout, drillingGrid, angleGeo, unitP
 
   const items = rawItems.map((item) => {
     const included = !excludedKeys[item.key];
+    const unitOptions = getBomUnitOptions(item.key, spec) || [{ id: item.unit, label: item.unit, factor: 1, decimals: 2 }];
+    const baseUnitOpt = unitOptions[0];
+    const selectedId = bomUnits[item.key];
+    const activeUnitOpt = unitOptions.find((o) => o.id === selectedId) || baseUnitOpt;
+    const qty =
+      activeUnitOpt.factor === 1
+        ? item.qty
+        : roundTo(item.qty * activeUnitOpt.factor, activeUnitOpt.decimals ?? 2);
     const unitPriceInr = Math.max(0, Number(prices[item.key]) || 0);
-    const lineTotalInr = included ? roundTo(item.qty * unitPriceInr, 2) : 0;
+    const lineTotalInr = included ? roundTo(qty * unitPriceInr, 2) : 0;
     return {
       ...item,
+      baseQty: item.qty,
+      qty,
+      unit: activeUnitOpt.label,
+      unitId: activeUnitOpt.id,
+      baseUnitId: baseUnitOpt.id,
+      unitOptions,
       included,
       unitPriceInr,
       lineTotalInr
@@ -1329,7 +1407,7 @@ function computePlywoodScrewCount(spec, frame) {
  * Complete unified calculation entry point.
  * Evaluates both frame options on the shared wall/panel/drilling/angle engine for live comparison.
  */
-export function calculateBlueprint(rawConfig = {}, unitPrices = {}, excludedKeys = {}) {
+export function calculateBlueprint(rawConfig = {}, unitPrices = {}, excludedKeys = {}, bomUnits = {}) {
   const spec = resolveConfig(rawConfig);
   const panelLayout = calculatePanelLayout(spec);
   const drillingGrid = calculateDrillingGrid(spec, panelLayout);
@@ -1350,8 +1428,26 @@ export function calculateBlueprint(rawConfig = {}, unitPrices = {}, excludedKeys
 
   const activeFrame = spec.frameConfig === 'modular' ? modularFrame : fixedFrame;
 
-  const modularBom = buildBOM(modularSpec, modularFrame, panelLayout, drillingGrid, angleGeometry, unitPrices, excludedKeys);
-  const fixedBom = buildBOM(fixedSpec, fixedFrame, panelLayout, drillingGrid, angleGeometry, unitPrices, excludedKeys);
+  const modularBom = buildBOM(
+    modularSpec,
+    modularFrame,
+    panelLayout,
+    drillingGrid,
+    angleGeometry,
+    unitPrices,
+    excludedKeys,
+    bomUnits
+  );
+  const fixedBom = buildBOM(
+    fixedSpec,
+    fixedFrame,
+    panelLayout,
+    drillingGrid,
+    angleGeometry,
+    unitPrices,
+    excludedKeys,
+    bomUnits
+  );
   const activeBom = spec.frameConfig === 'modular' ? modularBom : fixedBom;
 
   const comparison = {

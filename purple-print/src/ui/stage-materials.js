@@ -1,6 +1,6 @@
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=20';
-import { formatDims2D, formatLength } from '../engine/units.js?v=20';
-import { ICONS } from './icons.js?v=20';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=21';
+import { formatDims2D, formatLength } from '../engine/units.js?v=21';
+import { ICONS } from './icons.js?v=21';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -48,11 +48,11 @@ export function renderMaterialsPanel(container, state, blueprint, handlers) {
       </div>
 
       <!-- Compact BOM Table -->
-      <div class="table-wrap">
-        <table class="data-table">
+      <div class="table-wrap bom-table-wrap">
+        <table class="data-table bom-table">
           <thead>
             <tr>
-              <th style="width:38px; text-align:center;">
+              <th class="bom-cell-check" style="width:34px; text-align:center;">
                 <input
                   id="bom-toggle-all"
                   type="checkbox"
@@ -61,12 +61,12 @@ export function renderMaterialsPanel(container, state, blueprint, handlers) {
                   aria-label="Include or exclude all material items"
                 />
               </th>
-              <th>Material</th>
-              <th class="num-col">Qty</th>
-              <th>Unit</th>
-              <th class="num-col">Weight (kg)</th>
-              <th class="num-col">Unit Price (INR)</th>
-              <th class="num-col">Total (INR)</th>
+              <th class="bom-cell-material">Material</th>
+              <th class="num-col bom-cell-qty">Qty</th>
+              <th class="bom-cell-unit">Unit</th>
+              <th class="num-col bom-cell-weight">Wt (kg)</th>
+              <th class="num-col bom-cell-price">Rate ₹</th>
+              <th class="num-col bom-cell-total">Total ₹</th>
             </tr>
           </thead>
           <tbody>
@@ -74,7 +74,7 @@ export function renderMaterialsPanel(container, state, blueprint, handlers) {
               .map(
                 (item) => `
                   <tr class="${item.included ? '' : 'bom-row--excluded'}">
-                    <td style="text-align:center;">
+                    <td class="bom-cell-check" style="text-align:center;">
                       <input
                         type="checkbox"
                         class="bom-include-cb"
@@ -83,25 +83,43 @@ export function renderMaterialsPanel(container, state, blueprint, handlers) {
                         aria-label="Include ${item.material} in estimate"
                       />
                     </td>
-                    <td>
+                    <td class="bom-cell-material">
                       <strong>${item.material}</strong>
-                      <span class="item-sub">${item.included ? item.note : `Excluded from total · ${item.note}`}</span>
+                      <span class="item-sub">${item.included ? item.note : `Excluded · ${item.note}`}<span class="bom-mobile-wt"> · ${item.included ? item.weightKg.toFixed(1) : '0.0'} kg</span></span>
                     </td>
-                    <td class="num-col">${item.qty}</td>
-                    <td>${item.unit}</td>
-                    <td class="num-col">${item.included ? item.weightKg.toFixed(1) : '0.0'}</td>
-                    <td class="num-col">
-                      <input
-                        type="number"
-                        class="price-input"
-                        data-price-key="${item.key}"
-                        min="0"
-                        step="1"
-                        value="${item.unitPriceInr}"
-                        aria-label="Unit price in INR for ${item.material}"
-                      />
+                    <td class="num-col bom-cell-qty">${item.qty}</td>
+                    <td class="bom-cell-unit">
+                      ${
+                        item.unitOptions && item.unitOptions.length > 1
+                          ? `
+                            <select class="select bom-unit-select" data-bom-unit="${item.key}" aria-label="Unit for ${item.material}">
+                              ${item.unitOptions
+                                .map(
+                                  (uOpt) =>
+                                    `<option value="${uOpt.id}" ${uOpt.id === item.unitId ? 'selected' : ''}>${uOpt.label}</option>`
+                                )
+                                .join('')}
+                            </select>
+                          `
+                          : `<span class="bom-unit-static">${item.unit}</span>`
+                      }
                     </td>
-                    <td class="num-col" data-line-total="${item.key}">${formatInr(item.lineTotalInr)}</td>
+                    <td class="num-col bom-cell-weight">${item.included ? item.weightKg.toFixed(1) : '0.0'}</td>
+                    <td class="num-col bom-cell-price">
+                      <div class="price-input-wrap">
+                        <span class="price-prefix">₹</span>
+                        <input
+                          type="number"
+                          class="price-input"
+                          data-price-key="${item.key}"
+                          min="0"
+                          step="0.01"
+                          value="${item.unitPriceInr}"
+                          aria-label="Unit price in INR for ${item.material}"
+                        />
+                      </div>
+                    </td>
+                    <td class="num-col bom-cell-total" data-line-total="${item.key}">${formatInr(item.lineTotalInr)}</td>
                   </tr>
                 `
               )
@@ -133,7 +151,7 @@ export function renderMaterialsPanel(container, state, blueprint, handlers) {
           </div>
 
           <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table cmp-table">
               <thead>
                 <tr>
                   <th>Metric</th>
@@ -219,6 +237,12 @@ export function renderMaterialsPanel(container, state, blueprint, handlers) {
   container.querySelectorAll('[data-bom-include]').forEach((cb) => {
     cb.addEventListener('change', (e) => {
       handlers.toggleBomItem(cb.dataset.bomInclude, e.target.checked);
+    });
+  });
+
+  container.querySelectorAll('[data-bom-unit]').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      handlers.changeBomUnit(sel.dataset.bomUnit, sel.value);
     });
   });
 

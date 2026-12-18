@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=20';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=20';
-import { roundTo } from '../engine/calculator.js?v=20';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=20';
+import { DrawingScene } from './primitives.js?v=21';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=21';
+import { roundTo } from '../engine/calculator.js?v=21';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=21';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
