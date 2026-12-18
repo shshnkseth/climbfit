@@ -2,13 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=4';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=4';
-import { buildAllViews } from '../drawings/views.js?v=4';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=4';
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=4';
-import { buildShareUrl } from '../engine/share.js?v=4';
-import { ICONS } from './icons.js?v=4';
+} from '../engine/constants.js?v=5';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=5';
+import { buildAllViews } from '../drawings/views.js?v=5';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=5';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=5';
+import { buildShareUrl } from '../engine/share.js?v=5';
+import { ICONS } from './icons.js?v=5';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -55,11 +55,33 @@ export function renderDesignStage(container, state, blueprint, validation, handl
                 `;
               })
               .join('')}
+            <button type="button" id="btn-size-custom" class="size-pill ${config.useCustomDimensions ? 'is-selected' : ''}">
+              <span class="size-pill__id">Custom</span>
+              <span class="size-pill__dim">${spec.widthFt}×${spec.heightFt}ft</span>
+              <span class="size-pill__sub">Edit W×H</span>
+            </button>
           </div>
+
+          ${
+            config.useCustomDimensions
+              ? `
+                <div class="custom-dims-inline">
+                  <div class="field">
+                    <label for="adv-width-ft">Width (ft)</label>
+                    <input id="adv-width-ft" class="input input--mono" type="number" min="4" max="32" step="1" value="${spec.widthFt}" />
+                  </div>
+                  <div class="field">
+                    <label for="adv-height-ft">Height (ft)</label>
+                    <input id="adv-height-ft" class="input input--mono" type="number" min="6" max="20" step="1" value="${spec.heightFt}" />
+                  </div>
+                </div>
+              `
+              : ''
+          }
 
           <label class="kicker-toggle ${config.includeKicker ? 'is-active' : ''}">
             <input id="cfg-include-kicker" type="checkbox" ${config.includeKicker ? 'checked' : ''} />
-            <span class="kicker-toggle__label">1 ft Kicker (${formatDims2D(spec.widthMm, 305, unit)})</span>
+            <span class="kicker-toggle__label">Add 1 ft Kicker (${formatDims2D(spec.widthMm, 305, unit)})</span>
             <span class="kicker-badge mono">${
               config.includeKicker
                 ? `+${drillingGrid.kickerHolesCount}H · +${drillingGrid.kickerLedsCount} LED`
@@ -134,27 +156,10 @@ export function renderDesignStage(container, state, blueprint, validation, handl
         <!-- 4. Collapsed Advanced Parameters -->
         <details id="advanced-params-details" class="advanced-details advanced-details--sidebar" ${advancedWasOpen ? 'open' : ''}>
           <summary>
-            <span class="section-title-row">${ICONS.sliders()} <span>Advanced</span></span>
+            <span class="section-title-row">${ICONS.sliders()} <span>Advanced Engineering</span></span>
             <span class="section-hint mono">${spec.pipeProfile.id}</span>
           </summary>
           <div class="advanced-body advanced-body--sidebar">
-            <label class="checkbox-field checkbox-field--sidebar">
-              <input id="adv-custom-dims" type="checkbox" ${config.useCustomDimensions ? 'checked' : ''} />
-              <span>Custom W / H (ft)</span>
-            </label>
-
-            <div class="field">
-              <label for="adv-width-ft">Width (ft)</label>
-              <input id="adv-width-ft" class="input input--mono" type="number" min="4" max="32" step="1"
-                value="${spec.widthFt}" ${config.useCustomDimensions ? '' : 'disabled'} />
-            </div>
-
-            <div class="field">
-              <label for="adv-height-ft">Height (ft)</label>
-              <input id="adv-height-ft" class="input input--mono" type="number" min="6" max="20" step="1"
-                value="${spec.heightFt}" ${config.useCustomDimensions ? '' : 'disabled'} />
-            </div>
-
             <div class="field" style="grid-column: span 2;">
               <label for="adv-pipe-profile">Steel Pipe</label>
               <select id="adv-pipe-profile" class="select">
@@ -271,19 +276,24 @@ export function renderDesignStage(container, state, blueprint, validation, handl
               <button id="btn-zoom-in" type="button" class="btn btn--ghost btn--sm" title="Zoom in" aria-label="Zoom in">${ICONS.zoomIn()}</button>
               <button id="btn-zoom-fit" type="button" class="btn btn--ghost btn--sm" title="Fit to screen">${ICONS.fit()}<span>Fit</span></button>
             </div>
-
-            <div class="export-controls">
-              <button id="btn-export-png" type="button" class="btn btn--ghost btn--sm" title="Download high-res PNG of current view">
-                ${ICONS.image()}<span>PNG</span>
-              </button>
-              <button id="btn-export-pdf-bp" type="button" class="btn btn--ghost btn--sm" title="Download multi-page vector PDF">
-                ${ICONS.pdf()}<span>PDF</span>
-              </button>
-              <button id="btn-share-link" type="button" class="btn btn--primary btn--sm" title="Copy shareable link with current settings">
-                ${ICONS.share()}<span>Share</span>
-              </button>
-            </div>
           </div>
+        </div>
+
+        <!-- Dedicated Accessible Export Bar -->
+        <div class="export-bar">
+          <span class="export-bar__label">Export &amp; Share</span>
+          <div class="export-controls">
+            <button id="btn-export-png" type="button" class="btn btn--ghost btn--sm" title="Download high-res PNG of current view">
+              ${ICONS.image()}<span>Download PNG</span>
+            </button>
+            <button id="btn-export-pdf-bp" type="button" class="btn btn--ghost btn--sm" title="Download multi-page vector PDF">
+              ${ICONS.pdf()}<span>Export PDF</span>
+            </button>
+            <button id="btn-share-link" type="button" class="btn btn--primary btn--sm" title="Copy shareable link with current settings">
+              ${ICONS.share()}<span>Share Link</span>
+            </button>
+          </div>
+          <span id="bp-export-status" class="mono bp-status-msg" aria-live="polite"></span>
         </div>
 
         <div id="svg-viewport" class="svg-viewport">
@@ -297,7 +307,6 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           </div>
 
           <div class="bp-actions-right">
-            <span id="bp-export-status" class="mono bp-status-msg"></span>
             ${renderDetailPopover(activeTab, blueprint, unit)}
             <details class="validation-details validation-details--up">
               <summary class="status-pill ${validation.valid ? 'status-pill--ok' : 'status-pill--err'}">
@@ -343,6 +352,10 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     });
   });
 
+  container.querySelector('#btn-size-custom').addEventListener('click', () => {
+    handlers.updateConfig({ useCustomDimensions: true });
+  });
+
   container.querySelector('#cfg-include-kicker').addEventListener('change', (e) => {
     handlers.updateConfig({ includeKicker: e.target.checked });
   });
@@ -368,12 +381,9 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     state.advancedExpanded = detailsEl.open;
   });
 
-  container.querySelector('#adv-custom-dims').addEventListener('change', (e) => {
-    handlers.updateConfig({ useCustomDimensions: e.target.checked });
-  });
-
   const bindAdvNum = (id, key) => {
     const el = container.querySelector(`#${id}`);
+    if (!el) return;
     el.addEventListener('change', () => {
       handlers.updateAdvanced({ [key]: Number(el.value) });
     });

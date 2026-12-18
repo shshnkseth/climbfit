@@ -1,11 +1,11 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js?v=4';
-import { calculateBlueprint } from './engine/calculator.js?v=4';
-import { parseShareSearch } from './engine/share.js?v=4';
-import { formatDims2D } from './engine/units.js?v=4';
-import { validateBlueprint } from './engine/validator.js?v=4';
-import { ICONS } from './ui/icons.js?v=4';
-import { renderDesignStage } from './ui/stage-design.js?v=4';
-import { renderMaterialsStage } from './ui/stage-materials.js?v=4';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js?v=5';
+import { calculateBlueprint } from './engine/calculator.js?v=5';
+import { parseShareSearch } from './engine/share.js?v=5';
+import { formatDims2D } from './engine/units.js?v=5';
+import { validateBlueprint } from './engine/validator.js?v=5';
+import { ICONS } from './ui/icons.js?v=5';
+import { renderDesignStage } from './ui/stage-design.js?v=5';
+import { renderMaterialsStage } from './ui/stage-materials.js?v=5';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',

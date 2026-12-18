@@ -1,6 +1,7 @@
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=4';
-import { formatDims2D, formatLength } from '../engine/units.js?v=4';
-import { ICONS } from './icons.js?v=4';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=5';
+import { buildShareUrl } from '../engine/share.js?v=5';
+import { formatDims2D, formatLength } from '../engine/units.js?v=5';
+import { ICONS } from './icons.js?v=5';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -56,6 +57,7 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button id="btn-reset-prices" type="button" class="btn btn--ghost btn--sm">${ICONS.reset()}<span>Reset Rates</span></button>
             <button id="btn-back-blueprint" type="button" class="btn btn--ghost btn--sm">${ICONS.arrowLeft()}<span>Blueprint</span></button>
+            <button id="btn-share-bom" type="button" class="btn btn--ghost btn--sm">${ICONS.share()}<span>Share Link</span></button>
             <button id="btn-export-pdf" type="button" class="btn btn--primary btn--sm">${ICONS.pdf()}<span>Export PDF</span></button>
           </div>
         </div>
@@ -241,6 +243,17 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
 
   container.querySelector('#btn-back-blueprint').addEventListener('click', () => {
     handlers.goToStage('design');
+  });
+
+  container.querySelector('#btn-share-bom').addEventListener('click', async () => {
+    const shareUrl = buildShareUrl(state);
+    const fb = container.querySelector('#pdf-export-feedback');
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      if (fb) fb.textContent = 'Share link copied';
+    } catch {
+      window.prompt('Copy shareable blueprint link:', shareUrl);
+    }
   });
 
   container.querySelector('#btn-export-pdf').addEventListener('click', () => {
