@@ -648,12 +648,15 @@ window.CLIMBFIT_CONFIG = Object.assign({
           window.cfTrack('generate_lead', { currency: 'INR', value: 1, inquiry_type: payload.type });
 
           contactForm.style.display = 'none';
+          const firstName = payload.name.split(/\s+/)[0];
+          const titleEl = document.getElementById('form-success-title');
+          if (titleEl) {
+            titleEl.textContent = firstName ? `Thank you for reaching out, ${firstName}!` : 'Thank you for reaching out!';
+          }
           const noteEl = document.getElementById('form-success-note');
           if (noteEl) {
-            noteEl.textContent = "Thanks for reaching out! We've received your details and will get back to you within 24 hours.";
+            noteEl.textContent = "We're excited to hear from you — someone on our team will write back soon.";
           }
-          const refEl = document.getElementById('form-success-ref');
-          if (refEl) refEl.textContent = `Reference ID: ${submissionRef}`;
           if (successPanel) {
             successPanel.style.display = 'block';
             successPanel.focus();
