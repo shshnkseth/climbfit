@@ -1,21 +1,29 @@
 /**
  * ClimbFit Website — Contact & Newsletter Form Handler (Google Apps Script)
  *
- * SETUP (2 minutes):
- * 1. Open https://script.google.com under anind@climbfit.com (or an account with
- *    anind@climbfit.com added under Gmail > Settings > Accounts > "Send mail as").
- * 2. Paste this entire file and save.
- * 3. Optional: paste a Google Sheet ID in SPREADSHEET_ID (or leave blank to
- *    auto-create "ClimbFit Website Leads" on first submission).
- * 4. Deploy > Web app > Execute as: Me > Who has access: Anyone.
- * 5. Paste the Web App URL into window.CLIMBFIT_CONFIG.formEndpoint in js/main.js.
+ * Collects all Contact & Newsletter form submissions into Google Sheets
+ * and sends a summary notification email to your configured recipients
+ * (without sending an automated reply email to the submitter).
+ *
+ * SETUP:
+ * 1. Open https://script.google.com and paste this file.
+ * 2. Set NOTIFY_EMAILS below (inside script.google.com, or in Project Settings >
+ *    Script Properties as NOTIFY_EMAILS) to your comma-separated notification emails.
+ * 3. Optional: paste an existing Google Sheet ID in SPREADSHEET_ID (or leave blank
+ *    to auto-create "ClimbFit Website Leads" on first submission).
+ * 4. Deploy > Manage deployments > Edit > New version > Deploy (Execute as: Me, Anyone).
  */
 
-const PRIMARY_FROM_EMAIL = 'anind@climbfit.com';
-const FALLBACK_FROM_EMAIL = 'anind@climbfit.in';
-const ADMIN_EMAIL = 'anind@climbfit.in';
-const BRAND_NAME = 'ClimbFit';
+const NOTIFY_EMAILS = 'anind@climbfit.in'; // Replace in script.google.com or set Script Property NOTIFY_EMAILS
 const SPREADSHEET_ID = ''; // Optional: paste an existing Google Sheet ID, or leave blank to auto-create one.
+
+function getNotificationRecipients_() {
+  try {
+    const prop = PropertiesService.getScriptProperties().getProperty('NOTIFY_EMAILS');
+    if (prop && prop.trim()) return prop.trim();
+  } catch (_) {}
+  return NOTIFY_EMAILS;
+}
 
 function getOrCreateSpreadsheet_() {
   if (SPREADSHEET_ID) {
@@ -50,91 +58,6 @@ function formatIST_(date) {
   return Utilities.formatDate(date, 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss') + ' IST';
 }
 
-/**
- * Resolve a safe ClimbFit sender address so user-facing auto-replies NEVER expose
- * a personal mailbox address in the From header.
- */
-function resolveSafeSender_() {
-  const candidates = [PRIMARY_FROM_EMAIL, FALLBACK_FROM_EMAIL];
-  let activeEmail = '';
-  try {
-    activeEmail = String(Session.getActiveUser().getEmail() || '').toLowerCase();
-  } catch (_) {}
-
-  let aliases = [];
-  try {
-    aliases = (GmailApp.getAliases() || []).map(a => String(a).toLowerCase());
-  } catch (_) {}
-
-  for (let i = 0; i < candidates.length; i++) {
-    const addr = candidates[i].toLowerCase();
-    if (activeEmail === addr || aliases.indexOf(addr) !== -1) {
-      return { email: candidates[i], useFromOption: aliases.indexOf(addr) !== -1 };
-    }
-  }
-  return null;
-}
-
-function sendContactAutoReply_(data, refId) {
-  const sender = resolveSafeSender_();
-  if (!sender) {
-    return false; // Refuse to send from an undisclosed personal email address
-  }
-
-  const firstName = String(data.name || 'there').trim().split(/\s+/)[0];
-  const subject = `Thanks for reaching out to ${BRAND_NAME} (${refId})`;
-
-  const body =
-    `Hi ${firstName},\n\n` +
-    `Thanks for reaching out to ClimbFit! We received your message (Ref: ${refId}) and will get back to you within 24 hours.\n\n` +
-    `In the meantime, here is a quick overview of what we build:\n` +
-    `- Website: https://www.climbfit.in\n` +
-    `- Services & Turnkey Walls: https://www.climbfit.in/services.html\n` +
-    `- Standard Wall (Training Board): https://www.climbfit.in/training-board.html\n\n` +
-    `Need anything urgent? Simply reply to this email or call +91 8982 789 640.\n\n` +
-    `Best,\n` +
-    `Anind & the ClimbFit Team\n` +
-    `https://www.climbfit.in`;
-
-  const opts = {
-    name: 'ClimbFit Team',
-    replyTo: sender.email
-  };
-  if (sender.useFromOption) {
-    opts.from = sender.email;
-  }
-
-  GmailApp.sendEmail(data.email, subject, body, opts);
-  return true;
-}
-
-function sendNewsletterWelcome_(email) {
-  const sender = resolveSafeSender_();
-  if (!sender) {
-    return false;
-  }
-
-  const subject = 'Subscribed to ClimbFit Field Notes';
-  const body =
-    `Thanks for subscribing to ClimbFit Field Notes!\n\n` +
-    `Explore our website and services anytime:\n` +
-    `- Website: https://www.climbfit.in\n` +
-    `- Services: https://www.climbfit.in/services.html\n\n` +
-    `— ClimbFit Team\n` +
-    `https://www.climbfit.in`;
-
-  const opts = {
-    name: 'ClimbFit Team',
-    replyTo: sender.email
-  };
-  if (sender.useFromOption) {
-    opts.from = sender.email;
-  }
-
-  GmailApp.sendEmail(email, subject, body, opts);
-  return true;
-}
-
 function doPost(e) {
   try {
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
@@ -150,6 +73,7 @@ function doPost(e) {
     const refId = data.submissionRef || ('CF-' + now.getTime().toString(36).toUpperCase().slice(-6));
     const formType = data.formType === 'newsletter' ? 'newsletter' : 'contact';
     const ss = getOrCreateSpreadsheet_();
+    const recipients = getNotificationRecipients_();
 
     if (formType === 'newsletter') {
       const email = String(data.email || '').trim();
@@ -166,17 +90,21 @@ function doPost(e) {
       ]);
 
       MailApp.sendEmail({
-        to: ADMIN_EMAIL,
+        to: recipients,
         subject: `[ClimbFit Newsletter] New subscriber: ${email}`,
         body:
-          `Email: ${email}\nTime: ${istTime}\nGoogle Sheet: ${ss.getUrl()}\n` +
-          `Page: ${data.pageUrl || ''}\nReferrer: ${data.referrer || 'Direct'}\n` +
-          `UTM Source: ${data.utmSource || '-'}\nTimezone: ${data.timezone || '-'}`
+          `New newsletter subscriber on climbfit.in\n` +
+          `Ref ID: ${refId}\n` +
+          `Google Sheet: ${ss.getUrl()}\n\n` +
+          `Email: ${email}\n` +
+          `Time: ${istTime}\n` +
+          `Page: ${data.pageUrl || '-'}\n` +
+          `Referrer: ${data.referrer || 'Direct'}\n` +
+          `UTM Source / Medium / Campaign: ${data.utmSource || '-'} / ${data.utmMedium || '-'} / ${data.utmCampaign || '-'}\n` +
+          `Timezone: ${data.timezone || '-'}`
       });
 
-      const autoReplySent = sendNewsletterWelcome_(email);
-
-      return ContentService.createTextOutput(JSON.stringify({ ok: true, ref: refId, autoReplySent: autoReplySent }))
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, ref: refId }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
@@ -239,15 +167,13 @@ function doPost(e) {
       `Visitor ID: ${data.visitorId || '-'} (Visit #${data.visitCount || 1})`;
 
     MailApp.sendEmail({
-      to: ADMIN_EMAIL,
+      to: recipients,
       subject: adminSubject,
       body: adminBody,
       replyTo: email
     });
 
-    const autoReplySent = sendContactAutoReply_(data, refId);
-
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, ref: refId, autoReplySent: autoReplySent }))
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, ref: refId }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }))

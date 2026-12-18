@@ -650,9 +650,7 @@ window.CLIMBFIT_CONFIG = Object.assign({
           contactForm.style.display = 'none';
           const noteEl = document.getElementById('form-success-note');
           if (noteEl) {
-            noteEl.textContent = result.autoReplySent
-              ? "Thanks for reaching out! We've sent a confirmation email to your inbox and will get back to you within 24 hours."
-              : "Thanks for reaching out! We've logged your details and will get back to you within 24 hours.";
+            noteEl.textContent = "Thanks for reaching out! We've received your details and will get back to you within 24 hours.";
           }
           const refEl = document.getElementById('form-success-ref');
           if (refEl) refEl.textContent = `Reference ID: ${submissionRef}`;
@@ -894,9 +892,7 @@ window.CLIMBFIT_CONFIG = Object.assign({
           btn.style.color = '#0b0f19';
           input.value = '';
           if (statusEl) {
-            statusEl.textContent = result.autoReplySent
-              ? `Confirmation email sent to ${email}.`
-              : `Thanks — ${email} has been added to ClimbFit Field Notes.`;
+            statusEl.textContent = `Thanks — ${email} has been subscribed to ClimbFit Field Notes.`;
           }
           window.cfTrack('newsletter_subscribed', { submission_ref: submissionRef });
           setTimeout(() => {
