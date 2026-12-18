@@ -212,11 +212,8 @@
   const toastEl = document.getElementById('cf-toast');
 
   const inlineComposer = document.getElementById('inline-composer');
-  const inlineTitleInput = document.getElementById('inline-title');
   const inlineBodyInput = document.getElementById('inline-body');
   const inlineCircleSelect = document.getElementById('inline-circle');
-  const inlineTagsInput = document.getElementById('inline-tags');
-  const inlineDetailsToggle = document.getElementById('inline-details-toggle');
   const inlineProgressToggle = document.getElementById('inline-progress-toggle');
   const inlineProgressStrip = document.getElementById('inline-progress-strip');
 
@@ -478,7 +475,7 @@
           </header>
 
           <h3 class="thread-title" data-open-thread="${escapeHtml(post.id)}">${escapeHtml(post.title)}</h3>
-          <p class="thread-body">${escapeHtml(truncatedBody)}</p>
+          ${post.body && post.body.trim() !== post.title.trim() ? `<p class="thread-body">${escapeHtml(truncatedBody)}</p>` : ''}
 
           ${post.type === 'progress' ? renderProgressMetrics(post.progress) : ''}
 
@@ -658,7 +655,7 @@
     });
   }
 
-  // Rotating Dynamic Placeholder on Inline Composer
+  // Rotating Dynamic Placeholder & Auto-Grow on Inline Composer
   if (inlineBodyInput) {
     let phIndex = 0;
     setInterval(() => {
@@ -667,16 +664,9 @@
       inlineBodyInput.setAttribute('placeholder', DYNAMIC_PLACEHOLDERS[phIndex]);
     }, 3400);
 
-    inlineBodyInput.addEventListener('focus', () => {
-      if (inlineComposer) inlineComposer.classList.add('is-expanded');
-    });
-  }
-
-  if (inlineDetailsToggle && inlineComposer) {
-    inlineDetailsToggle.addEventListener('click', () => {
-      const expanded = inlineComposer.classList.toggle('is-expanded');
-      inlineDetailsToggle.classList.toggle('is-active', expanded);
-      if (expanded && inlineTitleInput) inlineTitleInput.focus();
+    inlineBodyInput.addEventListener('input', () => {
+      inlineBodyInput.style.height = 'auto';
+      inlineBodyInput.style.height = `${Math.min(inlineBodyInput.scrollHeight, 220)}px`;
     });
   }
 
@@ -685,7 +675,6 @@
       includeClimbStats = !includeClimbStats;
       inlineProgressToggle.classList.toggle('is-active', includeClimbStats);
       if (includeClimbStats) {
-        inlineComposer.classList.add('is-expanded');
         inlineProgressStrip.removeAttribute('hidden');
         if (inlineCircleSelect) inlineCircleSelect.value = 'progress';
       } else {
@@ -696,22 +685,21 @@
 
   function publishInlinePost() {
     const body = inlineBodyInput ? inlineBodyInput.value.trim() : '';
-    const customTitle = inlineTitleInput ? inlineTitleInput.value.trim() : '';
-    if (!body && !customTitle) {
-      showToast('Write a quick note or title before posting');
+    if (!body) {
+      showToast('Write a quick note before posting');
       if (inlineBodyInput) inlineBodyInput.focus();
       return;
     }
 
     const firstSentence = body.split('\n')[0].trim();
-    const title = customTitle || (firstSentence.length > 90 ? firstSentence.slice(0, 88).trim() + '…' : firstSentence);
-    const finalBody = customTitle ? (body || customTitle) : body;
+    const title = firstSentence.length > 90 ? firstSentence.slice(0, 88).trim() + '…' : firstSentence;
 
-    const rawTags = (inlineTagsInput ? inlineTagsInput.value : '')
-      .split(',')
-      .map(t => t.trim().replace(/^#/, '').toLowerCase())
-      .filter(Boolean)
-      .slice(0, 4);
+    const extractedTags = Array.from(
+      new Set(
+        (body.match(/#([a-z0-9_-]{2,24})/gi) || [])
+          .map(t => t.slice(1).toLowerCase())
+      )
+    ).slice(0, 4);
 
     const circle = (inlineCircleSelect && inlineCircleSelect.value) || (includeClimbStats ? 'progress' : 'training');
     const mode = includeClimbStats || circle === 'progress' ? 'progress' : 'thread';
@@ -726,8 +714,8 @@
       avatarClass: state.profile.avatarClass,
       createdAt: Date.now(),
       title,
-      body: finalBody,
-      tags: rawTags,
+      body,
+      tags: extractedTags,
       upvotes: 1,
       replies: []
     };
@@ -747,10 +735,11 @@
 
     if (inlineComposer) {
       inlineComposer.reset();
-      inlineComposer.classList.remove('is-expanded');
+    }
+    if (inlineBodyInput) {
+      inlineBodyInput.style.height = '';
     }
     includeClimbStats = false;
-    if (inlineDetailsToggle) inlineDetailsToggle.classList.remove('is-active');
     if (inlineProgressToggle) inlineProgressToggle.classList.remove('is-active');
     if (inlineProgressStrip) inlineProgressStrip.setAttribute('hidden', '');
 
@@ -768,9 +757,7 @@
     inlineComposer.addEventListener('submit', (e) => {
       e.preventDefault();
       const body = inlineBodyInput ? inlineBodyInput.value.trim() : '';
-      const customTitle = inlineTitleInput ? inlineTitleInput.value.trim() : '';
-      if (!body && !customTitle) {
-        if (inlineComposer) inlineComposer.classList.add('is-expanded');
+      if (!body) {
         if (inlineBodyInput) inlineBodyInput.focus();
         showToast('Write your post or question first');
         return;
@@ -869,7 +856,6 @@
   document.addEventListener('click', (e) => {
     const focusCompBtn = e.target.closest('[data-focus-composer]');
     if (focusCompBtn && inlineComposer && inlineBodyInput) {
-      inlineComposer.classList.add('is-expanded');
       if (['training', 'progress', 'hardware', 'facilities'].includes(activeCircle) && inlineCircleSelect) {
         inlineCircleSelect.value = activeCircle;
       }
