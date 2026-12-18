@@ -8,9 +8,9 @@ export const PROTOCOL_VERSION = '1.0';
 
 export const HOLD_ROLE_PRESETS = [
   { id: 'start', label: 'Start', color: '#22c55e', badge: 'S' },
-  { id: 'mid', label: 'Mid', color: '#3b82f6', badge: 'M' },
+  { id: 'mid', label: 'Hand', color: '#3b82f6', badge: 'H' },
   { id: 'foot', label: 'Foot', color: '#eab308', badge: 'Ft' },
-  { id: 'finish', label: 'End', color: '#ef4444', badge: 'E' }
+  { id: 'finish', label: 'Finish', color: '#ef4444', badge: 'F' }
 ];
 
 // 16 distinct high-contrast LED colors (replaces advanced OS color picker)
@@ -165,26 +165,28 @@ export const ANIMATION_DIRECTIONS = [
 
 export const DEFAULT_GAMES = [
   {
-    id: 'game_lava',
-    name: 'Lava',
-    gameType: 'lava',
+    id: 'game_snake',
+    name: 'Snake Race',
+    gameType: 'snake',
     libraryGroup: 'preloaded',
     isPreloaded: true,
-    description: 'Climb on safe green holds and stay off the red lava!',
+    description: 'You vs the Snake! Beat the glowing snake to the target hold before it grows.',
     difficulty: 'Medium',
     selectedHolds: [],
     linkedRouteId: null,
-    safeColor: '#22c55e',
-    lavaColor: '#ef4444',
-    startColor: '#38bdf8',
-    finishColor: '#facc15',
-    safePercent: 45,
-    startArea: 'bottom',
-    finishArea: 'top',
-    dynamicLava: false,
-    stepMs: 1100,
-    durationSec: 45,
-    rules: 'Step on safe holds; avoid lava holds.'
+    snakeLength: 4,
+    direction: 'right',
+    growthRate: 1,
+    growOnEat: true,
+    targetCount: 2,
+    boundaryRule: 'wrap',
+    selfCollision: true,
+    snakeColor: '#22c55e',
+    headColor: '#38bdf8',
+    targetColor: '#eab308',
+    collisionColor: '#ef4444',
+    stepMs: 360,
+    durationSec: 60
   },
   {
     id: 'game_memory_trail',
@@ -192,7 +194,7 @@ export const DEFAULT_GAMES = [
     gameType: 'memory_trail',
     libraryGroup: 'preloaded',
     isPreloaded: true,
-    description: 'Watch the flashing holds in order, then remember the trail!',
+    description: 'Watch the flashing holds in order, then climb back along the exact same trail.',
     difficulty: 'Medium',
     selectedHolds: [],
     linkedRouteId: null,
@@ -202,33 +204,58 @@ export const DEFAULT_GAMES = [
     successColor: '#22c55e',
     errorColor: '#ef4444',
     stepMs: 650,
-    durationSec: 60,
-    rules: 'Watch the lit sequence order and repeat it.'
+    durationSec: 60
   },
   {
-    id: 'game_snake',
-    name: 'Snake',
-    gameType: 'snake',
+    id: 'game_butterfly',
+    name: 'Catch Butterfly',
+    gameType: 'butterfly',
     libraryGroup: 'preloaded',
     isPreloaded: true,
-    description: 'Watch the glowing snake chase yellow targets across the wall!',
+    description: 'A glowing butterfly flies across the wall and pauses — reach it before it flies away!',
+    difficulty: 'Easy',
+    selectedHolds: [],
+    wingColor: '#ec4899',
+    bodyColor: '#facc15',
+    pauseSec: 4,
+    stepMs: 280,
+    durationSec: 60
+  },
+  {
+    id: 'game_lava',
+    name: 'Lava Islands',
+    gameType: 'lava',
+    libraryGroup: 'preloaded',
+    isPreloaded: true,
+    description: 'The whole wall is lava! Hop between safe glowing islands before they vanish.',
     difficulty: 'Medium',
     selectedHolds: [],
     linkedRouteId: null,
-    snakeLength: 4,
-    direction: 'right',
-    growthRate: 1,
-    growOnEat: true,
-    targetCount: 1,
-    boundaryRule: 'wrap',
-    selfCollision: true,
-    snakeColor: '#22c55e',
-    headColor: '#38bdf8',
-    targetColor: '#eab308',
-    collisionColor: '#ef4444',
-    stepMs: 320,
-    durationSec: 60,
-    rules: 'Guide the moving chain to target holds.'
+    safeColor: '#22c55e',
+    lavaColor: '#ef4444',
+    warnColor: '#f97316',
+    islandCount: 3,
+    islandSize: 5,
+    safePercent: 40,
+    dynamicLava: true,
+    stepMs: 900,
+    durationSec: 60
+  },
+  {
+    id: 'game_meteors',
+    name: 'Meteor Storm',
+    gameType: 'meteors',
+    libraryGroup: 'preloaded',
+    isPreloaded: true,
+    description: 'Space Wars right-to-left! Dodge the streaking meteors and their fading tails.',
+    difficulty: 'Medium',
+    selectedHolds: [],
+    meteorColor: '#f97316',
+    randomizeColors: true,
+    meteorDensity: 3,
+    tailLength: 3,
+    stepMs: 260,
+    durationSec: 60
   }
 ];
 

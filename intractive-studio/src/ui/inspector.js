@@ -1,8 +1,10 @@
 /**
- * Right Contextual Inspector:
- *  - Embedded Play / Pause / Resume / Restart / Stop controls (moved out of global header)
- *  - Logitech LIGHTSYNC-inspired RGB Controls (Dynamic Presets, Rate/Brightness sliders, Flow Direction, Dual Color Nodes, Freestyle Hold Painting)
- *  - Hardware & Wiring Setup + Multi-format Export
+ * Right Contextual Inspector — Tablet & 10-Year-Old Friendly:
+ *  - Select-First Hold Editing: Select hold(s) on wall -> choose Role Color, Custom Color, or Clear Color
+ *  - Clear Save / Undo / Redo / Edit / Duplicate / Delete toolbar on Routes & Animations
+ *  - Custom Wall CRUD Editor (Name, Width, Height, Rows × Cols, Apply, Delete)
+ *  - 5 Preset Games ONLY (Snake Race, Memory Trail, Catch Butterfly, Lava Islands, Meteor Storm)
+ *  - LIGHTSYNC-style Adaptive RGB Effect Controls
  */
 
 import {
@@ -12,7 +14,7 @@ import {
   HOLD_ROLE_PRESETS,
   LED_CHIPSETS,
   PALETTE_16
-} from '../engine/constants.js?v=11';
+} from '../engine/constants.js?v=12';
 import {
   downloadTextFile,
   generateArduinoCode,
@@ -20,9 +22,9 @@ import {
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from '../engine/exporters.js?v=11';
-import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=11';
-import { ICONS } from './icons.js?v=11';
+} from '../engine/exporters.js?v=12';
+import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=12';
+import { ICONS } from './icons.js?v=12';
 
 function render16SwatchPicker(attrName, activeHex) {
   return `
@@ -49,37 +51,37 @@ function buildPlaybackButtonsHtml(playback) {
   if (s === 'playing') {
     return `
       <div class="field-grid-2">
-        <button type="button" id="insp-pb-pause" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">${ICONS.pause()} <span>Pause</span></button>
-        <button type="button" id="insp-pb-stop" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Stop</span></button>
+        <button type="button" id="insp-pb-pause" class="btn btn--primary touch-btn" style="justify-content:center;">${ICONS.pause()} <span>Pause</span></button>
+        <button type="button" id="insp-pb-stop" class="btn btn--ghost touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Stop</span></button>
       </div>
     `;
   }
   if (s === 'paused') {
     return `
       <div class="field-grid-3">
-        <button type="button" id="insp-pb-resume" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">${ICONS.play()} <span>Resume</span></button>
-        <button type="button" id="insp-pb-restart" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">${ICONS.restart()} <span>Restart</span></button>
-        <button type="button" id="insp-pb-stop" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Stop</span></button>
+        <button type="button" id="insp-pb-resume" class="btn btn--primary touch-btn" style="justify-content:center;">${ICONS.play()} <span>Resume</span></button>
+        <button type="button" id="insp-pb-restart" class="btn btn--ghost touch-btn" style="justify-content:center;">${ICONS.restart()} <span>Restart</span></button>
+        <button type="button" id="insp-pb-stop" class="btn btn--ghost touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Stop</span></button>
       </div>
     `;
   }
   if (s === 'completed') {
     return `
       <div class="field-grid-2">
-        <button type="button" id="insp-pb-restart" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">${ICONS.restart()} <span>Play Again</span></button>
-        <button type="button" id="insp-pb-stop" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Reset</span></button>
+        <button type="button" id="insp-pb-restart" class="btn btn--primary touch-btn" style="justify-content:center;">${ICONS.restart()} <span>Play Again</span></button>
+        <button type="button" id="insp-pb-stop" class="btn btn--ghost touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Reset</span></button>
       </div>
     `;
   }
   if (s === 'error') {
     return `
-      <button type="button" id="insp-pb-restart" class="btn btn--primary btn--sm touch-btn" style="width:100%;justify-content:center;" title="${pSt.errorMessage || 'Retry'}">Retry Playback</button>
+      <button type="button" id="insp-pb-restart" class="btn btn--primary touch-btn" style="width:100%;justify-content:center;" title="${pSt.errorMessage || 'Retry'}">Retry</button>
     `;
   }
   return `
     <div class="field-grid-2">
-      <button type="button" id="insp-pb-play" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">${ICONS.play()} <span>Play</span></button>
-      <button type="button" id="insp-pb-stop" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Reset Wall</span></button>
+      <button type="button" id="insp-pb-play" class="btn btn--primary touch-btn" style="justify-content:center;">${ICONS.play()} <span>Play</span></button>
+      <button type="button" id="insp-pb-stop" class="btn btn--ghost touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Stop</span></button>
     </div>
   `;
 }
@@ -107,46 +109,6 @@ export function updateInspectorPlaybackBar(container, state, actions, playback, 
   wirePlaybackBarEvents(container, actions, playback, startContextualFn);
 }
 
-function renderPaintControls(state) {
-  const role = state.paintRole || 'mid';
-  return `
-    <div class="insp-section">
-      <div class="cfg-head">
-        <span class="cfg-title">Paint Holds on Wall</span>
-        <div class="insp-actions-row">
-          <button id="qa-undo" type="button" class="btn btn--ghost icon-btn" ${state.canUndo ? '' : 'disabled'} title="Undo (Ctrl+Z)" aria-label="Undo">${ICONS.undo()}</button>
-          <button id="qa-redo" type="button" class="btn btn--ghost icon-btn" ${state.canRedo ? '' : 'disabled'} title="Redo (Ctrl+Y)" aria-label="Redo">${ICONS.redo()}</button>
-        </div>
-      </div>
-
-      <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
-        <button type="button" class="unit-btn touch-btn ${state.interactionGesture === 'tap' ? 'is-active' : ''}" data-gesture="tap">Tap Hold</button>
-        <button type="button" class="unit-btn touch-btn ${state.interactionGesture === 'drag' ? 'is-active' : ''}" data-gesture="drag">Drag Brush</button>
-      </div>
-
-      <div class="field-grid-2">
-        ${HOLD_ROLE_PRESETS.map(
-          (rp) => `
-            <button type="button" class="role-pill ${role === rp.id ? 'is-active' : ''}" data-paint-role="${rp.id}">
-              <span class="role-dot" style="background:${rp.color};"></span>
-              <span>${rp.label}</span>
-            </button>
-          `
-        ).join('')}
-        <button type="button" class="role-pill ${role === 'erase' ? 'is-active' : ''}" data-paint-role="erase">Erase</button>
-        <button type="button" class="role-pill ${role === 'select' ? 'is-active' : ''}" data-paint-role="select">Select Hold</button>
-      </div>
-
-      <button type="button" class="role-pill ${state.show16Palette || role === 'custom' ? 'is-active' : ''}" id="qa-toggle-16" style="width:100%;justify-content:center;">
-        <span class="role-dot" style="background:${state.activeColor};"></span>
-        <span>Custom Color</span>
-      </button>
-
-      ${state.show16Palette || role === 'custom' ? render16SwatchPicker('pick-16', state.activeColor) : ''}
-    </div>
-  `;
-}
-
 export function renderInspector(container, state, actions, transport, playback, startContextualFn = null) {
   const { activeLayout, selectedHoldIds, hardware } = state;
   const validationReport = validateAndComputeStats(activeLayout, hardware);
@@ -154,7 +116,7 @@ export function renderInspector(container, state, actions, transport, playback, 
   const sec = state.activeStudioSection;
 
   let bodyHtml = '';
-  if (selectedHolds.length > 0 && sec !== 'export' && sec !== 'hardware' && sec !== 'route_library') {
+  if (selectedHolds.length > 0 && sec !== 'export' && sec !== 'hardware' && sec !== 'route_library' && sec !== 'custom_wall') {
     bodyHtml = renderSelectionInspector(selectedHolds, state);
   } else {
     bodyHtml = renderSectionInspector(state, validationReport, transport, playback);
@@ -164,88 +126,154 @@ export function renderInspector(container, state, actions, transport, playback, 
   wireInspectorEvents(container, state, actions, transport, playback, validationReport, selectedHolds, startContextualFn);
 }
 
+// 1. SELECT-FIRST MENTAL MODEL: User selected hold(s) on wall -> Now show colors & actions
 function renderSelectionInspector(holds, state) {
   const single = holds.length === 1;
   const h = holds[0];
   const sec = state.activeStudioSection;
 
-  let contextBlock = '';
-  if (sec === 'route_editor' && state.activeRoute) {
-    contextBlock = `
-      <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Role in "${state.activeRoute.name}"</span></div>
-        <div class="field-grid-2">
-          ${HOLD_ROLE_PRESETS.map(
-            (rp) => `
-              <button type="button" class="role-pill" data-sel-role="${rp.id}">
-                <span class="role-dot" style="background:${rp.color};"></span>
-                <span>${rp.label}</span>
-              </button>
-            `
-          ).join('')}
+  if (sec === 'games' && state.activeGame) {
+    return `
+      <div class="insp-header">
+        <div>
+          <div class="insp-title">${single ? `Hold #${h.id}` : `${holds.length} Holds Selected`}</div>
+          <div class="insp-sub">For "${state.activeGame.name}"</div>
         </div>
-        <button type="button" class="btn btn--ghost btn--sm touch-btn" id="insp-rt-rem" style="width:100%;justify-content:center;">Remove from Route</button>
+        <button type="button" class="btn btn--ghost touch-btn" id="insp-clear-sel">Done</button>
       </div>
-    `;
-  } else if (sec === 'games' && state.activeGame) {
-    contextBlock = `
       <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Use in "${state.activeGame.name}"</span></div>
-        <button type="button" class="btn btn--primary btn--sm touch-btn" id="insp-gm-assign" style="width:100%;justify-content:center;">Use Selected ${holds.length} Hold(s)</button>
+        <button type="button" class="btn btn--primary touch-btn" id="insp-gm-assign" style="width:100%;justify-content:center;">Use Selected Holds in Game</button>
         ${
           state.activeGame.selectedHolds?.length
-            ? `<button type="button" class="btn btn--ghost btn--sm touch-btn" id="insp-gm-clear" style="width:100%;justify-content:center;">Reset to Whole Wall</button>`
-            : ''
-        }
-      </div>
-    `;
-  } else if (sec === 'animations' && state.activeAnimation) {
-    contextBlock = `
-      <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Zone in "${state.activeAnimation.name}"</span></div>
-        <button type="button" class="btn btn--primary btn--sm touch-btn" id="insp-anim-zone" style="width:100%;justify-content:center;">Animate Only Selected ${holds.length} Hold(s)</button>
-        ${
-          state.activeAnimation.targetHolds?.length
-            ? `<button type="button" class="btn btn--ghost btn--sm touch-btn" id="insp-anim-clear-zone" style="width:100%;justify-content:center;">Reset to Whole Wall</button>`
+            ? `<button type="button" class="btn btn--ghost touch-btn" id="insp-gm-clear" style="width:100%;justify-content:center;">Reset to Whole Wall</button>`
             : ''
         }
       </div>
     `;
   }
 
+  if (sec === 'animations' && state.activeAnimation) {
+    return `
+      <div class="insp-header">
+        <div>
+          <div class="insp-title">${single ? `Hold #${h.id}` : `${holds.length} Holds Selected`}</div>
+          <div class="insp-sub">Zone for "${state.activeAnimation.name}"</div>
+        </div>
+        <button type="button" class="btn btn--ghost touch-btn" id="insp-clear-sel">Done</button>
+      </div>
+      <div class="insp-section">
+        <button type="button" class="btn btn--primary touch-btn" id="insp-anim-zone" style="width:100%;justify-content:center;">Animate Only Selected</button>
+        ${
+          state.activeAnimation.targetHolds?.length
+            ? `<button type="button" class="btn btn--ghost touch-btn" id="insp-anim-clear-zone" style="width:100%;justify-content:center;">Animate Whole Wall</button>`
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  // Default Route Hold Selection: Show Colors & Remove right away!
   return `
     <div class="insp-header">
       <div>
-        <div class="insp-title">${single ? `Hold #${h.id}` : `${holds.length} Holds Selected`}</div>
-        <div class="insp-sub mono">${single ? `Row ${h.row} · Col ${h.col} · LED #${h.ledAddress}` : 'Bulk Hold Edit'}</div>
+        <div class="insp-title">${single ? `Hold #${h.id} Picked` : `${holds.length} Holds Picked`}</div>
+        <div class="insp-sub mono">${single ? `Row ${h.row} · Col ${h.col}` : 'Choose a color below'}</div>
       </div>
-      <button type="button" class="btn btn--ghost btn--sm touch-btn" id="insp-clear-sel">Done</button>
+      <button type="button" class="btn btn--ghost touch-btn" id="insp-clear-sel">Done</button>
     </div>
-
-    ${contextBlock}
 
     <div class="insp-section">
-      <div class="cfg-head"><span class="cfg-title">Freestyle Hold Color</span></div>
-      ${render16SwatchPicker('sel-color-16', h.color)}
-      <button type="button" class="btn btn--ghost btn--sm touch-btn" id="insp-hold-off" style="width:100%;justify-content:center;">Turn Off Selected</button>
+      <div class="field-grid-2">
+        <button id="qa-undo" type="button" class="btn btn--ghost touch-btn" ${state.canUndo ? '' : 'disabled'} style="justify-content:center;">${ICONS.undo()} Undo</button>
+        <button id="qa-redo" type="button" class="btn btn--ghost touch-btn" ${state.canRedo ? '' : 'disabled'} style="justify-content:center;">${ICONS.redo()} Redo</button>
+      </div>
     </div>
 
-    <details class="adv-details">
-      <summary class="adv-summary">Advanced</summary>
-      <div class="adv-body">
-        ${single ? `<div class="spec-row"><span>LED Address</span><span>#${h.ledAddress}</span></div>` : ''}
-        <label class="switch-row ${h.enabled !== false ? 'is-active' : ''}">
-          <span class="switch-row__label">Hold Enabled on Wall</span>
-          <span class="toggle-wrap"><input id="insp-hold-enabled" class="toggle-input" type="checkbox" ${h.enabled !== false ? 'checked' : ''} /><span class="toggle-track"></span></span>
-        </label>
-      </div>
-    </details>
+    ${
+      state.activeRoute
+        ? `
+          <div class="insp-section">
+            <div class="cfg-head"><span class="cfg-title">Set Hold Type in "${state.activeRoute.name}"</span></div>
+            <div class="field-grid-2">
+              ${HOLD_ROLE_PRESETS.map(
+                (rp) => `
+                  <button type="button" class="role-pill touch-btn" data-sel-role="${rp.id}">
+                    <span class="role-dot" style="background:${rp.color};"></span>
+                    <span>${rp.label}</span>
+                  </button>
+                `
+              ).join('')}
+            </div>
+            <button type="button" class="btn btn--danger-ghost touch-btn" id="insp-rt-rem" style="width:100%;justify-content:center;">Remove Hold Color</button>
+          </div>
+        `
+        : ''
+    }
+
+    <div class="insp-section">
+      <div class="cfg-head"><span class="cfg-title">Or Pick Any Color</span></div>
+      ${render16SwatchPicker('sel-color-16', h.color)}
+    </div>
   `;
 }
 
 function renderSectionInspector(state, validationReport, transport, playback) {
   const sec = state.activeStudioSection;
   const { activeLayout, activeRoute, activeGame, activeAnimation, hardware, gridConfig } = state;
+
+  // Custom Wall CRUD Editor
+  if (sec === 'custom_wall') {
+    const cw = state.customWalls.find((w) => w.id === state.activeCustomWallId) || state.customWalls[0];
+    if (!cw) {
+      return `
+        <div class="insp-header">
+          <div>
+            <div class="insp-title">Custom Walls</div>
+            <div class="insp-sub">Create your own custom wall size</div>
+          </div>
+        </div>
+        <div class="insp-section">
+          <button type="button" id="cw-create-btn" class="btn btn--primary touch-btn" style="width:100%;justify-content:center;">New Custom Wall</button>
+        </div>
+      `;
+    }
+    return `
+      <div class="insp-header">
+        <div>
+          <div class="insp-title">${cw.name}</div>
+          <div class="insp-sub">${cw.customGridRows}×${cw.customGridCols} · ${activeLayout.holds.length} holds</div>
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="cfg-head"><span class="cfg-title">Wall Size &amp; Grid</span></div>
+        <div class="field">
+          <label for="cw-name">Wall Name</label>
+          <input id="cw-name" type="text" class="input" value="${cw.name}" />
+        </div>
+        <div class="field-grid-2">
+          <div class="field"><label for="cw-w">Width (ft)</label><input id="cw-w" type="number" class="input input--mono" min="4" max="32" value="${cw.widthFt}" /></div>
+          <div class="field"><label for="cw-h">Height (ft)</label><input id="cw-h" type="number" class="input input--mono" min="6" max="20" value="${cw.heightFt}" /></div>
+        </div>
+        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
+          <button type="button" class="unit-btn touch-btn ${cw.gridMode !== 'custom' ? 'is-active' : ''}" data-cw-mode="auto">Auto Grid</button>
+          <button type="button" class="unit-btn touch-btn ${cw.gridMode === 'custom' ? 'is-active' : ''}" data-cw-mode="custom">Custom R×C</button>
+        </div>
+        ${
+          cw.gridMode === 'custom'
+            ? `
+              <div class="field-grid-2">
+                <div class="field"><label for="cw-rows">Rows</label><input id="cw-rows" type="number" class="input input--mono" min="2" max="40" value="${cw.customGridRows}" /></div>
+                <div class="field"><label for="cw-cols">Columns</label><input id="cw-cols" type="number" class="input input--mono" min="2" max="48" value="${cw.customGridCols}" /></div>
+              </div>
+            `
+            : ''
+        }
+        <button type="button" id="cw-save-btn" class="btn btn--primary touch-btn" style="width:100%;justify-content:center;">Save &amp; Apply Wall</button>
+        <button type="button" id="cw-del-btn" class="btn btn--danger-ghost touch-btn" style="width:100%;justify-content:center;">Delete Custom Wall</button>
+      </div>
+    `;
+  }
 
   if (sec === 'route_library') {
     const cat = state.patternCategory || 'alphabets';
@@ -255,7 +283,7 @@ function renderSectionInspector(state, validationReport, transport, playback) {
       <div class="insp-header">
         <div>
           <div class="insp-title">Shapes &amp; Alphabets</div>
-          <div class="insp-sub">Mapped onto ${activeLayout.rows}×${activeLayout.columns} wall holds</div>
+          <div class="insp-sub">Tap any symbol to light up the wall</div>
         </div>
       </div>
 
@@ -292,46 +320,11 @@ function renderSectionInspector(state, validationReport, transport, playback) {
         activePat
           ? `
             <div class="insp-section">
-              <button type="button" id="pat-save-route" class="btn btn--primary btn--sm touch-btn" style="width:100%;justify-content:center;">Save "${activePat.name}" as Route</button>
+              <button type="button" id="pat-save-route" class="btn btn--primary touch-btn" style="width:100%;justify-content:center;">Save "${activePat.name}" as Route</button>
             </div>
           `
-          : `<div class="insp-sub" style="padding:4px 0;">Select any letter, number, or shape above to light it on the wall.</div>`
+          : `<div class="insp-sub" style="padding:4px 0;">Pick any letter, number, or shape above.</div>`
       }
-    `;
-  }
-
-  if (sec === 'lighting') {
-    const tool = state.lightingTool || 'fill';
-    const bright = state.lightingBrightness ?? 90;
-    return `
-      <div class="insp-header">
-        <div>
-          <div class="insp-title">Wall Lighting (Freestyle)</div>
-          <div class="insp-sub">Paint holds directly or fill entire wall</div>
-        </div>
-      </div>
-
-      <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Freestyle Tool</span></div>
-        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);">
-          <button type="button" class="unit-btn touch-btn ${tool === 'fill' ? 'is-active' : ''}" data-ls-tool="fill">Bucket Fill</button>
-          <button type="button" class="unit-btn touch-btn ${tool === 'paint' ? 'is-active' : ''}" data-ls-tool="paint">Brush Hold</button>
-          <button type="button" class="unit-btn touch-btn ${tool === 'erase' ? 'is-active' : ''}" data-ls-tool="erase">Turn Off</button>
-        </div>
-        <div class="field">
-          <label for="ls-bright">Brightness: ${bright}%</label>
-          <input id="ls-bright" type="range" class="range-slider" min="10" max="100" step="5" value="${bright}" />
-        </div>
-      </div>
-
-      <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Swatches (16 Colors)</span></div>
-        ${render16SwatchPicker('ls-color-16', state.activeColor)}
-        <div class="field-grid-2">
-          <button type="button" id="ls-apply-all" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Fill Whole Wall</button>
-          <button type="button" id="ls-off-all" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">All Off</button>
-        </div>
-      </div>
     `;
   }
 
@@ -345,30 +338,25 @@ function renderSectionInspector(state, validationReport, transport, playback) {
       <div class="insp-header">
         <div>
           <div class="insp-title">${a.name}</div>
-          <div class="insp-sub">${a.isDraft ? 'Draft Effect' : 'RGB Lighting Effect'}</div>
+          <div class="insp-sub">Light Effect</div>
         </div>
       </div>
 
-      <!-- Playback inside Controls -->
       <div id="insp-playback-bar" class="insp-section">
         ${buildPlaybackButtonsHtml(playback)}
       </div>
 
-      ${
-        a.isDraft
-          ? `
-            <div class="insp-section" style="background:var(--accent-tint);padding:8px;border-radius:6px;border:1px solid var(--accent);">
-              <div class="field-grid-2">
-                <button type="button" id="draft-save-btn" data-draft-kind="animation" data-draft-id="${a.id}" class="btn btn--primary btn--sm touch-btn">Save Effect</button>
-                <button type="button" id="draft-discard-btn" data-draft-kind="animation" data-draft-id="${a.id}" class="btn btn--ghost btn--sm touch-btn">Discard</button>
-              </div>
-            </div>
-          `
-          : ''
-      }
+      <div class="insp-section">
+        <div class="field-grid-4">
+          <button id="qa-undo" type="button" class="btn btn--ghost btn--sm touch-btn" ${state.canUndo ? '' : 'disabled'} title="Undo">${ICONS.undo()}</button>
+          <button id="qa-redo" type="button" class="btn btn--ghost btn--sm touch-btn" ${state.canRedo ? '' : 'disabled'} title="Redo">${ICONS.redo()}</button>
+          <button type="button" id="anim-dup-btn" class="btn btn--ghost btn--sm touch-btn" title="Copy">${ICONS.copy()}</button>
+          <button type="button" id="anim-del-btn" class="btn btn--danger-ghost btn--sm touch-btn" ${a.isPreloaded ? 'disabled' : ''} title="Delete">${ICONS.trash()}</button>
+        </div>
+      </div>
 
       <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Effect Preset</span></div>
+        <div class="cfg-head"><span class="cfg-title">Effect Settings</span></div>
         <div class="field">
           <label for="anim-type">Effect</label>
           <select id="anim-type" class="select">
@@ -376,209 +364,168 @@ function renderSectionInspector(state, validationReport, transport, playback) {
           </select>
         </div>
         <div class="field">
-          <label for="anim-name">Preset Name</label>
+          <label for="anim-name">Name</label>
           <input id="anim-name" type="text" class="input" value="${a.name}" />
         </div>
-
         <div class="field">
-          <label for="anim-rate">Rate / Speed: ${rate}%</label>
+          <label for="anim-rate">Speed: ${rate}%</label>
           <input id="anim-rate" type="range" class="range-slider" min="15" max="100" step="5" value="${rate}" />
         </div>
-
         <div class="field">
           <label for="anim-bright">Brightness: ${bright}%</label>
           <input id="anim-bright" type="range" class="range-slider" min="10" max="100" step="5" value="${bright}" />
         </div>
-
-        <div class="field-grid-2">
-          ${
-            typeMeta.hasDirection
-              ? `
-                <div class="field">
-                  <label for="anim-dir">Direction</label>
-                  <select id="anim-dir" class="select">
-                    ${ANIMATION_DIRECTIONS.map((d) => `<option value="${d.id}" ${(a.direction || 'left_right') === d.id ? 'selected' : ''}>${d.label}</option>`).join('')}
-                  </select>
-                </div>
-              `
-              : ''
-          }
-          <div class="field">
-            <label for="anim-dur">Duration (s)</label>
-            <input id="anim-dur" type="number" class="input input--mono" min="5" max="300" value="${a.durationSec || 30}" />
-          </div>
-        </div>
+        ${
+          typeMeta.hasDirection
+            ? `
+              <div class="field">
+                <label for="anim-dir">Direction</label>
+                <select id="anim-dir" class="select">
+                  ${ANIMATION_DIRECTIONS.map((d) => `<option value="${d.id}" ${(a.direction || 'left_right') === d.id ? 'selected' : ''}>${d.label}</option>`).join('')}
+                </select>
+              </div>
+            `
+            : ''
+        }
       </div>
 
       ${
         !typeMeta.rainbowOnly
           ? `
             <div class="insp-section">
-              <div class="cfg-head"><span class="cfg-title">Primary Color</span></div>
+              <div class="cfg-head"><span class="cfg-title">Main Color</span></div>
               ${render16SwatchPicker('anim-color-16', a.color)}
               ${
                 typeMeta.usesSecondary
                   ? `
-                    <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Secondary Color</span></div>
+                    <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Second Color</span></div>
                     ${render16SwatchPicker('anim-sec-16', a.secondaryColor || '#38bdf8')}
                   `
                   : ''
               }
             </div>
           `
-          : `<div class="insp-section"><div class="insp-sub">Full-spectrum RGB cycle across all colors automatically.</div></div>`
+          : `<div class="insp-section"><div class="insp-sub">Cycles automatically through all rainbow colors.</div></div>`
       }
-
-      ${
-        a.targetHolds?.length
-          ? `
-            <div class="insp-section">
-              <div class="spec-row"><span>Zone</span><span>${a.targetHolds.length} Selected Holds</span></div>
-              <button type="button" id="anim-clear-zone" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">Reset to Whole Wall</button>
-            </div>
-          `
-          : ''
-      }
-
-      <details class="adv-details">
-        <summary class="adv-summary">Advanced</summary>
-        <div class="adv-body">
-          <div class="field-grid-2">
-            <button type="button" id="anim-dup-btn" class="btn btn--ghost btn--sm touch-btn">Duplicate</button>
-            <button type="button" id="anim-del-btn" class="btn btn--danger-ghost btn--sm touch-btn" ${a.isPreloaded ? 'disabled' : ''}>Delete</button>
-          </div>
-        </div>
-      </details>
     `;
   }
 
+  // 5 PRESET GAMES ONLY (No Add/Delete/Custom Games bloat)
   if (sec === 'games') {
     const g = activeGame;
-    const gType = g.gameType || 'lava';
-    const isStaged = Boolean(state.stagedGame && state.stagedGame.id === g.id);
-    const hasUnsaved = isStaged || g.isDraft || state.dirtyEntityKey === `game:${g.id}`;
-    const colorHeading = gType === 'lava' ? 'Safe Hold Color' : gType === 'memory_trail' ? 'Flash Hold Color' : 'Snake Body Color';
-    const activeColorHex = gType === 'lava' ? g.safeColor : gType === 'memory_trail' ? g.highlightColor : g.snakeColor;
-    const colorAttr = gType === 'lava' ? 'gm-safe-16' : gType === 'memory_trail' ? 'gm-hi-16' : 'gm-snake-16';
+    const gType = g.gameType || 'snake';
+
+    let settingsHtml = '';
+    if (gType === 'snake') {
+      settingsHtml = `
+        <div class="field">
+          <label for="gm-sn-speed">Snake Speed (${Math.round(1000 / Math.max(120, g.stepMs || 360))}x)</label>
+          <input id="gm-sn-speed" type="range" class="range-slider" min="150" max="800" step="50" style="direction:rtl;" value="${g.stepMs || 360}" />
+        </div>
+        <div class="field">
+          <label for="gm-sn-len">Snake Length: ${g.snakeLength || 4} holds</label>
+          <input id="gm-sn-len" type="range" class="range-slider" min="2" max="10" step="1" value="${g.snakeLength || 4}" />
+        </div>
+        <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Snake Color</span></div>
+        ${render16SwatchPicker('gm-snake-16', g.snakeColor || '#22c55e')}
+        <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Target Food Color</span></div>
+        ${render16SwatchPicker('gm-snake-tgt-16', g.targetColor || '#eab308')}
+      `;
+    } else if (gType === 'memory_trail') {
+      settingsHtml = `
+        <div class="field">
+          <label for="gm-speed">Flash Speed</label>
+          <select id="gm-speed" class="select">
+            <option value="1100" ${(g.stepMs || 650) >= 950 ? 'selected' : ''}>Slow</option>
+            <option value="650" ${(g.stepMs || 650) > 400 && (g.stepMs || 650) < 950 ? 'selected' : ''}>Normal</option>
+            <option value="350" ${(g.stepMs || 650) <= 400 ? 'selected' : ''}>Fast</option>
+          </select>
+        </div>
+        <div class="field-grid-2">
+          <div class="field"><label for="gm-mem-len">Holds</label><input id="gm-mem-len" type="number" class="input input--mono" min="2" max="15" value="${g.sequenceLength || 6}" /></div>
+          <div class="field"><label for="gm-mem-rounds">Rounds</label><input id="gm-mem-rounds" type="number" class="input input--mono" min="1" max="8" value="${g.rounds || 3}" /></div>
+        </div>
+        <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Trail Flash Color</span></div>
+        ${render16SwatchPicker('gm-hi-16', g.highlightColor || '#a78bfa')}
+      `;
+    } else if (gType === 'butterfly') {
+      settingsHtml = `
+        <div class="field">
+          <label for="gm-bf-pause">Wait Time on Hold: ${g.pauseSec || 4} sec</label>
+          <input id="gm-bf-pause" type="range" class="range-slider" min="2" max="10" step="1" value="${g.pauseSec || 4}" />
+        </div>
+        <div class="field">
+          <label for="gm-speed">Flight Speed</label>
+          <select id="gm-speed" class="select">
+            <option value="500" ${(g.stepMs || 280) >= 420 ? 'selected' : ''}>Slow</option>
+            <option value="280" ${(g.stepMs || 280) > 180 && (g.stepMs || 280) < 420 ? 'selected' : ''}>Normal</option>
+            <option value="150" ${(g.stepMs || 280) <= 180 ? 'selected' : ''}>Fast</option>
+          </select>
+        </div>
+        <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Butterfly Wing Color</span></div>
+        ${render16SwatchPicker('gm-bf-wing-16', g.wingColor || '#ec4899')}
+        <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Butterfly Center Color</span></div>
+        ${render16SwatchPicker('gm-bf-body-16', g.bodyColor || '#facc15')}
+      `;
+    } else if (gType === 'lava') {
+      settingsHtml = `
+        <div class="field-grid-2">
+          <div class="field"><label for="gm-lv-count">Islands</label><input id="gm-lv-count" type="number" class="input input--mono" min="2" max="5" value="${g.islandCount || 3}" /></div>
+          <div class="field"><label for="gm-lv-size">Holds / Island</label><input id="gm-lv-size" type="number" class="input input--mono" min="2" max="8" value="${g.islandSize || 5}" /></div>
+        </div>
+        <div class="field">
+          <label for="gm-speed">Island Shift Speed</label>
+          <select id="gm-speed" class="select">
+            <option value="1400" ${(g.stepMs || 900) >= 1200 ? 'selected' : ''}>Calm</option>
+            <option value="900" ${(g.stepMs || 900) > 550 && (g.stepMs || 900) < 1200 ? 'selected' : ''}>Normal</option>
+            <option value="500" ${(g.stepMs || 900) <= 550 ? 'selected' : ''}>Fast</option>
+          </select>
+        </div>
+        <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Safe Island Color</span></div>
+        ${render16SwatchPicker('gm-safe-16', g.safeColor || '#22c55e')}
+        <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Lava Color</span></div>
+        ${render16SwatchPicker('gm-lava-16', g.lavaColor || '#ef4444')}
+      `;
+    } else if (gType === 'meteors') {
+      settingsHtml = `
+        <div class="field">
+          <label for="gm-mt-speed">Meteor Speed</label>
+          <input id="gm-mt-speed" type="range" class="range-slider" min="120" max="600" step="40" style="direction:rtl;" value="${g.stepMs || 260}" />
+        </div>
+        <div class="field">
+          <label for="gm-mt-density">Meteors at Once: ${g.meteorDensity || 3}</label>
+          <input id="gm-mt-density" type="range" class="range-slider" min="1" max="6" step="1" value="${g.meteorDensity || 3}" />
+        </div>
+        <label class="switch-row ${g.randomizeColors !== false ? 'is-active' : ''}">
+          <span class="switch-row__label">Random Meteor Colors</span>
+          <span class="toggle-wrap"><input id="gm-mt-rand" class="toggle-input" type="checkbox" ${g.randomizeColors !== false ? 'checked' : ''} /><span class="toggle-track"></span></span>
+        </label>
+        ${
+          g.randomizeColors === false
+            ? `
+              <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Meteor Color</span></div>
+              ${render16SwatchPicker('gm-mt-col-16', g.meteorColor || '#f97316')}
+            `
+            : ''
+        }
+      `;
+    }
 
     return `
       <div class="insp-header">
         <div>
           <div class="insp-title">${g.name}</div>
-          <div class="insp-sub">${isStaged ? 'AI Preview — Save or edit below' : g.isPreloaded ? 'Preloaded Game' : 'My Game'}</div>
+          <div class="insp-sub">${g.description}</div>
         </div>
       </div>
 
-      <!-- Playback inside Controls -->
       <div id="insp-playback-bar" class="insp-section">
         ${buildPlaybackButtonsHtml(playback)}
       </div>
 
-      ${
-        hasUnsaved
-          ? `
-            <div class="insp-section" style="background:var(--accent-tint);padding:8px;border-radius:6px;border:1px solid var(--accent);">
-              <div class="field-grid-2">
-                <button type="button" id="gm-save-btn" class="btn btn--primary btn--sm touch-btn">${isStaged ? 'Save to My Games' : 'Save Changes'}</button>
-                ${isStaged ? `<button type="button" id="gm-discard-staged" class="btn btn--ghost btn--sm touch-btn">Discard</button>` : ''}
-              </div>
-            </div>
-          `
-          : ''
-      }
-
       <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Game Rules</span></div>
-        <div class="field">
-          <label for="gm-name">Game Name</label>
-          <input id="gm-name" type="text" class="input" value="${g.name}" />
-        </div>
-        <div class="insp-sub">${g.description}</div>
-        <div class="field-grid-2">
-          <div class="field">
-            <label for="gm-speed">Speed</label>
-            <select id="gm-speed" class="select">
-              <option value="1400" ${(g.stepMs || 700) >= 1100 ? 'selected' : ''}>Slow</option>
-              <option value="700" ${(g.stepMs || 700) > 350 && (g.stepMs || 700) < 1100 ? 'selected' : ''}>Normal</option>
-              <option value="250" ${(g.stepMs || 700) <= 350 ? 'selected' : ''}>Fast</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="gm-dur">Duration (s)</label>
-            <input id="gm-dur" type="number" class="input input--mono" min="10" max="300" value="${g.durationSec || 45}" />
-          </div>
-        </div>
-        ${
-          gType === 'lava'
-            ? `
-              <div class="field">
-                <label for="gm-lava-pct">Safe Holds: ${g.safePercent ?? 45}%</label>
-                <input id="gm-lava-pct" type="range" class="range-slider" min="15" max="80" step="5" value="${g.safePercent ?? 45}" />
-              </div>
-            `
-            : gType === 'memory_trail'
-              ? `
-                <div class="field-grid-2">
-                  <div class="field"><label for="gm-mem-len">Sequence Holds</label><input id="gm-mem-len" type="number" class="input input--mono" min="2" max="20" value="${g.sequenceLength || 6}" /></div>
-                  <div class="field"><label for="gm-mem-rounds">Rounds</label><input id="gm-mem-rounds" type="number" class="input input--mono" min="1" max="10" value="${g.rounds || 3}" /></div>
-                </div>
-              `
-              : `
-                <div class="field-grid-2">
-                  <div class="field"><label for="gm-sn-len">Snake Length</label><input id="gm-sn-len" type="number" class="input input--mono" min="2" max="12" value="${g.snakeLength || 4}" /></div>
-                  <div class="field"><label for="gm-sn-targets">Food Targets</label><input id="gm-sn-targets" type="number" class="input input--mono" min="1" max="3" value="${g.targetCount || 1}" /></div>
-                </div>
-              `
-        }
-        ${
-          g.selectedHolds?.length
-            ? `
-              <div class="spec-row"><span>Play Area</span><span>${g.selectedHolds.length} Custom Holds</span></div>
-              <button type="button" id="gm-reset-area" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">Use Whole Wall</button>
-            `
-            : ''
-        }
+        ${settingsHtml}
       </div>
-
-      <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">${colorHeading}</span></div>
-        ${render16SwatchPicker(colorAttr, activeColorHex)}
-        ${
-          gType === 'lava'
-            ? `
-              <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Lava (Danger) Color</span></div>
-              ${render16SwatchPicker('gm-lava-16', g.lavaColor)}
-            `
-            : ''
-        }
-      </div>
-
-      <details class="adv-details">
-        <summary class="adv-summary">Advanced</summary>
-        <div class="adv-body">
-          ${
-            gType === 'lava'
-              ? `
-                <label class="switch-row ${g.dynamicLava ? 'is-active' : ''}">
-                  <span class="switch-row__label">Moving Lava</span>
-                  <span class="toggle-wrap"><input id="gm-lava-dyn" class="toggle-input" type="checkbox" ${g.dynamicLava ? 'checked' : ''} /><span class="toggle-track"></span></span>
-                </label>
-              `
-              : gType === 'snake'
-                ? `
-                  <label class="switch-row ${g.growOnEat !== false ? 'is-active' : ''}">
-                    <span class="switch-row__label">Grow After Eating Target</span>
-                    <span class="toggle-wrap"><input id="gm-sn-grow" class="toggle-input" type="checkbox" ${g.growOnEat !== false ? 'checked' : ''} /><span class="toggle-track"></span></span>
-                  </label>
-                `
-                : ''
-          }
-          <div class="field-grid-2">
-            <button type="button" id="gm-dup" class="btn btn--ghost btn--sm touch-btn">Duplicate</button>
-            <button type="button" id="gm-delete" class="btn btn--danger-ghost btn--sm touch-btn" ${g.isPreloaded && !isStaged ? 'disabled' : ''}>Delete</button>
-          </div>
-        </div>
-      </details>
     `;
   }
 
@@ -588,13 +535,13 @@ function renderSectionInspector(state, validationReport, transport, playback) {
     return `
       <div class="insp-header">
         <div>
-          <div class="insp-title">Hardware &amp; Wiring</div>
+          <div class="insp-title">Hardware &amp; Export</div>
           <div class="insp-sub mono">${activeLayout.presetKey} · ${stats.rows}×${stats.columns} · ${stats.totalLeds} LEDs</div>
         </div>
       </div>
 
       <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">LED Wiring &amp; Controller</span></div>
+        <div class="cfg-head"><span class="cfg-title">LED Wiring &amp; Board</span></div>
         <div class="field-grid-2">
           <div class="field">
             <label for="hw-wiring">Wiring Order</label>
@@ -604,7 +551,7 @@ function renderSectionInspector(state, validationReport, transport, playback) {
             </select>
           </div>
           <div class="field">
-            <label for="hw-lph" title="Physical LED pixels wired under each climbing hold">LEDs per Hold</label>
+            <label for="hw-lph" title="Physical LED bulbs under each climbing hold">LEDs per Hold</label>
             <select id="hw-lph" class="select">
               ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(gridConfig.ledsPerHold || 1) === n ? 'selected' : ''}>${n} LED${n > 1 ? 's' : ''}</option>`).join('')}
             </select>
@@ -628,7 +575,6 @@ function renderSectionInspector(state, validationReport, transport, playback) {
             <input id="hw-pin" type="number" class="input input--mono" min="0" max="48" value="${hardware.dataPin}" />
           </div>
         </div>
-        <button type="button" id="hw-sync-pp" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">Sync Purple-Print Wall</button>
         ${
           !validationReport.canGenerateArduino
             ? `<div class="insp-err">LEDs (${stats.totalLeds}) exceed ${controller.label} max (${controller.maxLeds}).</div>`
@@ -639,24 +585,24 @@ function renderSectionInspector(state, validationReport, transport, playback) {
       <div class="insp-section">
         <div class="cfg-head"><span class="cfg-title">Download Files</span></div>
         <div class="field-grid-2">
-          <button type="button" id="exp-dl-ino" class="btn btn--primary btn--sm touch-btn">ESP (.ino)</button>
-          <button type="button" id="exp-dl-h" class="btn btn--ghost btn--sm touch-btn">C Header (.h)</button>
-          <button type="button" id="exp-dl-json" class="btn btn--ghost btn--sm touch-btn">JSON</button>
-          <button type="button" id="exp-dl-csv" class="btn btn--ghost btn--sm touch-btn">CSV Map</button>
+          <button type="button" id="exp-dl-ino" class="btn btn--primary touch-btn">ESP (.ino)</button>
+          <button type="button" id="exp-dl-h" class="btn btn--ghost touch-btn">C Header (.h)</button>
+          <button type="button" id="exp-dl-json" class="btn btn--ghost touch-btn">JSON</button>
+          <button type="button" id="exp-dl-csv" class="btn btn--ghost touch-btn">CSV Map</button>
         </div>
-        <button type="button" id="exp-copy-ino" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">${ICONS.copy()} Copy Sketch</button>
+        <button type="button" id="exp-copy-ino" class="btn btn--ghost touch-btn" style="width:100%;justify-content:center;">${ICONS.copy()} Copy Code</button>
       </div>
 
       <details class="adv-details">
-        <summary class="adv-summary">Advanced (Live ESP WebSocket &amp; Code)</summary>
+        <summary class="adv-summary">Live ESP WebSocket &amp; Code Preview</summary>
         <div class="adv-body">
           <div class="field">
             <label for="hw-endpoint">WebSocket URL</label>
             <input id="hw-endpoint" type="text" class="input input--mono" value="${hardware.endpoint || 'ws://192.168.4.1:81'}" />
           </div>
           <div class="field-grid-2">
-            <button type="button" id="hw-connect" class="btn btn--ghost btn--sm touch-btn">Connect</button>
-            <button type="button" id="hw-disconnect" class="btn btn--ghost btn--sm touch-btn">Disconnect</button>
+            <button type="button" id="hw-connect" class="btn btn--ghost touch-btn">Connect</button>
+            <button type="button" id="hw-disconnect" class="btn btn--ghost touch-btn">Disconnect</button>
           </div>
           ${transport.hardwareError ? `<div class="insp-err">${transport.hardwareError}</div>` : ''}
           <pre class="code-preview mono">${inoCode.replace(/</g, '&lt;')}</pre>
@@ -665,65 +611,63 @@ function renderSectionInspector(state, validationReport, transport, playback) {
     `;
   }
 
-  // Default: Route Editor
+  // Default: Route Editor (Select-First Mental Model + Better Save/Undo/Edit/Delete Toolbar)
   const r = activeRoute;
   const isDirty = r && (r.isDraft || state.dirtyEntityKey === `route:${r.id}`);
   return `
     <div class="insp-header">
       <div>
-        <div class="insp-title">${r ? r.name : 'Route Editor'}</div>
-        <div class="insp-sub">Start ${r?.startHoldIds?.length || 0} · Mid ${r?.selectedHoldIds?.length || 0} · Foot ${r?.footHoldIds?.length || 0} · End ${r?.finishHoldIds?.length || 0}</div>
+        <div class="insp-title">${r ? r.name : 'Route'}</div>
+        <div class="insp-sub">Start ${r?.startHoldIds?.length || 0} · Hand ${r?.selectedHoldIds?.length || 0} · Foot ${r?.footHoldIds?.length || 0} · Finish ${r?.finishHoldIds?.length || 0}</div>
       </div>
     </div>
-
-    <!-- Route Wall Preview Playback inside Controls -->
-    <div id="insp-playback-bar" class="insp-section">
-      ${buildPlaybackButtonsHtml(playback)}
-    </div>
-
-    ${
-      isDirty
-        ? `
-          <div class="insp-section" style="background:var(--accent-tint);padding:8px;border-radius:6px;border:1px solid var(--accent);">
-            <div class="field-grid-2">
-              <button type="button" id="rt-save-btn" class="btn btn--primary btn--sm touch-btn">Save Changes</button>
-              ${r.isDraft ? `<button type="button" id="draft-discard-btn" data-draft-kind="route" data-draft-id="${r.id}" class="btn btn--ghost btn--sm touch-btn">Discard</button>` : ''}
-            </div>
-          </div>
-        `
-        : ''
-    }
 
     ${
       r
         ? `
-          ${renderPaintControls(state)}
+          <!-- Save / Undo / Redo / Duplicate / Delete Toolbar -->
+          <div class="insp-section">
+            <div class="field-grid-2">
+              <button type="button" id="rt-save-btn" class="btn ${isDirty ? 'btn--primary' : 'btn--ghost'} touch-btn" style="justify-content:center;">
+                ${isDirty ? 'Save Route*' : 'Saved ✓'}
+              </button>
+              <button type="button" id="rt-dup" class="btn btn--ghost touch-btn" style="justify-content:center;">${ICONS.copy()} Duplicate</button>
+            </div>
+            <div class="field-grid-3">
+              <button id="qa-undo" type="button" class="btn btn--ghost btn--sm touch-btn" ${state.canUndo ? '' : 'disabled'} style="justify-content:center;">${ICONS.undo()} Undo</button>
+              <button id="qa-redo" type="button" class="btn btn--ghost btn--sm touch-btn" ${state.canRedo ? '' : 'disabled'} style="justify-content:center;">${ICONS.redo()} Redo</button>
+              <button type="button" id="rt-del" class="btn btn--danger-ghost btn--sm touch-btn" ${state.routes.length > 1 ? '' : 'disabled'} style="justify-content:center;">${ICONS.trash()} Delete</button>
+            </div>
+          </div>
 
           <div class="insp-section">
-            <div class="cfg-head"><span class="cfg-title">Route Details</span></div>
-            <div class="field-grid-2">
-              <div class="field">
-                <label for="rt-name">Name</label>
-                <input id="rt-name" type="text" class="input" value="${r.name}" />
-              </div>
-              <div class="field">
-                <label for="rt-diff">Grade</label>
-                <select id="rt-diff" class="select">
-                  ${['Easy', 'Medium', 'Hard', 'Pro'].map((d) => `<option value="${d}" ${r.difficulty === d ? 'selected' : ''}>${d}</option>`).join('')}
-                </select>
+            <div class="cfg-head"><span class="cfg-title">Edit Route</span></div>
+            <div class="field">
+              <label for="rt-name">Route Name</label>
+              <input id="rt-name" type="text" class="input" value="${r.name}" />
+            </div>
+            <div class="field">
+              <label>Grade</label>
+              <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);">
+                ${['Easy', 'Medium', 'Hard', 'Pro']
+                  .map((d) => `<button type="button" class="unit-btn touch-btn ${r.difficulty === d ? 'is-active' : ''}" data-rt-grade="${d}">${d}</button>`)
+                  .join('')}
               </div>
             </div>
           </div>
 
+          <div class="insp-section">
+            <div class="cfg-head"><span class="cfg-title">Light on Wall</span></div>
+            <div id="insp-playback-bar">
+              ${buildPlaybackButtonsHtml(playback)}
+            </div>
+            <div class="insp-sub" style="padding:2px 0;">Tip: Tap any hold on the wall first to set Start, Hand, Foot, or Finish color.</div>
+            <button type="button" id="rt-clear" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">Clear All Holds in Route</button>
+          </div>
+
           <details class="adv-details">
-            <summary class="adv-summary">Advanced (Starters &amp; Route Actions)</summary>
+            <summary class="adv-summary">Sample Starter Routes</summary>
             <div class="adv-body">
-              <div class="field-grid-3">
-                <button type="button" id="rt-dup" class="btn btn--ghost btn--sm touch-btn">Duplicate</button>
-                <button type="button" id="rt-clear" class="btn btn--danger-ghost btn--sm touch-btn">Clear</button>
-                <button type="button" id="rt-del" class="btn btn--danger-ghost btn--sm touch-btn" ${state.routes.length > 1 ? '' : 'disabled'}>Delete</button>
-              </div>
-              <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Sample Starter Routes</span></div>
               <div class="lib-list">
                 ${ROUTE_TEMPLATES.map(
                   (tpl) => `
@@ -749,35 +693,20 @@ function renderSectionInspector(state, validationReport, transport, playback) {
 function wireInspectorEvents(container, state, actions, transport, playback, validationReport, selectedHolds, startContextualFn) {
   wirePlaybackBarEvents(container, actions, playback, startContextualFn);
 
-  container.querySelector('#draft-save-btn')?.addEventListener('click', (e) => {
-    const btn = e.currentTarget;
-    actions.saveDraftItem(btn.dataset.draftKind, btn.dataset.draftId);
-  });
-  container.querySelector('#draft-discard-btn')?.addEventListener('click', (e) => {
-    const btn = e.currentTarget;
-    actions.discardDraftItem(btn.dataset.draftKind, btn.dataset.draftId);
-  });
-
   container.querySelector('#qa-undo')?.addEventListener('click', () => actions.undo());
   container.querySelector('#qa-redo')?.addEventListener('click', () => actions.redo());
-  container.querySelectorAll('[data-gesture]').forEach((b) => {
-    b.addEventListener('click', () => actions.setInteractionGesture(b.dataset.gesture));
-  });
-  container.querySelectorAll('[data-paint-role]').forEach((b) => {
-    b.addEventListener('click', () => actions.setPaintRole(b.dataset.paintRole));
-  });
-  container.querySelector('#qa-toggle-16')?.addEventListener('click', () => actions.toggle16Palette());
-  container.querySelectorAll('[data-pick-16]').forEach((b) => {
-    b.addEventListener('click', () => actions.setPaintRole('custom', b.dataset.pick16));
-  });
 
-  if (selectedHolds.length > 0 && state.activeStudioSection !== 'export' && state.activeStudioSection !== 'hardware' && state.activeStudioSection !== 'route_library') {
+  // Selected Holds Actions
+  if (selectedHolds.length > 0 && state.activeStudioSection !== 'export' && state.activeStudioSection !== 'hardware' && state.activeStudioSection !== 'route_library' && state.activeStudioSection !== 'custom_wall') {
     const ids = selectedHolds.map((h) => h.id);
     container.querySelector('#insp-clear-sel')?.addEventListener('click', () => actions.clearSelection());
     container.querySelectorAll('[data-sel-role]').forEach((b) => {
       b.addEventListener('click', () => actions.addHoldsToRoute(ids, b.dataset.selRole));
     });
-    container.querySelector('#insp-rt-rem')?.addEventListener('click', () => actions.removeHoldsFromRoute(ids));
+    container.querySelector('#insp-rt-rem')?.addEventListener('click', () => {
+      actions.removeHoldsFromRoute(ids);
+      actions.updateSelectedHolds({ color: '#27272e' });
+    });
     container.querySelector('#insp-gm-assign')?.addEventListener('click', () => actions.assignHoldsToActiveGame(ids));
     container.querySelector('#insp-gm-clear')?.addEventListener('click', () => actions.clearActiveGameHolds());
     container.querySelector('#insp-anim-zone')?.addEventListener('click', () => {
@@ -788,31 +717,42 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
       actions.updateAnimation(state.activeAnimation.id, { targetHolds: [] });
     });
     container.querySelectorAll('[data-sel-color-16]').forEach((b) => {
-      b.addEventListener('click', () => actions.updateSelectedHolds({ color: b.dataset.selColor16 }));
+      b.addEventListener('click', async () => {
+        await actions.updateSelectedHolds({ color: b.dataset.selColor16 });
+        if (state.activeStudioSection === 'route_editor' && state.activeRoute) {
+          actions.addHoldsToRoute(ids, 'mid');
+        }
+      });
     });
-    container.querySelector('#insp-hold-off')?.addEventListener('click', () => actions.updateSelectedHolds({ color: '#27272e' }));
-    container.querySelector('#insp-hold-enabled')?.addEventListener('change', (e) => actions.updateSelectedHolds({ enabled: e.target.checked }));
     return;
   }
 
-  // Wall Lighting (Freestyle)
-  container.querySelectorAll('[data-ls-tool]').forEach((b) => {
-    b.addEventListener('click', () => actions.setLightingTool(b.dataset.lsTool));
-  });
-  container.querySelector('#ls-bright')?.addEventListener('change', (e) => actions.setLightingBrightness(Number(e.target.value)));
-  container.querySelectorAll('[data-ls-color-16]').forEach((b) => {
-    b.addEventListener('click', () => {
-      if ((state.lightingTool || 'fill') === 'paint') actions.setPaintRole('custom', b.dataset.lsColor16);
-      else actions.applyGlobalColor(b.dataset.lsColor16, state.lightingBrightness);
+  // Custom Wall CRUD
+  container.querySelector('#cw-create-btn')?.addEventListener('click', () => actions.createCustomWall({}));
+  const cw = state.customWalls.find((w) => w.id === state.activeCustomWallId) || state.customWalls[0];
+  if (state.activeStudioSection === 'custom_wall' && cw) {
+    container.querySelectorAll('[data-cw-mode]').forEach((b) => {
+      b.addEventListener('click', () => actions.updateCustomWall(cw.id, { gridMode: b.dataset.cwMode }));
     });
-  });
-  container.querySelector('#ls-apply-all')?.addEventListener('click', () => actions.applyGlobalColor(state.activeColor, state.lightingBrightness));
-  container.querySelector('#ls-off-all')?.addEventListener('click', () => actions.applyGlobalColor('#27272e', 0));
+    container.querySelector('#cw-save-btn')?.addEventListener('click', () => {
+      const name = container.querySelector('#cw-name')?.value?.trim() || cw.name;
+      const widthFt = Number(container.querySelector('#cw-w')?.value || cw.widthFt);
+      const heightFt = Number(container.querySelector('#cw-h')?.value || cw.heightFt);
+      const customGridRows = Number(container.querySelector('#cw-rows')?.value || cw.customGridRows);
+      const customGridCols = Number(container.querySelector('#cw-cols')?.value || cw.customGridCols);
+      actions.updateCustomWall(cw.id, { name, widthFt, heightFt, customGridRows, customGridCols });
+    });
+    container.querySelector('#cw-del-btn')?.addEventListener('click', () => {
+      if (window.confirm(`Delete custom wall "${cw.name}"?`)) actions.deleteCustomWall(cw.id);
+    });
+  }
 
   // Route Editor
   container.querySelector('#rt-save-btn')?.addEventListener('click', () => actions.saveActiveRouteChanges());
   container.querySelector('#rt-name')?.addEventListener('change', (e) => actions.updateActiveRoute({ name: e.target.value }));
-  container.querySelector('#rt-diff')?.addEventListener('change', (e) => actions.updateActiveRoute({ difficulty: e.target.value }));
+  container.querySelectorAll('[data-rt-grade]').forEach((b) => {
+    b.addEventListener('click', () => actions.updateActiveRoute({ difficulty: b.dataset.rtGrade }));
+  });
   container.querySelector('#rt-dup')?.addEventListener('click', () => actions.duplicateRoute(state.activeRouteId));
   container.querySelector('#rt-clear')?.addEventListener('click', () => {
     if (window.confirm('Clear all holds from this route?')) actions.clearActiveRoute();
@@ -854,12 +794,11 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
     if (pat) actions.savePatternAsRoute(pat);
   });
 
-  // Animations (LIGHTSYNC controls — update live playback if running)
+  // Animations
   const updateAndRestartAnim = (patch) => {
     actions.updateAnimation(state.activeAnimation.id, patch);
     if (['playing', 'paused'].includes(playback.getState().status)) {
-      const updated = { ...state.activeAnimation, ...patch };
-      playback.startAnimation(updated, state.activeLayout);
+      playback.startAnimation({ ...state.activeAnimation, ...patch }, state.activeLayout);
     }
   };
   container.querySelector('#anim-name')?.addEventListener('change', (e) => actions.renameAnimation(state.activeAnimation.id, e.target.value));
@@ -867,54 +806,51 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   container.querySelector('#anim-rate')?.addEventListener('change', (e) => updateAndRestartAnim({ rate: Number(e.target.value) }));
   container.querySelector('#anim-bright')?.addEventListener('change', (e) => updateAndRestartAnim({ brightness: Number(e.target.value) }));
   container.querySelector('#anim-dir')?.addEventListener('change', (e) => updateAndRestartAnim({ direction: e.target.value }));
-  container.querySelector('#anim-dur')?.addEventListener('change', (e) => updateAndRestartAnim({ durationSec: Number(e.target.value) }));
   container.querySelectorAll('[data-anim-color-16]').forEach((b) => {
     b.addEventListener('click', () => updateAndRestartAnim({ color: b.dataset.animColor16 }));
   });
   container.querySelectorAll('[data-anim-sec-16]').forEach((b) => {
     b.addEventListener('click', () => updateAndRestartAnim({ secondaryColor: b.dataset.animSec16 }));
   });
-  container.querySelector('#anim-clear-zone')?.addEventListener('click', () => updateAndRestartAnim({ targetHolds: [] }));
   container.querySelector('#anim-dup-btn')?.addEventListener('click', () => actions.duplicateAnimation(state.activeAnimation.id));
   container.querySelector('#anim-del-btn')?.addEventListener('click', () => {
     if (window.confirm(`Delete animation "${state.activeAnimation.name}"?`)) actions.deleteAnimation(state.activeAnimation.id);
   });
 
-  // Games
-  container.querySelector('#gm-save-btn')?.addEventListener('click', () => actions.saveDraftItem('game', state.activeGame.id));
-  container.querySelector('#gm-discard-staged')?.addEventListener('click', () => actions.discardStagedGame());
-  container.querySelector('#gm-name')?.addEventListener('change', (e) => actions.renameGame(state.activeGame.id, e.target.value));
-  container.querySelector('#gm-speed')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { stepMs: Number(e.target.value) }));
-  container.querySelector('#gm-dur')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { durationSec: Number(e.target.value) }));
-  container.querySelector('#gm-lava-pct')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { safePercent: Number(e.target.value) }));
-  container.querySelector('#gm-lava-dyn')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { dynamicLava: e.target.checked }));
-  container.querySelectorAll('[data-gm-safe-16]').forEach((b) => {
-    b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { safeColor: b.dataset.gmSafe16 }));
-  });
-  container.querySelectorAll('[data-gm-lava-16]').forEach((b) => {
-    b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { lavaColor: b.dataset.gmLava16 }));
-  });
-  container.querySelector('#gm-mem-len')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { sequenceLength: Number(e.target.value) }));
-  container.querySelector('#gm-mem-rounds')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { rounds: Number(e.target.value) }));
-  container.querySelectorAll('[data-gm-hi-16]').forEach((b) => {
-    b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { highlightColor: b.dataset.gmHi16 }));
-  });
-  container.querySelector('#gm-sn-len')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { snakeLength: Number(e.target.value) }));
-  container.querySelector('#gm-sn-targets')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { targetCount: Number(e.target.value) }));
-  container.querySelector('#gm-sn-grow')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { growOnEat: e.target.checked, growthRate: e.target.checked ? 1 : 0 }));
-  container.querySelectorAll('[data-gm-snake-16]').forEach((b) => {
-    b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { snakeColor: b.dataset.gmSnake16 }));
-  });
-  container.querySelector('#gm-reset-area')?.addEventListener('click', () => actions.clearActiveGameHolds());
-  container.querySelector('#gm-dup')?.addEventListener('click', () => actions.duplicateGame(state.activeGame.id));
-  container.querySelector('#gm-delete')?.addEventListener('click', () => {
-    if (window.confirm(`Delete game "${state.activeGame.name}"?`)) actions.deleteGame(state.activeGame.id);
-  });
+  // Preset Games Settings
+  const updateGameLive = (patch) => {
+    actions.updateGame(state.activeGame.id, patch);
+    if (['playing', 'paused'].includes(playback.getState().status)) {
+      playback.startGame({ ...state.activeGame, ...patch }, state.activeLayout);
+    }
+  };
+  container.querySelector('#gm-speed')?.addEventListener('change', (e) => updateGameLive({ stepMs: Number(e.target.value) }));
+  container.querySelector('#gm-sn-speed')?.addEventListener('change', (e) => updateGameLive({ stepMs: Number(e.target.value) }));
+  container.querySelector('#gm-sn-len')?.addEventListener('change', (e) => updateGameLive({ snakeLength: Number(e.target.value) }));
+  container.querySelectorAll('[data-gm-snake-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ snakeColor: b.dataset.gmSnake16 })));
+  container.querySelectorAll('[data-gm-snake-tgt-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ targetColor: b.dataset.gmSnakeTgt16 })));
+
+  container.querySelector('#gm-mem-len')?.addEventListener('change', (e) => updateGameLive({ sequenceLength: Number(e.target.value) }));
+  container.querySelector('#gm-mem-rounds')?.addEventListener('change', (e) => updateGameLive({ rounds: Number(e.target.value) }));
+  container.querySelectorAll('[data-gm-hi-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ highlightColor: b.dataset.gmHi16 })));
+
+  container.querySelector('#gm-bf-pause')?.addEventListener('change', (e) => updateGameLive({ pauseSec: Number(e.target.value) }));
+  container.querySelectorAll('[data-gm-bf-wing-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ wingColor: b.dataset.gmBfWing16 })));
+  container.querySelectorAll('[data-gm-bf-body-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ bodyColor: b.dataset.gmBfBody16 })));
+
+  container.querySelector('#gm-lv-count')?.addEventListener('change', (e) => updateGameLive({ islandCount: Number(e.target.value) }));
+  container.querySelector('#gm-lv-size')?.addEventListener('change', (e) => updateGameLive({ islandSize: Number(e.target.value) }));
+  container.querySelectorAll('[data-gm-safe-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ safeColor: b.dataset.gmSafe16 })));
+  container.querySelectorAll('[data-gm-lava-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ lavaColor: b.dataset.gmLava16 })));
+
+  container.querySelector('#gm-mt-speed')?.addEventListener('change', (e) => updateGameLive({ stepMs: Number(e.target.value) }));
+  container.querySelector('#gm-mt-density')?.addEventListener('change', (e) => updateGameLive({ meteorDensity: Number(e.target.value) }));
+  container.querySelector('#gm-mt-rand')?.addEventListener('change', (e) => updateGameLive({ randomizeColors: e.target.checked }));
+  container.querySelectorAll('[data-gm-mt-col-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ meteorColor: b.dataset.gmMtCol16 })));
 
   // Hardware & Export
   container.querySelector('#hw-wiring')?.addEventListener('change', (e) => actions.updateLedConfig({ wiringMode: e.target.value }));
   container.querySelector('#hw-lph')?.addEventListener('change', (e) => actions.updateLedConfig({ ledsPerHold: Number(e.target.value) }));
-  container.querySelector('#hw-sync-pp')?.addEventListener('click', () => actions.syncFromPurplePrint());
   container.querySelector('#hw-controller')?.addEventListener('change', (e) => actions.updateHardware({ controller: e.target.value }));
   container.querySelector('#hw-chipset')?.addEventListener('change', (e) => actions.updateHardware({ ledType: e.target.value }));
   container.querySelector('#hw-pin')?.addEventListener('change', (e) => actions.updateHardware({ dataPin: Number(e.target.value) }));
@@ -945,7 +881,7 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   container.querySelector('#exp-copy-ino')?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(generateArduinoCode(state, validationReport));
-      actions.notifyToast('Copied sketch to clipboard', 'success');
+      actions.notifyToast('Copied code to clipboard', 'success');
     } catch {
       actions.notifyToast('Clipboard unavailable', 'error');
     }

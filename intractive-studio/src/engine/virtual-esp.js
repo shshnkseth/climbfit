@@ -4,7 +4,7 @@
  * using the exact same versioned JSON protocol intended for physical ESP firmware.
  */
 
-import { createTelemetryPacket, hexToRgb, validateCommandSchema } from './protocol.js?v=11';
+import { createTelemetryPacket, hexToRgb, validateCommandSchema } from './protocol.js?v=12';
 
 export class VirtualEspController {
   constructor() {

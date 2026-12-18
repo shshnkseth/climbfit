@@ -847,6 +847,12 @@ html, body {
   gap: 6px;
 }
 
+.field-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
 .color-row {
   display: flex;
   align-items: center;

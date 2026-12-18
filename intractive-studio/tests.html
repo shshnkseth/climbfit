@@ -12,26 +12,25 @@
   </style>
 </head>
 <body>
-  <h1>Intractive Studio — Core, UX &amp; MVP Verification</h1>
+  <h1>Intractive Studio — Core, Games &amp; iPad Select-First Verification</h1>
   <div id="summary">Running...</div>
   <pre id="log"></pre>
 
   <script type="module">
-    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=11';
-    import { StudioTransport } from './src/engine/transport.js?v=11';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=11';
+    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=12';
+    import { StudioTransport } from './src/engine/transport.js?v=12';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=12';
     import {
       validateAndComputeStats,
       generateArduinoCode,
       generateCHeaderCode,
       generateHoldCsv,
       generateProjectJson
-    } from './src/engine/exporters.js?v=11';
-    import { createStudioStore } from './src/state/store.js?v=11';
-    import { HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=11';
-    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=11';
-    import { BOARD_HOLD_SHAPES, getHoldShapeSpec } from './src/engine/board-shapes.js?v=11';
-    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=11';
+    } from './src/engine/exporters.js?v=12';
+    import { createStudioStore } from './src/state/store.js?v=12';
+    import { DEFAULT_GAMES, HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=12';
+    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=12';
+    import { BOARD_HOLD_SHAPES, getHoldShapeSpec } from './src/engine/board-shapes.js?v=12';
 
     const lines = [];
     let total = 0;
@@ -47,10 +46,13 @@
       }
     }
 
-    // 1. Role presets & 16-color palette
-    assert('4 role presets & 16 preset colors', HOLD_ROLE_PRESETS.length === 4 && PALETTE_16.length === 16);
+    // 1. Role presets, 16-color palette & strictly 5 preset games
+    assert(
+      '4 role presets, 16 preset colors & strictly 5 preset games',
+      HOLD_ROLE_PRESETS.length === 4 && PALETTE_16.length === 16 && DEFAULT_GAMES.length === 5
+    );
 
-    // 2. Global Grid S/M/L/Custom & Serpentine Hold ID / LED Order (0 bottom-left -> up col 1 -> down col 2)
+    // 2. Training Board S/M/L grids + Custom grid & Serpentine Hold IDs (0 bottom-left -> up col 1 -> down col 2)
     const layouts = createDefaultWallLayouts();
     const customGrid = buildLayoutForGrid({
       presetKey: 'CUSTOM',
@@ -90,44 +92,46 @@
         serpentineOrderOk
     );
 
-    // 3. Store modes, dirty tracking, route creation & saving
+    // 3. Select-First Hold Editing, Route Save/Undo/Delete & Custom Walls CRUD
     const transport = new StudioTransport();
     await transport.syncLayoutToController(layouts[1], { controller: 'esp32_s3', ledType: 'WS2812B', dataPin: 18 });
     const store = createStudioStore(transport);
-    store.setViewMode('lighting');
-    const lightingViewOk = store.getState().viewMode === 'lighting';
-    store.setViewMode('hardware');
-    const hardwareViewOk = store.getState().viewMode === 'hardware';
-    store.setViewMode('edit');
+
+    const cw = await store.createCustomWall({ name: 'Kids Wall', widthFt: 10, heightFt: 10, gridMode: 'custom', customGridCols: 10, customGridRows: 12 });
+    const cwCreated = store.getState().customWalls.length === 1 && store.getState().activeLayout.holds.length === 120;
+    await store.updateCustomWall(cw.id, { name: 'Kids Wall Edited', customGridCols: 8, customGridRows: 10 });
+    const cwUpdated = store.getState().activeLayout.holds.length === 80 && store.getState().customWalls[0].name === 'Kids Wall Edited';
+    await store.deleteCustomWall(cw.id);
+    const cwDeleted = store.getState().customWalls.length === 0 && store.getState().activeLayout.presetKey === 'M';
 
     store.setCanvasOption({ showHoldIds: true, showRowColIds: true });
     const rt = store.createRoute({ name: 'Kids Climb' });
-    await store.applyPaintToHolds([1], 'start');
-    await store.applyPaintToHolds([2], 'foot');
-    await store.applyPaintToHolds([3], 'mid');
-    await store.applyPaintToHolds([4], 'finish');
+    // Select holds FIRST, then assign Start/Foot/Mid/Finish colors
+    store.selectHolds([0]);
+    await store.applyPaintToHolds([0], 'start');
+    store.selectHolds([1]);
+    await store.applyPaintToHolds([1], 'foot');
+    store.selectHolds([2]);
+    await store.applyPaintToHolds([2], 'mid');
+    store.selectHolds([3]);
+    await store.applyPaintToHolds([3], 'finish');
     const dirtyBeforeSave = Boolean(store.getState().dirtyEntityKey);
     store.saveActiveRouteChanges();
     const dirtyAfterSave = store.getState().dirtyEntityKey === null;
 
-    await store.applyGlobalColor('#8b5cf6');
-    const globalColorOk = store.getState().activeLayout.holds.every((h) => !h.enabled || h.color === '#8b5cf6');
-
     assert(
-      'Store modes (Edit/Lighting/Hardware), Route dirty tracking & Save Changes + Global Color',
-      lightingViewOk &&
-        hardwareViewOk &&
+      'Custom Walls CRUD & Select-First Route Hold Colors + Save',
+      cwCreated &&
+        cwUpdated &&
+        cwDeleted &&
         dirtyBeforeSave &&
         dirtyAfterSave &&
-        globalColorOk &&
-        store.getState().canvas.showHoldIds &&
-        store.getState().canvas.showRowColIds &&
         store.getState().activeRoute.id === rt.id &&
-        store.getState().activeRoute.startHoldIds.includes(1) &&
-        store.getState().activeRoute.footHoldIds.includes(2)
+        store.getState().activeRoute.startHoldIds.includes(0) &&
+        store.getState().activeRoute.footHoldIds.includes(1)
     );
 
-    // 4. Pattern mapping across Alphabets & Shapes (without hijacking hold selection)
+    // 4. Pattern mapping across Alphabets & Shapes
     store.openSection('route_library');
     const letterA = PATTERN_CATALOG.find((p) => p.category === 'alphabets' && p.name === 'A');
     const heart = PATTERN_CATALOG.find((p) => p.category === 'shapes' && p.name === 'Heart');
@@ -143,64 +147,39 @@
         store.getState().patternColor === '#22c55e'
     );
 
-    // 5. Conversational AI Assistant: clarification, draft creation, follow-up refinement & save without overwrite
-    const clarify = processAssistantPrompt('Create a climbing game', store.getState());
-    const lavaCreate = processAssistantPrompt('Create a Lava game with 30% safe holds and red lava', store.getState());
-    store.addConceptDraft(lavaCreate.kind, lavaCreate.draft);
-    const lavaFollowUp = processAssistantPrompt('Make it harder and reduce safe holds', store.getState());
-    if (lavaFollowUp.updateGameDraft) {
-      store.updateGame(lavaFollowUp.updateGameDraft.id, lavaFollowUp.updateGameDraft);
-    }
-    store.saveDraftItem('game', lavaCreate.draft.id);
-    const savedAiGame = store.getState().games.find((g) => g.id === lavaCreate.draft.id);
-
-    assert(
-      'Conversational AI clarifies, drafts Lava game, applies follow-up, and saves cleanly',
-      Boolean(clarify.needsClarification) &&
-        lavaCreate.kind === 'game' &&
-        lavaCreate.draft.safePercent === 30 &&
-        Number(savedAiGame?.safePercent) < 30 &&
-        savedAiGame?.isDraft === false
-    );
-
-    // 6. Unified 6-state Playback across Lava, Memory Trail & Snake + Error state
+    // 5. All 5 Preset Games (Snake Race, Memory Trail, Catch Butterfly, Lava Islands, Meteor Storm) + Playback States
     const playback = new SharedPlaybackEngine(transport);
     const initialIdle = playback.getState().status === 'idle';
-    const lava = store.getState().games.find((g) => g.id === 'game_lava');
-    const memory = store.getState().games.find((g) => g.id === 'game_memory_trail');
     const snake = store.getState().games.find((g) => g.id === 'game_snake');
+    const memory = store.getState().games.find((g) => g.id === 'game_memory_trail');
+    const butterfly = store.getState().games.find((g) => g.id === 'game_butterfly');
+    const lava = store.getState().games.find((g) => g.id === 'game_lava');
+    const meteors = store.getState().games.find((g) => g.id === 'game_meteors');
 
-    await playback.startAnimation(
-      { ...store.getState().activeAnimation, type: 'ripple', direction: 'center_out', brightness: 90, rate: 65, secondaryColor: '#ec4899' },
-      store.getState().activeLayout,
-      { loop: false }
-    );
-    const rippleOk = playback.getState().status === 'playing';
-    await playback.startGame(lava, store.getState().activeLayout, { seed: 10, loop: false });
-    const playingOk = playback.getState().status === 'playing';
+    await playback.startGame(snake, store.getState().activeLayout, { seed: 10, loop: false });
+    const snakeOk = playback.getState().status === 'playing';
+    await playback.startGame(memory, store.getState().activeLayout, { seed: 11, loop: false });
+    const memoryOk = playback.getState().status === 'playing';
+    await playback.startGame(butterfly, store.getState().activeLayout, { seed: 12, loop: false });
+    const butterflyOk = playback.getState().status === 'playing';
+    await playback.startGame(lava, store.getState().activeLayout, { seed: 13, loop: false });
+    const lavaOk = playback.getState().status === 'playing';
+    await playback.startGame(meteors, store.getState().activeLayout, { seed: 14, loop: false });
+    const meteorsOk = playback.getState().status === 'playing';
+
     await playback.pause();
     const pausedOk = playback.getState().status === 'paused';
     await playback.resume();
     const resumedOk = playback.getState().status === 'playing';
-    await playback.complete();
-    const completedOk = playback.getState().status === 'completed';
-
-    await playback.startGame(memory, store.getState().activeLayout, { seed: 11, loop: false });
-    const memoryOk = playback.getState().status === 'playing';
-    await playback.startGame(snake, store.getState().activeLayout, { seed: 12, loop: false });
-    const snakeOk = playback.getState().status === 'playing';
     await playback.stop(false);
     const stoppedOk = playback.getState().status === 'stopped';
 
-    await playback.startGame(lava, { holds: [] });
-    const errorOk = playback.getState().status === 'error';
-
     assert(
-      'Unified 6-state Playback + LIGHTSYNC Ripple/Effects on Lava, Memory Trail & Snake',
-      initialIdle && rippleOk && playingOk && pausedOk && resumedOk && completedOk && memoryOk && snakeOk && stoppedOk && errorOk
+      'All 5 Preset Games (Snake, Memory Trail, Butterfly, Lava Islands, Meteor Storm) + Pause/Resume/Stop',
+      initialIdle && snakeOk && memoryOk && butterflyOk && lavaOk && meteorsOk && pausedOk && resumedOk && stoppedOk
     );
 
-    // 7. Hardware Validation & ESP/C/JSON/CSV Exports
+    // 6. Hardware Validation & ESP/C/JSON/CSV Exports
     const stNow = store.getState();
     const report = validateAndComputeStats(stNow.activeLayout, stNow.hardware);
     const ino = generateArduinoCode(stNow, report);

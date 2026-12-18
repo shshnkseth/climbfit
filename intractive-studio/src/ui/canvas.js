@@ -2,43 +2,37 @@
  * Middle View Area — Telemetry, Clear Canvas Mode Pill, Contextual Guidance, Grid & Holds.
  */
 
-import { rgbToHex } from '../engine/protocol.js?v=11';
-import { getHoldShapeSpec } from '../engine/board-shapes.js?v=11';
-import { ICONS } from './icons.js?v=11';
+import { rgbToHex } from '../engine/protocol.js?v=12';
+import { getHoldShapeSpec } from '../engine/board-shapes.js?v=12';
+import { ICONS } from './icons.js?v=12';
 
 const SVG_W = 1080;
 const SVG_H = 740;
 
 function getContextLabel(state) {
   const sec = state.activeStudioSection;
-  if (state.selectedHoldIds.length > 0) return `${state.selectedHoldIds.length} SELECTED`;
+  if (state.selectedHoldIds.length > 0) return `${state.selectedHoldIds.length} HOLD${state.selectedHoldIds.length > 1 ? 'S' : ''} SELECTED`;
   if (sec === 'games') return `GAME · ${(state.activeGame?.name || 'GAME').toUpperCase()}`;
-  if (sec === 'animations') return `LIGHT SHOW · ${(state.activeAnimation?.name || 'ANIM').toUpperCase()}`;
+  if (sec === 'animations') return `EFFECT · ${(state.activeAnimation?.name || 'ANIM').toUpperCase()}`;
   if (sec === 'route_library') return state.activePatternId ? 'SHAPE PREVIEW' : 'SHAPES';
-  if (sec === 'lighting') return 'WALL LIGHTING';
+  if (sec === 'custom_wall') return 'CUSTOM WALL';
   if (sec === 'hardware' || sec === 'export') return 'HARDWARE & EXPORT';
-  const roleNames = { start: 'START', mid: 'MID', foot: 'FOOT', finish: 'END', erase: 'ERASE', select: 'SELECT', custom: 'COLOR' };
-  return `ROUTE · ${roleNames[state.paintRole] || 'MID'}`;
+  return `ROUTE · ${(state.activeRoute?.name || 'ROUTE').toUpperCase()}`;
 }
 
 function getModeGuideText(state) {
   const sec = state.activeStudioSection;
   if (state.selectedHoldIds.length > 0) {
-    return `${state.selectedHoldIds.length} hold(s) selected — use the right panel to update, or press Esc to clear.`;
+    return `${state.selectedHoldIds.length} hold(s) picked! Now choose a color on the right, or tap Done.`;
   }
   if (sec === 'route_editor') {
-    if (state.paintRole === 'select') return 'Select Tool — tap or drag over holds to inspect or bulk-assign them on the right.';
-    if (state.paintRole === 'erase') return 'Erase Tool — tap or drag across route holds to remove them.';
-    if (!state.activeRoute?.selectedHoldIds?.length) {
-      return 'Pick Start, Mid, Foot, or End on the right, then tap holds on the wall to build your route.';
-    }
-    return `Tap or drag across holds to mark as ${state.paintRole || 'mid'} (hold Alt + drag to pan).`;
+    return 'Tap a hold (or drag a box around holds) to pick it first, then choose its color on the right.';
   }
-  if (sec === 'route_library') return 'Tap any letter, number, or shape on the right to preview it on the wall, then save as a route.';
-  if (sec === 'animations') return 'Press Play in the top bar to preview this light effect across the wall.';
-  if (sec === 'games') return 'Adjust rules on the right and press Play in the top bar to run, or tap holds to pick a play area.';
-  if (sec === 'lighting') return 'Pick any preset color on the right to test LED colors across the wall.';
-  return 'Tap holds to inspect LED addresses or use Export buttons on the right.';
+  if (sec === 'route_library') return 'Tap any letter, number, or shape on the right to see it on the wall, then save as a route.';
+  if (sec === 'animations') return 'Press Play on the right to run this light effect on the wall (or tap holds to animate a zone).';
+  if (sec === 'games') return 'Tune the game on the right and press Play to start!';
+  if (sec === 'custom_wall') return 'Edit your custom wall size and rows × columns on the right.';
+  return 'Pick holds or use Export on the right.';
 }
 
 export function renderCanvasWorkspace(container, state, actions, transport, playback) {
@@ -48,13 +42,17 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
   const modeLabel = getContextLabel(state);
 
   container.innerHTML = `
-    <!-- Telemetry, Mode Pill & Tertiary View Checkboxes -->
+    <!-- Clean Toolbar: Active Context + Hold/LED count + Multi-Select / IDs / Fit -->
     <div class="center-telemetry-bar mono">
-      <span class="canvas-mode-pill" title="Current active tool or item">${modeLabel}</span>
+      <span class="canvas-mode-pill" title="Current active item">${modeLabel}</span>
       <span><b>Holds:</b> ${layout.holds.length}</span>
       <span><b>LEDs:</b> ${totalLeds}</span>
 
       <div class="tel-checks">
+        <label class="check-chip" title="Tap multiple holds without clearing previous ones">
+          <input id="cv-chk-multi" type="checkbox" ${state.multiSelect ? 'checked' : ''} />
+          <span>Multi-Select</span>
+        </label>
         <label class="check-chip" title="Show hold numbers">
           <input id="cv-chk-hold-ids" type="checkbox" ${state.canvas.showHoldIds ? 'checked' : ''} />
           <span>Hold ID</span>
@@ -84,6 +82,9 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
   const stageEl = container.querySelector('#studio-svg-stage');
   renderWallSvg(svgEl, state, transport, playback);
 
+  container.querySelector('#cv-chk-multi')?.addEventListener('change', (e) => {
+    actions.setMultiSelect(e.target.checked);
+  });
   container.querySelector('#cv-chk-hold-ids')?.addEventListener('change', (e) => {
     actions.setCanvasOption({ showHoldIds: e.target.checked });
   });
@@ -148,7 +149,7 @@ function resolveHoldVisualState(hold, ledBuffer, state, routeSets, isPlaying = f
     return { isLit: false, color: '#7a7f8a', glowOpacity: 0, routeRole: null };
   }
 
-  const showLiveLed = isPlaying || sec === 'lighting' || sec === 'games' || sec === 'animations' || sec === 'hardware' || sec === 'export';
+  const showLiveLed = isPlaying || sec === 'games' || sec === 'animations' || sec === 'hardware' || sec === 'export';
   if (showLiveLed && buf) {
     const hex = rgbToHex(buf.r, buf.g, buf.b);
     const bright = buf.brightness ?? 0;
@@ -369,7 +370,6 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
   });
 
   svgEl.addEventListener('pointerdown', (e) => {
-    const holdGroup = e.target.closest('.hold-node');
     if (e.button === 1 || (e.button === 0 && e.altKey)) {
       mode = 'pan';
       panStart = { x: e.clientX, y: e.clientY, panX: state.canvas.panX || 0, panY: state.canvas.panY || 0 };
@@ -377,25 +377,11 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
       return;
     }
 
-    if (state.interactionGesture === 'drag' && state.paintRole !== 'select' && e.button === 0) {
-      mode = 'brush';
-      brushIds = new Set();
-      if (holdGroup) {
-        const hid = Number(holdGroup.dataset.holdId);
-        brushIds.add(hid);
-        holdGroup.querySelector('.hold-body')?.setAttribute('stroke', '#ffffff');
-      }
-      svgEl.setPointerCapture(e.pointerId);
-      return;
-    }
-
-    if (holdGroup) {
-      mode = 'hold_tap';
-      return;
-    }
-
-    mode = 'marquee';
+    mode = 'marquee_or_tap';
     marqueeMoved = false;
+    brushIds = new Set();
+    const holdGroup = e.target.closest('.hold-node');
+    if (holdGroup) brushIds.add(Number(holdGroup.dataset.holdId));
     startSvg = clientToSvg(e.clientX, e.clientY);
     svgEl.setPointerCapture(e.pointerId);
   });
@@ -407,24 +393,13 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
       state.canvas.panX = panStart.panX - (e.clientX - panStart.x) * (SVG_W / z / Math.max(1, rect.width));
       state.canvas.panY = panStart.panY - (e.clientY - panStart.y) * (SVG_H / z / Math.max(1, rect.height));
       applyViewBox();
-    } else if (mode === 'brush') {
-      const elAt = document.elementFromPoint(e.clientX, e.clientY);
-      const hg = elAt?.closest?.('.hold-node');
-      if (hg) {
-        const hid = Number(hg.dataset.holdId);
-        if (!brushIds.has(hid)) {
-          brushIds.add(hid);
-          hg.querySelector('.hold-body')?.setAttribute('stroke', '#ffffff');
-          hg.querySelector('.hold-body')?.setAttribute('stroke-width', '2.2');
-        }
-      }
-    } else if (mode === 'marquee') {
+    } else if (mode === 'marquee_or_tap') {
       const cur = clientToSvg(e.clientX, e.clientY);
       const x = Math.min(startSvg.x, cur.x);
       const y = Math.min(startSvg.y, cur.y);
       const w = Math.abs(cur.x - startSvg.x);
       const h = Math.abs(cur.y - startSvg.y);
-      if (w > 4 || h > 4) marqueeMoved = true;
+      if (w > 6 || h > 6) marqueeMoved = true;
       const box = svgEl.querySelector('#marquee-box');
       if (box && marqueeMoved) {
         box.setAttribute('x', x.toFixed(1));
@@ -437,16 +412,7 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
   });
 
   svgEl.addEventListener('pointerup', (e) => {
-    if (mode === 'hold_tap') {
-      const holdGroup = e.target.closest('.hold-node');
-      if (holdGroup) {
-        const id = Number(holdGroup.dataset.holdId);
-        actions.applyPaintToHolds([id]);
-      }
-    } else if (mode === 'brush') {
-      const list = Array.from(brushIds);
-      if (list.length) actions.applyPaintToHolds(list);
-    } else if (mode === 'marquee') {
+    if (mode === 'marquee_or_tap') {
       const box = svgEl.querySelector('#marquee-box');
       if (box) box.setAttribute('visibility', 'hidden');
       const cur = clientToSvg(e.clientX, e.clientY);
@@ -465,8 +431,10 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
           })
           .map((h) => h.id);
 
-        if (state.paintRole === 'select' || state.canvasMode === 'select') actions.selectHolds(hits, { additive: e.shiftKey });
-        else if (hits.length) actions.applyPaintToHolds(hits);
+        if (hits.length) actions.selectHolds(hits, { additive: state.multiSelect || e.shiftKey });
+      } else if (brushIds.size > 0) {
+        const tappedId = Array.from(brushIds)[0];
+        actions.applyPaintToHolds([tappedId]);
       } else {
         actions.clearSelection();
       }

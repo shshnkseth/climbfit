@@ -1,83 +1,91 @@
 /**
- * Left Navigation Sidebar:
- *  - Global Wall Size Selector at top (S | M | L | Custom)
- *  - Sections with inline small `+` icon buttons alongside every header:
- *      Routes (+), Shapes & Alphabets (+), Games (+), Animations (+), Wall Lighting (+)
- *  - Unified AI Assistant Dock
+ * Left Navigation Sidebar (Minimal & Tablet-Friendly):
+ *  - Wall Size (S | M | L) + Custom Walls CRUD (+)
+ *  - Routes (+)
+ *  - Shapes & Alphabets (+)
+ *  - Preset Games Only (Snake Race, Memory Trail, Catch Butterfly, Lava Islands, Meteor Storm)
+ *  - Animations (+)
  */
 
-import { processAssistantPrompt } from '../engine/ai-assistant.js?v=11';
-import { PATTERN_CATALOG } from '../engine/patterns.js?v=11';
-import { ICONS } from './icons.js?v=11';
+import { PATTERN_CATALOG } from '../engine/patterns.js?v=12';
+import { ICONS } from './icons.js?v=12';
 
 export function renderExplorer(container, state, actions, playback) {
-  const { expandedFolders, gridConfig, activeLayout, routes, games, animations, librarySearch } = state;
+  const { expandedFolders, gridConfig, activeLayout, customWalls, activeCustomWallId, routes, games, animations, librarySearch } = state;
   const q = (librarySearch || '').trim().toLowerCase();
   const matchesSearch = (item) => !q || (item.name || '').toLowerCase().includes(q);
 
   const filteredRoutes = routes.filter(matchesSearch);
-  const preloadedGames = games.filter((g) => g.libraryGroup === 'preloaded' && matchesSearch(g));
-  const myGames = games.filter((g) => !g.isPreloaded && matchesSearch(g));
+  const presetGames = games.filter(matchesSearch);
   const filteredAnims = animations.filter(matchesSearch);
-  const isCustom = gridConfig.presetKey === 'CUSTOM';
-  const showSearch = routes.length + games.length > 6 || q.length > 0;
+  const showSearch = routes.length + customWalls.length > 6 || q.length > 0;
 
   container.innerHTML = `
     <div class="explorer-scroll">
-      <!-- 1. GLOBAL WALL SIZE SELECTOR (Top of Left Sidebar) -->
+      <!-- 1. WALL SIZE & CUSTOM WALLS -->
       <div class="tree-group">
         <div class="cfg-head" style="padding:0 2px;">
           <span class="sidebar-group-label" style="padding:0;">Wall Size</span>
-          <span class="mono" style="font-size:10.5px;color:var(--text-muted);">${activeLayout.rows}×${activeLayout.columns} · ${activeLayout.holds.length} holds</span>
+          <span class="mono" style="font-size:10.5px;color:var(--text-muted);">${activeLayout.rows}×${activeLayout.columns} · ${activeLayout.holds.length}</span>
         </div>
-        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);">
-          ${['S', 'M', 'L', 'CUSTOM']
+        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);">
+          ${['S', 'M', 'L']
             .map(
               (key) => `
                 <button
                   type="button"
                   class="unit-btn touch-btn ${gridConfig.presetKey === key ? 'is-active' : ''}"
                   data-grid-preset="${key}"
-                  title="${key === 'CUSTOM' ? 'Custom wall size & grid' : `Switch to ${key} wall`}"
-                >${key === 'CUSTOM' ? 'Custom' : key}</button>
+                  title="Switch to Size ${key}"
+                >${key}</button>
               `
             )
             .join('')}
         </div>
+
+        <!-- Custom Walls CRUD Header (+) -->
+        <div class="tree-folder-row" style="margin-top:6px;">
+          <button type="button" class="tree-folder-btn" data-toggle-folder="customWalls">
+            <span class="tree-chev">${expandedFolders.customWalls ? ICONS.chevronDown() : ICONS.chevronRight()}</span>
+            <span class="tree-folder-title">Custom Walls</span>
+            <span class="tree-count mono">${customWalls.length}</span>
+          </button>
+          <button type="button" class="tree-add-btn" id="btn-tree-add-cwall" title="Create custom wall" aria-label="Create custom wall">${ICONS.plus()}</button>
+        </div>
         ${
-          isCustom
+          expandedFolders.customWalls
             ? `
-              <div class="grid-subpanel" style="margin-top:6px;">
-                <div class="field-grid-2">
-                  <div class="field"><label for="cg-w">W (ft)</label><input id="cg-w" type="number" class="input input--mono" min="4" max="32" value="${gridConfig.widthFt}" /></div>
-                  <div class="field"><label for="cg-h">H (ft)</label><input id="cg-h" type="number" class="input input--mono" min="6" max="20" value="${gridConfig.heightFt}" /></div>
-                </div>
-                <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
-                  <button type="button" class="unit-btn ${gridConfig.gridMode !== 'custom' ? 'is-active' : ''}" data-grid-mode="auto">Auto Grid</button>
-                  <button type="button" class="unit-btn ${gridConfig.gridMode === 'custom' ? 'is-active' : ''}" data-grid-mode="custom">Custom R×C</button>
-                </div>
+              <div class="tree-children">
                 ${
-                  gridConfig.gridMode === 'custom'
-                    ? `
-                      <div class="field-grid-2">
-                        <div class="field"><label for="cg-rows">Rows</label><input id="cg-rows" type="number" class="input input--mono" min="2" max="40" value="${gridConfig.customGridRows}" /></div>
-                        <div class="field"><label for="cg-cols">Cols</label><input id="cg-cols" type="number" class="input input--mono" min="2" max="48" value="${gridConfig.customGridCols}" /></div>
-                      </div>
-                    `
-                    : ''
+                  customWalls.length
+                    ? customWalls
+                        .map(
+                          (cw) => `
+                            <button
+                              type="button"
+                              class="tree-item touch-item ${gridConfig.presetKey === 'CUSTOM' && activeCustomWallId === cw.id ? 'is-active' : ''}"
+                              data-select-cwall="${cw.id}"
+                            >
+                              ${ICONS.wall()}
+                              <span class="tree-item__label">${cw.name}</span>
+                              <span class="tree-badge mono">${cw.customGridRows}×${cw.customGridCols}</span>
+                            </button>
+                          `
+                        )
+                        .join('')
+                    : `<div class="tree-empty">Tap + to create a custom wall</div>`
                 }
-                <button type="button" id="cg-apply-custom" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Apply Custom Wall</button>
               </div>
             `
             : ''
         }
       </div>
 
-      <!-- 2. LIBRARY & CONTROLS WITH INLINE + ACTIONS -->
+      <!-- 2. ROUTES, SHAPES, PRESET GAMES & ANIMATIONS -->
       <div class="tree-group">
         ${
           showSearch
-            ? `<input id="lib-search-input" type="search" class="input" style="margin-bottom:6px;" placeholder="Search routes, games, effects..." value="${librarySearch || ''}" aria-label="Search library" />`
+            ? `<input id="lib-search-input" type="search" class="input" style="margin-bottom:6px;" placeholder="Search..." value="${librarySearch || ''}" aria-label="Search library" />`
             : ''
         }
 
@@ -106,7 +114,7 @@ export function renderExplorer(container, state, actions, playback) {
                             >
                               <span class="swatch-dot" style="background:${rt.color};width:10px;height:10px;border-radius:3px;"></span>
                               <span class="tree-item__label">${rt.name}</span>
-                              ${rt.isDraft ? `<span class="draft-badge">Draft</span>` : `<span class="tree-badge mono">${rt.selectedHoldIds.length}</span>`}
+                              <span class="tree-badge mono">${rt.selectedHoldIds.length}</span>
                             </button>
                           `
                         )
@@ -128,29 +136,27 @@ export function renderExplorer(container, state, actions, playback) {
             ${ICONS.library()}
             <span class="tree-folder-title">Shapes &amp; Alphabets</span>
           </button>
-          <button type="button" class="tree-add-btn" id="btn-tree-add-shape" title="Create route from shape" aria-label="Create route from shape">${ICONS.plus()}</button>
+          <button type="button" class="tree-add-btn" id="btn-tree-add-shape" title="Save shape as route" aria-label="Save shape as route">${ICONS.plus()}</button>
         </div>
 
-        <!-- Games (+) -->
+        <!-- Preset Games Only (No Add Game) -->
         <div class="tree-folder-row" style="margin-top:4px;">
           <button type="button" class="tree-folder-btn" data-toggle-folder="games">
             <span class="tree-chev">${expandedFolders.games ? ICONS.chevronDown() : ICONS.chevronRight()}</span>
             <span class="tree-folder-title">Games</span>
-            <span class="tree-count mono">${games.length}</span>
+            <span class="tree-count mono">${presetGames.length}</span>
           </button>
-          <button type="button" class="tree-add-btn" id="btn-tree-add-game" title="New game" aria-label="New game">${ICONS.plus()}</button>
         </div>
         ${
           expandedFolders.games
             ? `
               <div class="tree-children">
-                <div class="tree-subcat"><span>Preloaded</span></div>
-                ${preloadedGames
+                ${presetGames
                   .map(
                     (g) => `
                       <button
                         type="button"
-                        class="tree-item tree-item--nested touch-item ${state.activeGame?.id === g.id && state.activeStudioSection === 'games' ? 'is-active' : ''}"
+                        class="tree-item touch-item ${state.activeGame?.id === g.id && state.activeStudioSection === 'games' ? 'is-active' : ''}"
                         data-select-game="${g.id}"
                       >
                         ${ICONS.game()}
@@ -159,32 +165,12 @@ export function renderExplorer(container, state, actions, playback) {
                     `
                   )
                   .join('')}
-                <div class="tree-subcat"><span>My Games (${myGames.length})</span></div>
-                ${
-                  myGames.length
-                    ? myGames
-                        .map(
-                          (g) => `
-                            <button
-                              type="button"
-                              class="tree-item tree-item--nested touch-item ${state.activeGame?.id === g.id && state.activeStudioSection === 'games' ? 'is-active' : ''}"
-                              data-select-game="${g.id}"
-                            >
-                              ${ICONS.game()}
-                              <span class="tree-item__label">${g.name}</span>
-                              ${g.isDraft ? `<span class="draft-badge">Draft</span>` : ''}
-                            </button>
-                          `
-                        )
-                        .join('')
-                    : `<div class="tree-empty">Use + or AI Assistant to add games</div>`
-                }
               </div>
             `
             : ''
         }
 
-        <!-- Animations / RGB Effects (+) -->
+        <!-- Animations (+) -->
         <div class="tree-folder-row" style="margin-top:4px;">
           <button type="button" class="tree-folder-btn" data-toggle-folder="animations">
             <span class="tree-chev">${expandedFolders.animations ? ICONS.chevronDown() : ICONS.chevronRight()}</span>
@@ -207,7 +193,6 @@ export function renderExplorer(container, state, actions, playback) {
                       >
                         <span class="swatch-dot" style="background:${an.color};width:10px;height:10px;border-radius:3px;"></span>
                         <span class="tree-item__label">${an.name}</span>
-                        ${an.isDraft ? `<span class="draft-badge">Draft</span>` : ''}
                       </button>
                     `
                   )
@@ -216,102 +201,22 @@ export function renderExplorer(container, state, actions, playback) {
             `
             : ''
         }
-
-        <!-- Wall Lighting / Freestyle (+) -->
-        <div class="tree-folder-row" style="margin-top:4px;">
-          <button
-            type="button"
-            class="tree-folder-btn ${state.activeStudioSection === 'lighting' ? 'is-active' : ''}"
-            data-open-sec="lighting"
-          >
-            ${ICONS.bulb()}
-            <span class="tree-folder-title">Wall Lighting</span>
-          </button>
-          <button type="button" class="tree-add-btn" id="btn-tree-add-light" title="Open Freestyle Lighting" aria-label="Open Freestyle Lighting">${ICONS.plus()}</button>
-        </div>
       </div>
-    </div>
-
-    <!-- Single Unified AI Assistant -->
-    <div class="ai-dock ${state.aiDockOpen ? 'is-open' : ''}">
-      <div class="ai-dock__head">
-        <button type="button" id="ai-dock-toggle" class="ai-dock__toggle">
-          <span class="tree-chev">${state.aiDockOpen ? ICONS.chevronDown() : ICONS.chevronRight()}</span>
-          ${ICONS.agent()}
-          <span>AI Assistant</span>
-        </button>
-        ${state.aiDockOpen ? `<button type="button" id="ai-dock-clear" class="tip-btn" title="Clear chat">Clear</button>` : ''}
-      </div>
-      ${
-        state.aiDockOpen
-          ? `
-            <div id="ai-dock-messages" class="ai-dock__messages">
-              ${state.aiMessages
-                .map(
-                  (m) => `
-                    <div class="ai-msg ai-msg--${m.role}">
-                      <div class="ai-msg__text">${m.text}</div>
-                      ${
-                        m.quickReplies?.length
-                          ? `<div class="ai-quick-row">${m.quickReplies
-                              .map((q) => `<button type="button" class="btn btn--ghost btn--xs" data-ai-quick="${q.prompt}">${q.label}</button>`)
-                              .join('')}</div>`
-                          : ''
-                      }
-                    </div>
-                  `
-                )
-                .join('')}
-              ${
-                state.stagedGame
-                  ? `
-                    <div class="ai-staged-bar">
-                      <span class="mono" style="font-size:10.5px;">Preview: ${state.stagedGame.name}</span>
-                      <div class="ai-quick-row">
-                        <button type="button" id="ai-save-staged" class="btn btn--primary btn--xs">Save to My Games</button>
-                        <button type="button" id="ai-discard-staged" class="btn btn--ghost btn--xs">Discard</button>
-                      </div>
-                    </div>
-                  `
-                  : ''
-              }
-            </div>
-            <form id="ai-dock-form" class="ai-dock__form">
-              <input
-                id="ai-dock-input"
-                type="text"
-                class="input ai-dock__input"
-                placeholder="Ask AI to create or edit a game..."
-                autocomplete="off"
-              />
-              <button type="submit" class="btn btn--primary icon-btn" title="Send" aria-label="Send prompt">${ICONS.send()}</button>
-            </form>
-          `
-          : ''
-      }
     </div>
   `;
 
-  // Global Wall Size Selector (top of left sidebar)
+  // Wall Size S / M / L + Custom Walls CRUD
   container.querySelectorAll('[data-grid-preset]').forEach((btn) => {
     btn.addEventListener('click', () => actions.setGlobalGridConfig({ presetKey: btn.dataset.gridPreset }));
   });
-  container.querySelectorAll('[data-grid-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => actions.setGlobalGridConfig({ gridMode: btn.dataset.gridMode }));
-  });
-  container.querySelector('#cg-apply-custom')?.addEventListener('click', () => {
-    const widthFt = Number(container.querySelector('#cg-w')?.value || gridConfig.widthFt);
-    const heightFt = Number(container.querySelector('#cg-h')?.value || gridConfig.heightFt);
-    const customGridRows = Number(container.querySelector('#cg-rows')?.value || gridConfig.customGridRows);
-    const customGridCols = Number(container.querySelector('#cg-cols')?.value || gridConfig.customGridCols);
-    actions.setGlobalGridConfig({ presetKey: 'CUSTOM', widthFt, heightFt, customGridRows, customGridCols });
+  container.querySelector('#btn-tree-add-cwall')?.addEventListener('click', () => actions.createCustomWall({}));
+  container.querySelectorAll('[data-select-cwall]').forEach((btn) => {
+    btn.addEventListener('click', () => actions.selectCustomWall(btn.dataset.selectCwall));
   });
 
   // Inline + Actions alongside section headers
   container.querySelector('#btn-tree-add-route')?.addEventListener('click', () => actions.createRoute({}));
-  container.querySelector('#btn-tree-add-game')?.addEventListener('click', () => actions.createGame('lava'));
   container.querySelector('#btn-tree-add-anim')?.addEventListener('click', () => actions.createAnimation({}));
-  container.querySelector('#btn-tree-add-light')?.addEventListener('click', () => actions.openSection('lighting'));
   container.querySelector('#btn-tree-add-shape')?.addEventListener('click', () => {
     const st = actions.getState();
     const activePat = PATTERN_CATALOG.find((p) => p.id === st.activePatternId);
@@ -365,51 +270,5 @@ export function renderExplorer(container, state, actions, playback) {
       const st = actions.getState();
       if (st.activeGame) playback.previewGame(st.activeGame, st.activeLayout);
     });
-  });
-
-  // Unified AI Assistant wiring
-  const msgBox = container.querySelector('#ai-dock-messages');
-  if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
-
-  const runAssistant = async (promptText) => {
-    const clean = String(promptText || '').trim();
-    if (!clean) return;
-    actions.addAiMessage({ role: 'user', text: clean });
-    const latest = actions.getState();
-    const res = processAssistantPrompt(clean, latest);
-
-    if (res.saveActiveDraft) {
-      if (latest.stagedGame) actions.saveStagedGame();
-      else if (latest.activeRoute?.isDraft) actions.saveDraftItem('route', latest.activeRoute.id);
-    } else if (res.updateGameDraft) {
-      actions.updateGame(res.updateGameDraft.id, res.updateGameDraft);
-      await playback.previewGame(res.updateGameDraft, latest.activeLayout);
-    } else if (res.draft) {
-      actions.addConceptDraft(res.kind, res.draft);
-      if (res.kind === 'game') await playback.previewGame(res.draft, latest.activeLayout);
-      else if (res.kind === 'animation') await playback.startAnimation(res.draft, latest.activeLayout);
-      else await playback.previewRoute(res.draft, latest.activeLayout);
-    }
-
-    actions.addAiMessage({
-      role: 'assistant',
-      text: res.reply,
-      quickReplies: res.quickReplies || null
-    });
-  };
-
-  container.querySelector('#ai-dock-toggle')?.addEventListener('click', () => actions.toggleAiDock());
-  container.querySelector('#ai-dock-clear')?.addEventListener('click', () => actions.clearAiMessages());
-  container.querySelector('#ai-save-staged')?.addEventListener('click', () => actions.saveStagedGame());
-  container.querySelector('#ai-discard-staged')?.addEventListener('click', () => actions.discardStagedGame());
-  container.querySelectorAll('[data-ai-quick]').forEach((btn) => {
-    btn.addEventListener('click', () => runAssistant(btn.dataset.aiQuick));
-  });
-  container.querySelector('#ai-dock-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const inp = container.querySelector('#ai-dock-input');
-    const val = inp?.value || '';
-    if (inp) inp.value = '';
-    runAssistant(val);
   });
 }

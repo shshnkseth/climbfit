@@ -5,7 +5,7 @@
  * StudioTransport -> Virtual ESP or Physical Hardware.
  */
 
-import { createProtocolCommand, hexToRgb } from './protocol.js?v=11';
+import { createProtocolCommand, hexToRgb } from './protocol.js?v=12';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -203,11 +203,21 @@ export class SharedPlaybackEngine {
     this.gameStatusLabel = 'Starting';
     const gType = game.gameType || (game.id === 'game_lava' ? 'lava' : game.id === 'game_memory_trail' ? 'memory_trail' : game.id === 'game_snake' ? 'snake' : 'classic');
 
-    const baseStepMs = game.stepMs || (gType === 'snake' ? 320 : gType === 'memory_trail' ? 650 : 1000);
+    const baseStepMs =
+      game.stepMs ||
+      (gType === 'snake'
+        ? 320
+        : gType === 'butterfly'
+          ? 280
+          : gType === 'meteors'
+            ? 260
+            : gType === 'memory_trail'
+              ? 650
+              : 900);
     this.stepIntervalMs = Math.max(90, Math.round(baseStepMs / this.speedMultiplier));
 
     if (gType === 'lava') {
-      const steps = game.dynamicLava ? 16 : 6;
+      const steps = game.dynamicLava !== false ? 36 : 8;
       this.gameRoute = this._buildLavaData(game, layout, seed, 0, linkedRoute).safeList;
       this.totalSteps = steps;
     } else if (gType === 'memory_trail') {
@@ -218,6 +228,14 @@ export class SharedPlaybackEngine {
       this._initSnakeRuntime(game, layout, seed);
       this.gameRoute = [...this._snakeRuntime.body];
       this.totalSteps = 40;
+    } else if (gType === 'butterfly') {
+      this._initButterflyRuntime(game, layout, seed);
+      this.gameRoute = [this._butterflyRuntime.curHold];
+      this.totalSteps = 60;
+    } else if (gType === 'meteors') {
+      this._initMeteorRuntime(game, layout, seed);
+      this.gameRoute = [];
+      this.totalSteps = 60;
     } else {
       this.gameRoute = this._buildGameRoute(game, layout, seed, linkedRoute);
       this.totalSteps = Math.max(2, this.gameRoute.length);
@@ -395,6 +413,10 @@ export class SharedPlaybackEngine {
       updates = this._computeMemoryTrailFrame(this.activeTarget, this.currentLayout, this.stepIndex);
     } else if (gType === 'snake') {
       updates = this._computeSnakeFrame(this.activeTarget, this.currentLayout, this.stepIndex);
+    } else if (gType === 'butterfly') {
+      updates = this._computeButterflyFrame(this.activeTarget, this.currentLayout, this.stepIndex);
+    } else if (gType === 'meteors') {
+      updates = this._computeMeteorsFrame(this.activeTarget, this.currentLayout, this.stepIndex);
     } else {
       updates = this._computeGameFrame(this.activeTarget, this.currentLayout, this.gameRoute, this.stepIndex);
       this.gameScore = (this.stepIndex + 1) * 100;
@@ -410,70 +432,214 @@ export class SharedPlaybackEngine {
     );
   }
 
-  // ---- LAVA GAME ENGINE ----
-  _buildLavaData(game, layout, seed, step = 0, linkedRoute = null) {
+  // ---- LAVA ISLANDS GAME ENGINE (Full wall = lava except shifting cluster islands) ----
+  _pickIslandHoldIds(enabled, centerHold, sizeTarget) {
+    const sortedByDist = [...enabled].sort(
+      (a, b) => Math.hypot(a.row - centerHold.row, a.col - centerHold.col) - Math.hypot(b.row - centerHold.row, b.col - centerHold.col)
+    );
+    return sortedByDist.slice(0, sizeTarget).map((h) => h.id);
+  }
+
+  _buildLavaData(game, layout, seed, phaseIdx = 0) {
     const enabled = layout.holds.filter((h) => h.enabled !== false);
-    const maxRow = Math.max(...enabled.map((h) => h.row));
-    const minRow = Math.min(...enabled.map((h) => h.row));
-    const maxCol = Math.max(...enabled.map((h) => h.col));
-    const minCol = Math.min(...enabled.map((h) => h.col));
+    if (!enabled.length) return { safeSet: new Set(), warnSet: new Set(), safeList: [] };
 
-    const startSet = new Set();
-    const finishSet = new Set();
-    for (const h of enabled) {
-      if (game.startArea === 'left' && h.col <= minCol + 1) startSet.add(h.id);
-      else if (game.startArea !== 'left' && h.row <= minRow + 1) startSet.add(h.id);
+    const rand = mulberry32(seed + phaseIdx * 131);
+    const islandCount = Math.max(2, Math.min(5, Number(game.islandCount || 3)));
+    const islandSize = Math.max(2, Math.min(9, Number(game.islandSize || 5)));
 
-      if (game.finishArea === 'right' && h.col >= maxCol - 1) finishSet.add(h.id);
-      else if (game.finishArea !== 'right' && h.row >= maxRow - 1) finishSet.add(h.id);
-    }
+    // Keep one island low/mid/high or random distributed zones across the wall
+    const safeSet = new Set([...(game.selectedHolds || [])]);
+    const warnSet = new Set();
 
-    const safePct = Math.max(10, Math.min(85, Number(game.safePercent ?? 45))) / 100;
-    const rand = mulberry32(seed + (game.dynamicLava ? step * 97 : 0));
-    const forcedSafe = new Set([...(game.selectedHolds || []), ...(linkedRoute?.selectedHoldIds || [])]);
-
-    const safeSet = new Set();
-    const lavaSet = new Set();
-    const safeList = [];
-
-    for (const h of enabled) {
-      if (startSet.has(h.id) || finishSet.has(h.id)) continue;
-      if (forcedSafe.has(h.id) || rand() < safePct) {
-        safeSet.add(h.id);
-        safeList.push(h);
-      } else {
-        lavaSet.add(h.id);
+    for (let k = 0; k < islandCount; k += 1) {
+      const seedHold = enabled[Math.floor(rand() * enabled.length)];
+      const clusterIds = this._pickIslandHoldIds(enabled, seedHold, islandSize);
+      const isFadingOut = game.dynamicLava !== false && k === phaseIdx % islandCount;
+      for (const hid of clusterIds) {
+        if (isFadingOut) warnSet.add(hid);
+        safeSet.add(hid);
       }
     }
 
-    return { startSet, finishSet, safeSet, lavaSet, safeList };
+    const safeList = enabled.filter((h) => safeSet.has(h.id));
+    return { safeSet, warnSet, safeList };
   }
 
   _computeLavaFrame(game, layout, step) {
-    const shiftStep = game.dynamicLava ? Math.floor(step / 2) : 0;
-    const { startSet, finishSet, safeSet } = this._buildLavaData(game, layout, this.seed, shiftStep);
+    const phaseIdx = game.dynamicLava !== false ? Math.floor(step / 5) : 0;
+    const isWarnFlicker = game.dynamicLava !== false && step % 5 >= 3;
+    const { safeSet, warnSet } = this._buildLavaData(game, layout, this.seed, phaseIdx);
     const cSafe = hexToRgb(game.safeColor || '#22c55e');
+    const cWarn = hexToRgb(game.warnColor || '#f97316');
     const cLava = hexToRgb(game.lavaColor || '#ef4444');
-    const cStart = hexToRgb(game.startColor || '#38bdf8');
-    const cFinish = hexToRgb(game.finishColor || '#facc15');
     const updates = [];
 
     for (const h of layout.holds) {
       if (!h.enabled) continue;
-      if (startSet.has(h.id)) {
-        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cStart, brightness: 95 });
-      } else if (finishSet.has(h.id)) {
-        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cFinish, brightness: 100 });
+      if (isWarnFlicker && warnSet.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: step % 2 === 0 ? cWarn : cLava, brightness: 90 });
       } else if (safeSet.has(h.id)) {
-        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cSafe, brightness: 85 });
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cSafe, brightness: 94 });
       } else {
-        const pulse = game.dynamicLava ? (step % 2 === 0 ? 78 : 55) : 72;
+        const pulse = step % 2 === 0 ? 78 : 58;
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cLava, brightness: pulse });
       }
     }
     this.gameRoute = layout.holds.filter((h) => safeSet.has(h.id));
     this.gameScore = safeSet.size;
-    this.gameStatusLabel = `${safeSet.size} Safe · ${game.dynamicLava ? 'Moving Lava' : 'Static Lava'}`;
+    this.gameStatusLabel = `${safeSet.size} Safe Island Holds · Rest is Lava`;
+    return updates;
+  }
+
+  // ---- BUTTERFLY CHASE GAME ENGINE (Flys, stops & perches at coords, then flies again) ----
+  _initButterflyRuntime(game, layout, seed) {
+    const enabled = layout.holds.filter((h) => h.enabled !== false);
+    const rand = mulberry32(seed + 41);
+    const startHold = enabled[Math.floor(rand() * enabled.length)] || enabled[0];
+    const targetHold = enabled[Math.floor(rand() * enabled.length)] || enabled[enabled.length - 1];
+    this._butterflyRuntime = {
+      rand,
+      curRow: startHold.row,
+      curCol: startHold.col,
+      curHold: startHold,
+      targetRow: targetHold.row,
+      targetCol: targetHold.col,
+      mode: 'fly', // 'fly' | 'perch'
+      perchLeft: 0
+    };
+  }
+
+  _computeButterflyFrame(game, layout, step) {
+    if (!this._butterflyRuntime) this._initButterflyRuntime(game, layout, this.seed);
+    const rt = this._butterflyRuntime;
+    const enabled = layout.holds.filter((h) => h.enabled !== false);
+    const byRC = new Map(enabled.map((h) => [`${h.row}_${h.col}`, h]));
+    const perchTotalSteps = Math.max(4, Math.round((Number(game.pauseSec || 4) * 1000) / Math.max(120, this.stepIntervalMs)));
+
+    if (step > 0) {
+      if (rt.mode === 'fly') {
+        if (rt.curRow === rt.targetRow && rt.curCol === rt.targetCol) {
+          rt.mode = 'perch';
+          rt.perchLeft = perchTotalSteps;
+        } else {
+          if (rt.curRow < rt.targetRow) rt.curRow += 1;
+          else if (rt.curRow > rt.targetRow) rt.curRow -= 1;
+          if (rt.curCol < rt.targetCol) rt.curCol += 1;
+          else if (rt.curCol > rt.targetCol) rt.curCol -= 1;
+          rt.curHold = byRC.get(`${rt.curRow}_${rt.curCol}`) || enabled.find((h) => h.row === rt.curRow) || rt.curHold;
+          if (rt.curRow === rt.targetRow && rt.curCol === rt.targetCol) {
+            rt.mode = 'perch';
+            rt.perchLeft = perchTotalSteps;
+          }
+        }
+      } else {
+        rt.perchLeft -= 1;
+        if (rt.perchLeft <= 0) {
+          const nextTarget = enabled[Math.floor(rt.rand() * enabled.length)] || enabled[0];
+          rt.targetRow = nextTarget.row;
+          rt.targetCol = nextTarget.col;
+          rt.mode = 'fly';
+        }
+      }
+    }
+
+    const cBody = hexToRgb(game.bodyColor || '#facc15');
+    const cWing = hexToRgb(game.wingColor || '#ec4899');
+    const cOff = { r: 22, g: 22, b: 26 };
+
+    const center = byRC.get(`${rt.curRow}_${rt.curCol}`) || rt.curHold;
+    const flapOut = rt.mode === 'fly' ? step % 2 === 0 : true;
+    const wingOffsets = flapOut
+      ? [
+          [1, -1], [1, 1], [-1, -1], [-1, 1], [0, -1], [0, 1]
+        ]
+      : [[0, -1], [0, 1]];
+    const wingIds = new Set();
+    for (const [dr, dc] of wingOffsets) {
+      const wh = byRC.get(`${rt.curRow + dr}_${rt.curCol + dc}`);
+      if (wh && wh.id !== center?.id) wingIds.add(wh.id);
+    }
+
+    const updates = [];
+    for (const h of layout.holds) {
+      if (!h.enabled) continue;
+      if (center && h.id === center.id) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cBody, brightness: 100 });
+      } else if (wingIds.has(h.id)) {
+        const bright = rt.mode === 'perch' ? (rt.perchLeft <= 2 ? (step % 2 === 0 ? 95 : 40) : 82) : flapOut ? 90 : 55;
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cWing, brightness: bright });
+      } else {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cOff, brightness: 0 });
+      }
+    }
+    this.gameStatusLabel = rt.mode === 'perch' ? `Perched at R${rt.curRow} C${rt.curCol} — Catch now!` : `Flying to R${rt.targetRow} C${rt.targetCol}`;
+    return updates;
+  }
+
+  // ---- METEOR STORM ENGINE (Space Wars right -> left with fading tails) ----
+  _initMeteorRuntime(game, layout, seed) {
+    const rand = mulberry32(seed + 77);
+    this._meteorRuntime = {
+      rand,
+      meteors: [] // { row, col, color }
+    };
+  }
+
+  _computeMeteorsFrame(game, layout, step) {
+    if (!this._meteorRuntime) this._initMeteorRuntime(game, layout, this.seed);
+    const rt = this._meteorRuntime;
+    const enabled = layout.holds.filter((h) => h.enabled !== false);
+    const rows = [...new Set(enabled.map((h) => h.row))].sort((a, b) => a - b);
+    const maxCol = Math.max(...enabled.map((h) => h.col));
+    const minCol = Math.min(...enabled.map((h) => h.col));
+    const tailLen = Math.max(2, Math.min(5, Number(game.tailLength || 3)));
+    const density = Math.max(1, Math.min(6, Number(game.meteorDensity || 3)));
+
+    const meteorPalette = ['#f97316', '#ef4444', '#38bdf8', '#a855f7', '#ec4899', '#eab308', '#22c55e'];
+
+    if (step > 0) {
+      rt.meteors.forEach((m) => {
+        m.col -= 1; // Travel strictly right -> left
+      });
+      rt.meteors = rt.meteors.filter((m) => m.col + tailLen >= minCol);
+    }
+
+    while (rt.meteors.length < density || (step % 2 === 0 && rt.meteors.length < density + 2)) {
+      const rPick = rows[Math.floor(rt.rand() * rows.length)];
+      const colChoice = game.randomizeColors !== false
+        ? meteorPalette[Math.floor(rt.rand() * meteorPalette.length)]
+        : game.meteorColor || '#f97316';
+      rt.meteors.push({ row: rPick, col: maxCol, color: colChoice });
+      if (rt.meteors.length >= density + 1) break;
+    }
+
+    const activeCells = new Map();
+    for (const m of rt.meteors) {
+      for (let t = 0; t <= tailLen; t += 1) {
+        const mc = m.col + t;
+        if (mc < minCol || mc > maxCol) continue;
+        const bright = Math.round(100 * Math.pow(0.58, t));
+        const key = `${m.row}_${mc}`;
+        const prev = activeCells.get(key);
+        if (!prev || bright > prev.brightness) {
+          activeCells.set(key, { color: hexToRgb(m.color), brightness: bright });
+        }
+      }
+    }
+
+    const cOff = { r: 22, g: 22, b: 26 };
+    const updates = [];
+    for (const h of layout.holds) {
+      if (!h.enabled) continue;
+      const hit = activeCells.get(`${h.row}_${h.col}`);
+      if (hit) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: hit.color, brightness: hit.brightness });
+      } else {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cOff, brightness: 0 });
+      }
+    }
+    this.gameStatusLabel = `${rt.meteors.length} Meteors Incoming (Right → Left)`;
     return updates;
   }
 

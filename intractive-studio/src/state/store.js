@@ -4,16 +4,16 @@
  * Route/Game/Animation CRUD, unsaved-change tracking, Global Grid & LED Order, AI Assistant & Toast feedback.
  */
 
-import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=11';
+import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=12';
 import {
   buildLayoutForGrid,
   importFromPurplePrintStorage,
   remapLayoutLedAddresses
-} from '../engine/layouts.js?v=11';
-import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=11';
-import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=11';
+} from '../engine/layouts.js?v=12';
+import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=12';
+import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=12';
 
-const STORAGE_KEY = 'climbfit_intractive_studio_v7';
+const STORAGE_KEY = 'climbfit_intractive_studio_v8';
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -78,21 +78,28 @@ export function createStudioStore(transport) {
     return [...base, ...custom];
   };
 
-  const initialGames = mergeByPreload(DEFAULT_GAMES, saved?.games);
+  const initialGames = DEFAULT_GAMES.map((def) => {
+    const match = Array.isArray(saved?.games) ? saved.games.find((g) => g.id === def.id) : null;
+    return match ? { ...deepClone(def), ...deepClone(match), isPreloaded: true, libraryGroup: 'preloaded' } : deepClone(def);
+  });
   const initialAnimations = mergeByPreload(DEFAULT_ANIMATIONS, saved?.animations);
+  const initialCustomWalls = Array.isArray(saved?.customWalls) ? saved.customWalls : [];
+  const activeCustomWallId = initialCustomWalls.some((w) => w.id === saved?.activeCustomWallId)
+    ? saved.activeCustomWallId
+    : initialCustomWalls[0]?.id || null;
 
   const state = {
     docTitle: saved?.docTitle || 'intractive-studio',
     theme: saved?.theme === 'light' ? 'light' : 'dark',
-    viewMode: saved?.viewMode || 'edit', // 'edit' | 'lighting' | 'simulate' | 'hardware'
-    canvasMode: saved?.canvasMode || 'route', // 'select' | 'route' | 'shape' | 'animation' | 'game' | 'simulate'
-    activeStudioSection: saved?.activeStudioSection || 'route_editor', // 'route_editor' | 'route_library' | 'games' | 'animations' | 'lighting' | 'hardware' | 'export'
+    viewMode: saved?.viewMode === 'lighting' ? 'edit' : saved?.viewMode || 'edit',
+    canvasMode: saved?.canvasMode || 'select',
+    activeStudioSection: saved?.activeStudioSection === 'lighting' ? 'route_editor' : saved?.activeStudioSection || 'route_editor',
     expandedFolders: {
       routes: true,
       shapes: false,
       games: true,
       animations: false,
-      wallSetup: false,
+      customWalls: initialCustomWalls.length > 0,
       ...(saved?.expandedFolders || {})
     },
     librarySearch: '',
@@ -100,25 +107,25 @@ export function createStudioStore(transport) {
     gridConfig: initialGridConfig,
     layouts: initialLayouts,
     activeLayoutId,
+    customWalls: initialCustomWalls,
+    activeCustomWallId,
     routes: initialRoutes,
     activeRouteId: initialRoutes.some((r) => r.id === saved?.activeRouteId) ? saved.activeRouteId : initialRoutes[0].id,
     activePatternId: null,
     patternHoldIds: [],
     patternColor: '#3b82f6',
     patternCategory: saved?.patternCategory || 'alphabets',
-    customWallPopoverOpen: false,
     exportDropdownOpen: false,
-    lightingBrightness: saved?.lightingBrightness ?? 90,
-    lightingTool: saved?.lightingTool || 'fill', // 'fill' | 'paint' | 'erase'
     games: initialGames,
     activeGameId: initialGames.some((g) => g.id === saved?.activeGameId) ? saved.activeGameId : initialGames[0].id,
     stagedGame: null,
     animations: initialAnimations,
     activeAnimationId: initialAnimations.some((a) => a.id === saved?.activeAnimationId) ? saved.activeAnimationId : initialAnimations[0].id,
 
-    // Hold paint & role interaction ('start' | 'mid' | 'foot' | 'finish' | 'erase' | 'custom' | 'select')
-    paintRole: saved?.paintRole || 'mid',
-    interactionGesture: saved?.interactionGesture || 'tap', // 'tap' | 'drag'
+    // Select-first mental model: pick hold(s) on wall first, then assign color/role
+    paintRole: 'select',
+    multiSelect: Boolean(saved?.multiSelect),
+    interactionGesture: saved?.interactionGesture || 'tap',
     activeColor: saved?.activeColor || '#3b82f6',
     show16Palette: Boolean(saved?.show16Palette),
 
@@ -210,6 +217,8 @@ export function createStudioStore(transport) {
           activeStudioSection: state.activeStudioSection,
           expandedFolders: state.expandedFolders,
           gridConfig: state.gridConfig,
+          customWalls: state.customWalls,
+          activeCustomWallId: state.activeCustomWallId,
           routes: state.routes,
           activeRouteId: state.activeRouteId,
           patternCategory: state.patternCategory,
@@ -217,14 +226,10 @@ export function createStudioStore(transport) {
           activeGameId: state.activeGameId,
           animations: state.animations,
           activeAnimationId: state.activeAnimationId,
-          paintRole: state.paintRole,
-          interactionGesture: state.interactionGesture,
+          multiSelect: state.multiSelect,
           activeColor: state.activeColor,
-          lightingBrightness: state.lightingBrightness,
-          lightingTool: state.lightingTool,
           show16Palette: state.show16Palette,
           hardware: state.hardware,
-          aiDockOpen: state.aiDockOpen,
           canvas: {
             showGrid: state.canvas.showGrid,
             showHoldIds: state.canvas.showHoldIds,
@@ -357,30 +362,14 @@ export function createStudioStore(transport) {
       notify();
     },
 
-    setCustomWallPopover(open) {
-      state.customWallPopoverOpen = Boolean(open);
-      notify();
-    },
-
     setExportDropdownOpen(open) {
       state.exportDropdownOpen = open !== null ? Boolean(open) : !state.exportDropdownOpen;
       notify(false);
     },
 
-    setLightingTool(tool) {
-      state.lightingTool = tool;
-      if (tool === 'paint') state.paintRole = 'custom';
-      else if (tool === 'erase') state.paintRole = 'erase';
+    setMultiSelect(enabled) {
+      state.multiSelect = Boolean(enabled);
       notify();
-    },
-
-    async setLightingBrightness(brightness) {
-      const b = Math.max(10, Math.min(100, Number(brightness) || 90));
-      state.lightingBrightness = b;
-      const layout = getActiveLayout();
-      layout.holds = layout.holds.map((h) => ({ ...h, brightness: b }));
-      notify();
-      await syncSelectedHoldsToTransport(layout.holds);
     },
 
     setPaintRole(role, color = null) {
@@ -475,8 +464,9 @@ export function createStudioStore(transport) {
       const role = roleOverride || state.paintRole || 'mid';
       const customColor = colorOverride || state.activeColor || '#3b82f6';
 
-      if (role === 'select' || state.canvasMode === 'select' || (state.activeStudioSection !== 'route_editor' && state.activeStudioSection !== 'lighting' && role !== 'custom')) {
-        this.selectHolds(holdIds, { toggle: holdIds.length === 1 });
+      if (role === 'select' || !roleOverride) {
+        const useToggle = state.multiSelect || (holdIds.length === 1 && state.selectedHoldIds.length === 1 && state.selectedHoldIds[0] === holdIds[0]);
+        this.selectHolds(holdIds, { additive: state.multiSelect && holdIds.length > 1, toggle: useToggle });
         return;
       }
 
@@ -504,6 +494,85 @@ export function createStudioStore(transport) {
       if (state.viewMode === 'edit' && role === 'custom') this.addHoldsToRoute(holdIds, 'mid');
       notify();
       await syncSelectedHoldsToTransport(changed);
+    },
+
+    // ---- Custom Walls CRUD (Create, Read, Edit, Delete) ----
+    async createCustomWall(custom = {}) {
+      pushUndo();
+      const cw = {
+        id: `cwall_${Date.now()}`,
+        name: custom.name || `Custom Wall ${state.customWalls.length + 1}`,
+        widthFt: Number(custom.widthFt) || 12,
+        heightFt: Number(custom.heightFt) || 12,
+        gridMode: custom.gridMode || 'custom',
+        customGridCols: Math.max(2, Math.min(48, Number(custom.customGridCols) || 15)),
+        customGridRows: Math.max(2, Math.min(40, Number(custom.customGridRows) || 19))
+      };
+      state.customWalls.push(cw);
+      state.activeCustomWallId = cw.id;
+      state.expandedFolders.customWalls = true;
+      state.activeStudioSection = 'custom_wall';
+      await this.setGlobalGridConfig({
+        presetKey: 'CUSTOM',
+        widthFt: cw.widthFt,
+        heightFt: cw.heightFt,
+        gridMode: cw.gridMode,
+        customGridCols: cw.customGridCols,
+        customGridRows: cw.customGridRows
+      });
+      showToast(`Created "${cw.name}"`, 'success');
+      return cw;
+    },
+
+    async selectCustomWall(wallId) {
+      const cw = state.customWalls.find((w) => w.id === wallId);
+      if (!cw) return;
+      state.activeCustomWallId = cw.id;
+      state.activeStudioSection = 'custom_wall';
+      await this.setGlobalGridConfig({
+        presetKey: 'CUSTOM',
+        widthFt: cw.widthFt,
+        heightFt: cw.heightFt,
+        gridMode: cw.gridMode,
+        customGridCols: cw.customGridCols,
+        customGridRows: cw.customGridRows
+      });
+    },
+
+    async updateCustomWall(wallId, patch) {
+      const idx = state.customWalls.findIndex((w) => w.id === wallId);
+      if (idx < 0) return;
+      pushUndo();
+      const updated = { ...state.customWalls[idx], ...patch };
+      state.customWalls[idx] = updated;
+      if (state.activeCustomWallId === wallId) {
+        await this.setGlobalGridConfig({
+          presetKey: 'CUSTOM',
+          widthFt: updated.widthFt,
+          heightFt: updated.heightFt,
+          gridMode: updated.gridMode,
+          customGridCols: updated.customGridCols,
+          customGridRows: updated.customGridRows
+        });
+      } else {
+        notify();
+      }
+      showToast(`Saved "${updated.name}"`, 'success');
+    },
+
+    async deleteCustomWall(wallId) {
+      const target = state.customWalls.find((w) => w.id === wallId);
+      if (!target) return;
+      pushUndo();
+      state.customWalls = state.customWalls.filter((w) => w.id !== wallId);
+      if (state.activeCustomWallId === wallId) {
+        state.activeCustomWallId = state.customWalls[0]?.id || null;
+        state.activeStudioSection = 'route_editor';
+        await this.setGlobalGridConfig({ presetKey: 'M' });
+      } else {
+        notify();
+      }
+      showToast(`Deleted "${target.name}"`, 'info');
     },
 
     // ---- Global Grid & LED Config ----
