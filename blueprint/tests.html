@@ -117,16 +117,20 @@
       `${partialBp.bom.includedCount}/${partialBp.bom.totalItemCount} included`
     );
 
-    // 5. Vector PDF 1.4 generation check (header, 6 pages, xref, EOF)
+    // 5. Vector PDF 1.4 generation check (all 6 pages + selective 2-page export)
     const pdfBytes = generateBlueprintPdfBytes(modBp, validateBlueprint(modBp));
     const pdfText = new TextDecoder('latin1').decode(pdfBytes);
+    const pdfPartialBytes = generateBlueprintPdfBytes(modBp, validateBlueprint(modBp), 'mm', ['front_side', 'bom']);
+    const pdfPartialText = new TextDecoder('latin1').decode(pdfPartialBytes);
     assert(
-      'Vector PDF 1.4 header, 6 pages, xref & EOF intact',
+      'Vector PDF 1.4 header, 6-page full & 2-page selective export intact',
       pdfText.startsWith('%PDF-1.4') &&
         pdfText.includes('/Count 6') &&
+        pdfText.includes('CLIMBFIT WALLS') &&
         pdfText.includes('xref') &&
-        pdfText.trim().endsWith('%%EOF'),
-      `${pdfBytes.length} bytes`
+        pdfText.trim().endsWith('%%EOF') &&
+        pdfPartialText.includes('/Count 2'),
+      `${pdfBytes.length} bytes (full), ${pdfPartialBytes.length} bytes (2-sheet)`
     );
 
     // 6. LED Series Serpentine ordering check (LED 0 bottom-left, col 1 up, col 2 down) & 19 rows

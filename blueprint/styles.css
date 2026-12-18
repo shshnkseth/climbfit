@@ -610,6 +610,70 @@ body {
   font-size: 12px;
 }
 
+.btn--xs {
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.pdf-picker-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  position: relative;
+}
+
+.pdf-sheet-details {
+  position: relative;
+}
+
+.pdf-sheet-details > summary {
+  list-style: none;
+}
+
+.pdf-sheet-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pdf-sheet-popover {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  width: 248px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  padding: 10px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pdf-sheet-presets {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 7px;
+}
+
+.pdf-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pdf-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.pdf-sheet-item input {
+  accent-color: var(--accent);
+}
+
 .action-bar {
   display: flex;
   align-items: center;
@@ -1577,13 +1641,19 @@ body {
   }
 
   .export-controls {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .pdf-sheet-popover {
+    left: 0;
+    right: auto;
   }
 
   .export-controls .btn {
     justify-content: center;
-    padding: 8px 6px;
+    padding: 7px 10px;
   }
 
   .price-input {

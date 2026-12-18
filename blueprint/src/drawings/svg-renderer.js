@@ -353,15 +353,15 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
   svg.appendChild(
     el(
       'text',
-      { x: dividers[2] + 12, y: barY + 16, fill: cSecondary, 'font-size': 8.5, 'font-family': sansFont },
-      'PRELIMINARY GEOMETRY'
+      { x: dividers[2] + 12, y: barY + 16, fill: cAccent, 'font-size': 9, 'font-weight': 600, 'font-family': sansFont },
+      'CLIMBFIT WALLS'
     )
   );
   svg.appendChild(
     el(
       'text',
       { x: dividers[2] + 12, y: barY + 31, fill: cSecondary, 'font-size': 8.5, 'font-family': sansFont },
-      'Not structural approval'
+      'Prelim. geometry only'
     )
   );
 }

@@ -1,7 +1,7 @@
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=12';
-import { buildShareUrl } from '../engine/share.js?v=12';
-import { formatDims2D, formatLength } from '../engine/units.js?v=12';
-import { ICONS } from './icons.js?v=12';
+import { buildShareUrl } from '../engine/share.js?v=13';
+import { formatDims2D, formatLength } from '../engine/units.js?v=13';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './pdf-picker.js?v=13';
+import { ICONS } from './icons.js?v=13';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -27,38 +27,28 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
         <div class="kpi-card">
           <div class="kpi-card__label">${ICONS.dimensions()} Material Subtotal</div>
           <div id="kpi-subtotal" class="kpi-card__value">${formatInr(bom.subtotalInr)}</div>
-          <div class="kpi-card__sub">Editable INR rates · saved locally</div>
+          <div class="kpi-card__sub">${bom.includedCount}/${bom.totalItemCount} items · ${activeIsModular ? 'Modular' : 'Fixed'}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-card__label">${ICONS.drilling()} Holes &amp; LEDs</div>
-          <div class="kpi-card__value">${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}</div>
-          <div class="kpi-card__sub">${drillingGrid.actualRows}R × ${drillingGrid.actualCols}C${spec.includeKicker ? ` (+${drillingGrid.kickerHolesCount} kicker)` : ''}</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-card__label">${ICONS.panels()} Total Est. Weight</div>
+          <div class="kpi-card__label">${ICONS.drilling()} Weight &amp; Matrix</div>
           <div id="kpi-weight" class="kpi-card__value">${bom.totalWeightKg.toFixed(1)} kg</div>
-          <div class="kpi-card__sub">${bom.includedCount}/${bom.totalItemCount} items selected</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-card__label">${activeIsModular ? ICONS.modular() : ICONS.fixedFrame()} Active Frame</div>
-          <div class="kpi-card__value">${activeIsModular ? 'Modular' : 'Fixed'}</div>
-          <div class="kpi-card__sub">${frame.sectionsCount} sec · ${formatLength(frame.totalPipeLengthMm, unit)} pipe</div>
+          <div class="kpi-card__sub">${drillingGrid.actualRows}×${drillingGrid.actualCols} · ${drillingGrid.totalLeds} LEDs · ${formatLength(frame.totalPipeLengthMm, unit)} pipe</div>
         </div>
       </div>
 
       <!-- Compact Action Header -->
-      <div class="section-block" style="padding:12px 16px;">
+      <div class="section-block" style="padding:10px 14px;">
         <div class="bom-header">
           <div class="section-title-row">
             ${ICONS.bom()}
             <h2 class="section-title">Bill of Materials</h2>
-            <span class="section-hint mono">· ${spec.sizePreset} (${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ' + 1ft Kicker' : ''}) · ${bom.includedCount}/${bom.totalItemCount} included</span>
+            <span class="section-hint mono">· ${spec.sizePreset} (${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ' +K' : ''})</span>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <button id="btn-reset-prices" type="button" class="btn btn--ghost btn--sm">${ICONS.reset()}<span>Reset Rates</span></button>
             <button id="btn-back-blueprint" type="button" class="btn btn--ghost btn--sm">${ICONS.arrowLeft()}<span>Blueprint</span></button>
-            <button id="btn-share-bom" type="button" class="btn btn--ghost btn--sm">${ICONS.share()}<span>Share Link</span></button>
-            <button id="btn-export-pdf" type="button" class="btn btn--primary btn--sm">${ICONS.pdf()}<span>Export PDF</span></button>
+            <button id="btn-share-bom" type="button" class="btn btn--ghost btn--sm">${ICONS.share()}<span>Share</span></button>
+            ${renderPdfPickerMarkup(state.pdfSheets, 'btn-export-pdf')}
           </div>
         </div>
       </div>
@@ -291,10 +281,11 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
     }
   });
 
-  container.querySelector('#btn-export-pdf').addEventListener('click', () => {
-    const latest = handlers.getLatest();
-    const filename = downloadBlueprintPdf(latest.blueprint, latest.validation, state.unit);
-    const fb = container.querySelector('#pdf-export-feedback');
-    if (fb) fb.textContent = `Downloaded ${filename}`;
+  bindPdfPickerEvents(container, state, handlers, {
+    btnId: 'btn-export-pdf',
+    onExported: (filename) => {
+      const fb = container.querySelector('#pdf-export-feedback');
+      if (fb) fb.textContent = `Downloaded ${filename}`;
+    }
   });
 }

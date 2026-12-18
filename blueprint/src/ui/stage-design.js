@@ -2,13 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=12';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=12';
-import { buildAllViews } from '../drawings/views.js?v=12';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=12';
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=12';
-import { buildShareUrl } from '../engine/share.js?v=12';
-import { ICONS } from './icons.js?v=12';
+} from '../engine/constants.js?v=13';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=13';
+import { buildAllViews } from '../drawings/views.js?v=13';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=13';
+import { buildShareUrl } from '../engine/share.js?v=13';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './pdf-picker.js?v=13';
+import { ICONS } from './icons.js?v=13';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -158,7 +158,6 @@ export function renderDesignStage(container, state, blueprint, validation, handl
               `
             ).join('')}
           </div>
-          <div class="cfg-subline mono">Overhang proj: ${uLen(angleGeometry.overhangProjectionMm)} · Rope: ${uLen(angleGeometry.cableTotalMm)}</div>
         </div>
 
         <!-- 4. Collapsed Advanced Parameters -->
@@ -267,19 +266,11 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           </div>
         </details>
 
-        <!-- Bottom Summary + Materials CTA -->
+        <!-- Bottom Materials CTA -->
         <div class="cfg-footer">
-          <div class="rail-kpi-grid">
-            <div class="rail-kpi rail-kpi--accent">
-              <div class="rail-kpi__label">Rows × Cols</div>
-              <div class="rail-kpi__value">${drillingGrid.actualRows} × ${drillingGrid.actualCols}</div>
-            </div>
-            <div class="rail-kpi">
-              <div class="rail-kpi__label">Holes / LEDs</div>
-              <div class="rail-kpi__value">${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}</div>
-            </div>
+          <div class="cfg-subline mono" style="text-align:center;">
+            ${drillingGrid.actualRows}×${drillingGrid.actualCols} grid · ${drillingGrid.totalHoles} holes · ${drillingGrid.totalLeds} LEDs
           </div>
-
           <button id="btn-to-materials" type="button" class="btn btn--primary" style="width:100%; justify-content:center;">
             <span>Materials &amp; BOM</span>
             ${ICONS.arrowRight()}
@@ -319,13 +310,11 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           <span class="export-bar__label">Export &amp; Share</span>
           <div class="export-controls">
             <button id="btn-export-png" type="button" class="btn btn--ghost btn--sm" title="Download high-res PNG of current view">
-              ${ICONS.image()}<span>Download PNG</span>
+              ${ICONS.image()}<span>PNG</span>
             </button>
-            <button id="btn-export-pdf-bp" type="button" class="btn btn--ghost btn--sm" title="Download multi-page vector PDF">
-              ${ICONS.pdf()}<span>Export PDF</span>
-            </button>
-            <button id="btn-share-link" type="button" class="btn btn--primary btn--sm" title="Copy shareable link with current settings">
-              ${ICONS.share()}<span>Share Link</span>
+            ${renderPdfPickerMarkup(state.pdfSheets, 'btn-export-pdf-bp')}
+            <button id="btn-share-link" type="button" class="btn btn--ghost btn--sm" title="Copy shareable link with current settings">
+              ${ICONS.share()}<span>Share</span>
             </button>
           </div>
           <span id="bp-export-status" class="mono bp-status-msg" aria-live="polite"></span>
@@ -659,9 +648,9 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     }
   });
 
-  container.querySelector('#btn-export-pdf-bp').addEventListener('click', () => {
-    const filename = downloadBlueprintPdf(blueprint, validation, unit);
-    showStatus(`Saved ${filename}`);
+  bindPdfPickerEvents(container, state, handlers, {
+    btnId: 'btn-export-pdf-bp',
+    onExported: (filename) => showStatus(`Saved ${filename}`)
   });
 
   container.querySelector('#btn-share-link').addEventListener('click', async () => {
