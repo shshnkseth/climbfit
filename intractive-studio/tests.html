@@ -17,14 +17,16 @@
   <pre id="log"></pre>
 
   <script type="module">
-    import { createDefaultWallLayouts, createCustomLayout, remapLayoutLedAddresses } from './src/engine/layouts.js?v=1';
-    import { createProtocolCommand, validateCommandSchema } from './src/engine/protocol.js?v=1';
-    import { VirtualEspController } from './src/engine/virtual-esp.js?v=1';
-    import { StudioTransport } from './src/engine/transport.js?v=1';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=1';
-    import { validateAndComputeStats, generateArduinoCode, generateHoldCsv } from './src/engine/exporters.js?v=1';
-    import { createStudioStore } from './src/state/store.js?v=1';
-    import { DEFAULT_ANIMATIONS, DEFAULT_GAMES } from './src/engine/constants.js?v=1';
+    import { createDefaultWallLayouts, createCustomLayout, remapLayoutLedAddresses } from './src/engine/layouts.js?v=2';
+    import { createProtocolCommand, validateCommandSchema } from './src/engine/protocol.js?v=2';
+    import { VirtualEspController } from './src/engine/virtual-esp.js?v=2';
+    import { StudioTransport } from './src/engine/transport.js?v=2';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=2';
+    import { validateAndComputeStats, generateArduinoCode, generateHoldCsv } from './src/engine/exporters.js?v=2';
+    import { createStudioStore } from './src/state/store.js?v=2';
+    import { DEFAULT_ANIMATIONS, DEFAULT_GAMES } from './src/engine/constants.js?v=2';
+    import { PATTERN_CATALOG, ROUTE_TEMPLATES, mapPatternToLayoutHoldIds, instantiateRouteTemplate } from './src/engine/patterns.js?v=2';
+    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=2';
 
     const lines = [];
     let total = 0;
@@ -149,6 +151,62 @@
         ino.includes('HOLD_TO_LED') &&
         csv.split('\n').length === stNow.activeLayout.holds.length + 1,
       `LEDs=${report.stats.totalLeds}, Power=${report.stats.estimatedPeakWatts}W`
+    );
+
+    // 9. Route Editor, Pattern Library (A-Z, 0-9, Shapes, Symbols) & Templates
+    const alphaPat = PATTERN_CATALOG.find((p) => p.id === 'pat_alpha_A');
+    const starPat = PATTERN_CATALOG.find((p) => p.id === 'pat_shapes_star');
+    const mappedA = mapPatternToLayoutHoldIds(alphaPat, layouts[1]);
+    const mappedStar = mapPatternToLayoutHoldIds(starPat, layouts[1]);
+    const createdRt = store.createRoute({ name: 'Test Route', selectedHoldIds: [1, 2, 3] });
+    store.addHoldsToRoute([1], 'start');
+    store.addHoldsToRoute([3], 'finish');
+    const tplRt = instantiateRouteTemplate(ROUTE_TEMPLATES[0], layouts[1]);
+    assert(
+      'Pattern mapping (A-Z, 0-9, Shapes, Symbols) & Route Editor start/finish holds',
+      PATTERN_CATALOG.length >= 50 &&
+        mappedA.length >= 8 &&
+        mappedStar.length >= 8 &&
+        createdRt.startHoldIds.includes(1) &&
+        createdRt.finishHoldIds.includes(3) &&
+        tplRt.selectedHoldIds.length >= 6,
+      `patterns=${PATTERN_CATALOG.length}, A=${mappedA.length}, Star=${mappedStar.length}`
+    );
+
+    // 10. Preloaded Games (Lava, Memory Trail, Snake) Simulation via Virtual ESP
+    const lavaGame = DEFAULT_GAMES.find((g) => g.gameType === 'lava');
+    const memGame = DEFAULT_GAMES.find((g) => g.gameType === 'memory_trail');
+    const snakeGame = DEFAULT_GAMES.find((g) => g.gameType === 'snake');
+    await playback.startGame(lavaGame, layouts[1], { seed: 10, loop: false });
+    await playback.stepForward();
+    await playback.startGame(memGame, layouts[1], { seed: 10, loop: false });
+    await playback.stepForward();
+    await playback.startGame(snakeGame, layouts[1], { seed: 10, loop: false });
+    await playback.stepForward();
+    await playback.stop(false);
+    assert(
+      'Lava, Memory Trail & Snake execute on Virtual ESP through shared protocol',
+      Boolean(lavaGame && memGame && snakeGame) && playback.gameRoute.length >= 2,
+      'Lava, Memory Trail, Snake OK'
+    );
+
+    // 11. AI Assistant Natural Language Game Config & Staged Preview -> Save
+    const aiLava = processAssistantPrompt('Create a new lava game with 30% safe holds and a red lava color.', store.getState());
+    const aiMem = processAssistantPrompt('Create a memory game with 8 holds and 3 rounds.', store.getState());
+    const aiSnake = processAssistantPrompt('Create a snake game that moves faster and grows after collecting targets.', store.getState());
+    const aiClarify = processAssistantPrompt('Create a new game', store.getState());
+    store.stageGamePreview(aiLava.stagedGame);
+    const savedAiGame = store.saveStagedGame();
+    assert(
+      'AI Assistant parses Lava/Memory/Snake, asks concise clarification, and saves to My Games',
+      aiLava.stagedGame?.safePercent === 30 &&
+        aiLava.stagedGame?.lavaColor === '#ef4444' &&
+        aiMem.stagedGame?.sequenceLength === 8 &&
+        aiMem.stagedGame?.rounds === 3 &&
+        aiSnake.stagedGame?.growOnEat === true &&
+        aiClarify.needsClarification === true &&
+        savedAiGame?.libraryGroup === 'my_games',
+      `saved=${savedAiGame?.name}`
     );
 
     document.getElementById('summary').innerHTML = `<span class="${passed === total ? 'pass' : 'fail'}">${passed} / ${total} checks passed</span>`;

@@ -2,9 +2,9 @@
  * Center Interactive SVG Climbing Wall Canvas + Quick Action Toolbar + Live LED State Engine.
  */
 
-import { HOLD_SHAPES } from '../engine/constants.js?v=1';
-import { rgbToHex } from '../engine/protocol.js?v=1';
-import { buildHoldShapeSvgTag, ICONS } from './icons.js?v=1';
+import { HOLD_SHAPES } from '../engine/constants.js?v=2';
+import { rgbToHex } from '../engine/protocol.js?v=2';
+import { buildHoldShapeSvgTag, ICONS } from './icons.js?v=2';
 
 const SVG_W = 1080;
 const SVG_H = 720;
@@ -22,6 +22,7 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
         <div class="unit-switch" role="group" aria-label="Selection tool">
           <button type="button" class="unit-btn ${state.selectionTool === 'click' ? 'is-active' : ''}" data-sel-tool="click" title="Click or drag marquee">Select</button>
           <button type="button" class="unit-btn ${state.selectionTool === 'marquee' ? 'is-active' : ''}" data-sel-tool="marquee" title="Box drag selection">Box</button>
+          <button type="button" class="unit-btn ${state.selectionTool === 'brush' ? 'is-active' : ''}" data-sel-tool="brush" title="Brush across holds to paint/select">Brush</button>
         </div>
 
         <input
@@ -53,12 +54,18 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
             ${isPlaying ? ICONS.pause() : ICONS.play()}
             <span>${isPlaying ? 'Pause' : isPaused ? 'Resume' : 'Run'}</span>
           </button>
+          <button id="tb-restart" type="button" class="btn btn--ghost btn--xs" title="Restart simulation">${ICONS.restart()}</button>
           <button id="tb-step-back" type="button" class="btn btn--ghost btn--xs" title="Step backward">${ICONS.stepBack()}</button>
           <button id="tb-step-fwd" type="button" class="btn btn--ghost btn--xs" title="Step forward">${ICONS.stepFwd()}</button>
           <button id="tb-stop" type="button" class="btn btn--ghost btn--xs" ${playState.status === 'stopped' ? 'disabled' : ''} title="Stop and restore layout">${ICONS.stop()}</button>
+          <select id="tb-speed" class="select qa-shape-select" title="Simulation speed" aria-label="Simulation speed">
+            ${[0.5, 1, 1.5, 2]
+              .map((sp) => `<option value="${sp}" ${Math.abs((playState.speedMultiplier || 1) - sp) < 0.05 ? 'selected' : ''}>${sp}x</option>`)
+              .join('')}
+          </select>
           ${
             playState.status !== 'stopped'
-              ? `<span class="mono playback-badge">${playState.targetName} · ${playState.stepIndex + 1}/${playState.totalSteps}</span>`
+              ? `<span class="mono playback-badge">${playState.targetName}${playState.gameStatusLabel ? ` · ${playState.gameStatusLabel}` : ''} · ${playState.stepIndex + 1}/${playState.totalSteps}</span>`
               : ''
           }
         </div>
@@ -84,6 +91,7 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
     <!-- Interactive Wall SVG Surface -->
     <div id="studio-svg-stage" class="studio-svg-stage">
       <svg id="studio-wall-svg" class="studio-wall-svg" role="img" aria-label="${layout.name} interactive climbing wall"></svg>
+      <div id="hold-longpress-menu" class="context-menu" hidden></div>
 
       ${
         state.currentTip
@@ -135,11 +143,26 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
       playback.pause();
     } else if (curPlay.status === 'paused') {
       playback.resume();
-    } else if (state.activeStudioSection === 'games' || state.explorerSelected?.kind === 'game') {
-      playback.startGame(state.activeGame, state.activeLayout, { seed: state.activeAgent?.seed || 1042 });
+    } else if (state.activeStudioSection === 'games' || state.explorerSelected?.kind === 'game' || state.viewMode === 'simulate') {
+      const linkedRoute = state.routes?.find((r) => r.id === state.activeGame?.linkedRouteId) || null;
+      playback.startGame(state.activeGame, state.activeLayout, { seed: state.activeAgent?.seed || 1042, linkedRoute });
     } else {
       playback.startAnimation(state.activeAnimation, state.activeLayout, { loop: state.activeAnimation.loop });
     }
+  });
+  container.querySelector('#tb-restart')?.addEventListener('click', () => {
+    const curPlay = playback.getState();
+    if (curPlay.status !== 'stopped') {
+      playback.restart();
+    } else if (state.viewMode === 'simulate' || state.activeStudioSection === 'games') {
+      const linkedRoute = state.routes?.find((r) => r.id === state.activeGame?.linkedRouteId) || null;
+      playback.startGame(state.activeGame, state.activeLayout, { seed: state.activeAgent?.seed || 1042, linkedRoute });
+    } else {
+      playback.startAnimation(state.activeAnimation, state.activeLayout, { loop: state.activeAnimation.loop });
+    }
+  });
+  container.querySelector('#tb-speed')?.addEventListener('change', (e) => {
+    playback.setSpeedMultiplier(Number(e.target.value));
   });
   container.querySelector('#tb-pause')?.addEventListener('click', () => playback.pause());
   container.querySelector('#tb-step-back')?.addEventListener('click', () => playback.stepBackward());
@@ -189,8 +212,8 @@ export function renderCanvasWorkspace(container, state, actions, transport, play
     { passive: false }
   );
 
-  // Interactive Hold Click & Marquee Drag Selection + Alt/Middle Pan
-  wireCanvasInteractions(svgEl, state, actions, applyViewBox);
+  // Interactive Hold Click, Brush Paint, Marquee Drag Selection, Long-Press Actions & Alt/Middle Pan
+  wireCanvasInteractions(svgEl, stageEl, state, actions, applyViewBox);
 
   // Floating tips
   container.querySelector('#tip-next')?.addEventListener('click', () => actions.nextTip());
@@ -221,7 +244,8 @@ function computeWallTransform(layout) {
  * Resolve displayed hold color strictly from active Transport LED Buffer in simulation/lighting/hardware modes,
  * or edited hold color in Edit mode.
  */
-function resolveHoldVisualState(hold, ledBuffer, viewMode) {
+function resolveHoldVisualState(hold, ledBuffer, state, routeSets) {
+  const viewMode = state.viewMode;
   const buf = ledBuffer ? ledBuffer.get(hold.ledAddress) : null;
   if (viewMode === 'lighting' || viewMode === 'simulate' || viewMode === 'hardware') {
     if (buf) {
@@ -231,8 +255,21 @@ function resolveHoldVisualState(hold, ledBuffer, viewMode) {
       return {
         color: hex,
         brightness: bright,
-        glowOpacity: isLit ? Math.max(0.2, bright / 100) : 0
+        glowOpacity: isLit ? Math.max(0.2, bright / 100) : 0,
+        routeRole: null
       };
+    }
+  }
+  if (viewMode === 'edit' && (state.activeStudioSection === 'route_editor' || state.activeStudioSection === 'route_library') && routeSets) {
+    const r = state.activeRoute;
+    if (routeSets.startSet.has(hold.id)) {
+      return { color: r?.startColor || '#22c55e', brightness: 100, glowOpacity: 0.75, routeRole: 'S' };
+    }
+    if (routeSets.finishSet.has(hold.id)) {
+      return { color: r?.finishColor || '#ef4444', brightness: 100, glowOpacity: 0.75, routeRole: 'F' };
+    }
+    if (routeSets.selSet.has(hold.id)) {
+      return { color: r?.color || '#8b5cf6', brightness: 92, glowOpacity: 0.6, routeRole: 'R' };
     }
   }
   const baseHex = hold.color || '#27272e';
@@ -240,7 +277,8 @@ function resolveHoldVisualState(hold, ledBuffer, viewMode) {
   return {
     color: baseHex,
     brightness: hold.brightness ?? 80,
-    glowOpacity: !isDefault && hold.enabled ? 0.5 : 0
+    glowOpacity: !isDefault && hold.enabled ? 0.5 : 0,
+    routeRole: null
   };
 }
 
@@ -251,6 +289,13 @@ export function renderWallSvg(svgEl, state, transport) {
   const selectedSet = new Set(state.selectedHoldIds);
   const ledBuffer = transport.getLedBuffer();
   const isDark = state.theme === 'dark';
+  const routeSets = state.activeRoute
+    ? {
+        selSet: new Set(state.activeRoute.selectedHoldIds || []),
+        startSet: new Set(state.activeRoute.startHoldIds || []),
+        finishSet: new Set(state.activeRoute.finishHoldIds || [])
+      }
+    : null;
 
   const wallFill = isDark ? '#141418' : '#ffffff';
   const wallStroke = isDark ? '#35353f' : '#a1a1aa';
@@ -320,7 +365,7 @@ export function renderWallSvg(svgEl, state, transport) {
   for (const h of layout.holds) {
     const cx = tx.toX(h.x);
     const cy = tx.toY(h.y);
-    const vis = resolveHoldVisualState(h, ledBuffer, state.viewMode);
+    const vis = resolveHoldVisualState(h, ledBuffer, state, routeSets);
     const isSel = selectedSet.has(h.id);
     const hasConflict = addrCount.get(h.ledAddress) > 1 || h.ledAddress === null || h.ledAddress < 0;
     const hwStroke = state.viewMode === 'hardware' && hasConflict ? '#ef4444' : null;
@@ -342,6 +387,18 @@ export function renderWallSvg(svgEl, state, transport) {
       );
     }
 
+    if (vis.routeRole === 'S' || vis.routeRole === 'F') {
+      const ringCol = vis.routeRole === 'S' ? '#22c55e' : '#ef4444';
+      parts.push(
+        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(holdR * 1.52).toFixed(1)}" fill="none" stroke="${ringCol}" stroke-width="1.8" />`
+      );
+      if (vis.routeRole === 'F') {
+        parts.push(
+          `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(holdR * 1.82).toFixed(1)}" fill="none" stroke="${ringCol}" stroke-width="1.1" stroke-dasharray="3 2" />`
+        );
+      }
+    }
+
     if (isSel) {
       parts.push(
         `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(holdR * 1.55).toFixed(1)}" fill="none" stroke="#8b5cf6" stroke-width="1.6" stroke-dasharray="3 2" />`
@@ -358,8 +415,11 @@ export function renderWallSvg(svgEl, state, transport) {
       })
     );
 
-    // Optional ID or Hardware LED address label
-    if (state.viewMode === 'hardware' || state.canvas.showLedAddresses) {
+    if (vis.routeRole === 'S' || vis.routeRole === 'F') {
+      parts.push(
+        `<text x="${cx.toFixed(1)}" y="${(cy + 3).toFixed(1)}" text-anchor="middle" fill="#09090b" font-size="${Math.max(7.5, Math.round(holdR * 0.72))}" font-family="IBM Plex Mono, monospace" font-weight="700" pointer-events="none">${vis.routeRole}</text>`
+      );
+    } else if (state.viewMode === 'hardware' || state.canvas.showLedAddresses) {
       parts.push(
         `<text x="${cx.toFixed(1)}" y="${(cy + 3).toFixed(1)}" text-anchor="middle" fill="${isDark ? '#f4f4f6' : '#09090b'}" font-size="${Math.max(7, Math.round(holdR * 0.68))}" font-family="IBM Plex Mono, monospace" font-weight="600" pointer-events="none">${h.ledAddress}</text>`
       );
@@ -392,7 +452,7 @@ export function updateCanvasLedStatesInPlace(svgEl, state, transport) {
     const holdId = Number(g.getAttribute('data-hold-id'));
     const hold = holdsMap.get(holdId);
     if (!hold) return;
-    const vis = resolveHoldVisualState(hold, ledBuffer, state.viewMode);
+    const vis = resolveHoldVisualState(hold, ledBuffer, state, null);
     const body = g.querySelector('.hold-body');
     const glow = g.querySelector('.hold-glow');
     if (body) body.setAttribute('fill', vis.color);
@@ -403,7 +463,7 @@ export function updateCanvasLedStatesInPlace(svgEl, state, transport) {
   });
 }
 
-function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
+function wireCanvasInteractions(svgEl, stageEl, state, actions, applyViewBox) {
   const clientToSvg = (clientX, clientY) => {
     const pt = svgEl.createSVGPoint();
     pt.x = clientX;
@@ -414,12 +474,64 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
     return { x: transformed.x, y: transformed.y };
   };
 
-  let mode = null; // 'marquee' | 'pan'
+  const lpMenu = stageEl?.querySelector('#hold-longpress-menu');
+  const closeLpMenu = () => {
+    if (lpMenu) lpMenu.hidden = true;
+  };
+
+  let mode = null; // 'marquee' | 'pan' | 'brush'
   let startSvg = { x: 0, y: 0 };
+  let downClient = { x: 0, y: 0 };
   let panStart = { x: 0, y: 0, panX: 0, panY: 0 };
   let marqueeMoved = false;
+  let brushIds = new Set();
+  let longPressTimer = null;
+  let longPressTriggered = false;
+
+  const cancelLongPress = () => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+  };
+
+  const showHoldContextActions = (holdId, clientX, clientY) => {
+    if (!lpMenu) return;
+    const inRoute = state.activeRoute?.selectedHoldIds?.includes(holdId);
+    const hold = state.activeLayout.holds.find((h) => h.id === holdId);
+    lpMenu.innerHTML = `
+      <div style="padding:3px 9px;font-size:10.5px;color:var(--text-muted);" class="mono">Hold #${holdId}</div>
+      <button type="button" class="ctx-item" data-lp="toggle-route">${inRoute ? 'Remove from Route' : 'Add to Route'}</button>
+      <button type="button" class="ctx-item" data-lp="mark-start">Mark Start Hold</button>
+      <button type="button" class="ctx-item" data-lp="mark-finish">Mark Finish Hold</button>
+      <button type="button" class="ctx-item" data-lp="select-only">Select Hold</button>
+      <button type="button" class="ctx-item" data-lp="toggle-enable">${hold?.enabled ? 'Disable Hold' : 'Enable Hold'}</button>
+    `;
+    lpMenu.style.left = `${Math.min(clientX, window.innerWidth - 170)}px`;
+    lpMenu.style.top = `${Math.min(clientY, window.innerHeight - 180)}px`;
+    lpMenu.hidden = false;
+
+    lpMenu.querySelectorAll('[data-lp]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const act = b.dataset.lp;
+        closeLpMenu();
+        if (act === 'toggle-route') actions.toggleHoldInRoute(holdId);
+        else if (act === 'mark-start') actions.addHoldsToRoute([holdId], 'start');
+        else if (act === 'mark-finish') actions.addHoldsToRoute([holdId], 'finish');
+        else if (act === 'select-only') actions.selectHolds([holdId]);
+        else if (act === 'toggle-enable') {
+          actions.selectHolds([holdId]);
+          actions.updateSelectedHolds({ enabled: !(hold?.enabled ?? true) });
+        }
+      });
+    });
+  };
 
   svgEl.addEventListener('pointerdown', (e) => {
+    closeLpMenu();
+    longPressTriggered = false;
+    downClient = { x: e.clientX, y: e.clientY };
+
     const holdGroup = e.target.closest('.hold-node');
     if (e.button === 1 || (e.button === 0 && e.altKey)) {
       mode = 'pan';
@@ -428,9 +540,28 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
       return;
     }
 
+    if (holdGroup && e.button === 0 && state.selectionTool !== 'brush' && state.selectionTool !== 'marquee') {
+      const holdId = Number(holdGroup.dataset.holdId);
+      longPressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        showHoldContextActions(holdId, e.clientX, e.clientY);
+      }, 420);
+    }
+
+    if (state.selectionTool === 'brush' && e.button === 0) {
+      mode = 'brush';
+      brushIds = new Set();
+      if (holdGroup) {
+        const hid = Number(holdGroup.dataset.holdId);
+        brushIds.add(hid);
+        holdGroup.querySelector('.hold-body')?.setAttribute('stroke', '#ffffff');
+      }
+      svgEl.setPointerCapture(e.pointerId);
+      return;
+    }
+
     if (holdGroup && state.selectionTool === 'click') {
-      const id = Number(holdGroup.dataset.holdId);
-      actions.selectHolds([id], { toggle: e.shiftKey || e.ctrlKey || e.metaKey });
+      mode = 'hold_click';
       return;
     }
 
@@ -443,12 +574,27 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
   });
 
   svgEl.addEventListener('pointermove', (e) => {
+    if (Math.hypot(e.clientX - downClient.x, e.clientY - downClient.y) > 5) {
+      cancelLongPress();
+    }
+
     if (mode === 'pan') {
       const rect = svgEl.getBoundingClientRect();
       const z = state.canvas.zoom || 1;
       state.canvas.panX = panStart.panX - (e.clientX - panStart.x) * (SVG_W / z / Math.max(1, rect.width));
       state.canvas.panY = panStart.panY - (e.clientY - panStart.y) * (SVG_H / z / Math.max(1, rect.height));
       applyViewBox();
+    } else if (mode === 'brush') {
+      const elAt = document.elementFromPoint(e.clientX, e.clientY);
+      const hg = elAt?.closest?.('.hold-node');
+      if (hg) {
+        const hid = Number(hg.dataset.holdId);
+        if (!brushIds.has(hid)) {
+          brushIds.add(hid);
+          hg.querySelector('.hold-body')?.setAttribute('stroke', '#ffffff');
+          hg.querySelector('.hold-body')?.setAttribute('stroke-width', '2.4');
+        }
+      }
     } else if (mode === 'marquee') {
       const cur = clientToSvg(e.clientX, e.clientY);
       const x = Math.min(startSvg.x, cur.x);
@@ -468,7 +614,27 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
   });
 
   svgEl.addEventListener('pointerup', (e) => {
-    if (mode === 'marquee') {
+    cancelLongPress();
+    if (longPressTriggered) {
+      mode = null;
+      return;
+    }
+
+    if (mode === 'hold_click') {
+      const holdGroup = e.target.closest('.hold-node');
+      if (holdGroup) {
+        const id = Number(holdGroup.dataset.holdId);
+        actions.selectHolds([id], { toggle: e.shiftKey || e.ctrlKey || e.metaKey });
+      }
+    } else if (mode === 'brush') {
+      const list = Array.from(brushIds);
+      if (list.length) {
+        actions.selectHolds(list, { additive: e.shiftKey });
+        if (state.activeStudioSection === 'route_editor') {
+          actions.addHoldsToRoute(list, 'route');
+        }
+      }
+    } else if (mode === 'marquee') {
       const box = svgEl.querySelector('#marquee-box');
       if (box) box.setAttribute('visibility', 'hidden');
       const cur = clientToSvg(e.clientX, e.clientY);
@@ -492,6 +658,11 @@ function wireCanvasInteractions(svgEl, state, actions, applyViewBox) {
         actions.clearSelection();
       }
     }
+    mode = null;
+  });
+
+  svgEl.addEventListener('pointercancel', () => {
+    cancelLongPress();
     mode = null;
   });
 }

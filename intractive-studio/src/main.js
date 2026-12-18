@@ -2,14 +2,14 @@
  * Intractive Studio — Entrypoint wiring Transport, Shared Playback, State Store & 3-Panel UI.
  */
 
-import { StudioTransport } from './engine/transport.js?v=1';
-import { SharedPlaybackEngine } from './engine/playback.js?v=1';
-import { validateAndComputeStats } from './engine/exporters.js?v=1';
-import { createStudioStore } from './state/store.js?v=1';
-import { renderExplorer } from './ui/explorer.js?v=1';
-import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=1';
-import { renderInspector } from './ui/inspector.js?v=1';
-import { renderDeviceMonitor } from './ui/monitor.js?v=1';
+import { StudioTransport } from './engine/transport.js?v=2';
+import { SharedPlaybackEngine } from './engine/playback.js?v=2';
+import { validateAndComputeStats } from './engine/exporters.js?v=2';
+import { createStudioStore } from './state/store.js?v=2';
+import { renderExplorer } from './ui/explorer.js?v=2';
+import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=2';
+import { renderInspector } from './ui/inspector.js?v=2';
+import { renderDeviceMonitor } from './ui/monitor.js?v=2';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);
@@ -108,7 +108,7 @@ transport.subscribe(() => {
 playback.subscribe((pState) => {
   const badge = canvasWrapEl.querySelector('.playback-badge');
   if (badge) {
-    badge.textContent = `${pState.targetName} · ${pState.stepIndex + 1}/${pState.totalSteps}`;
+    badge.textContent = `${pState.targetName}${pState.gameStatusLabel ? ` · ${pState.gameStatusLabel}` : ''} · ${pState.stepIndex + 1}/${pState.totalSteps}`;
   } else {
     const state = actions.getState();
     renderCanvasWorkspace(canvasWrapEl, state, actions, transport, playback);
@@ -182,7 +182,12 @@ document.addEventListener('keydown', (e) => {
     const st = actions.getState();
     if (ps.status === 'playing') playback.pause();
     else if (ps.status === 'paused') playback.resume();
-    else playback.startAnimation(st.activeAnimation, st.activeLayout, { loop: st.activeAnimation.loop });
+    else if (st.viewMode === 'simulate' || st.activeStudioSection === 'games') {
+      const linkedRoute = st.routes?.find((r) => r.id === st.activeGame?.linkedRouteId) || null;
+      playback.startGame(st.activeGame, st.activeLayout, { linkedRoute });
+    } else {
+      playback.startAnimation(st.activeAnimation, st.activeLayout, { loop: st.activeAnimation.loop });
+    }
   }
 });
 

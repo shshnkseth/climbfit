@@ -1,10 +1,11 @@
 /**
- * Shared Animation & Game Execution Engine.
- * Evaluates animation keyframes or game steps deterministically, generates protocol commands,
- * and dispatches them exclusively through StudioTransport -> Virtual ESP or Physical Hardware.
+ * Shared Animation, Route & Game Execution Engine.
+ * Evaluates animation keyframes, routes, and games (Lava, Memory Trail, Snake, Classic)
+ * deterministically, generates protocol commands, and dispatches them exclusively through
+ * StudioTransport -> Virtual ESP or Physical Hardware.
  */
 
-import { createProtocolCommand, hexToRgb } from './protocol.js?v=1';
+import { createProtocolCommand, hexToRgb } from './protocol.js?v=2';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -54,6 +55,9 @@ export class SharedPlaybackEngine {
     // Game runtime state
     this.gameRoute = [];
     this.gameScore = 0;
+    this.gameStatusLabel = '';
+    this._snakeRuntime = null;
+    this._memoryRounds = [];
   }
 
   subscribe(fn) {
@@ -76,12 +80,30 @@ export class SharedPlaybackEngine {
       loop: this.loop,
       seed: this.seed,
       targetName: this.activeTarget?.name || '',
+      targetId: this.activeTarget?.id || null,
       gameRoute: this.gameRoute,
-      gameScore: this.gameScore
+      gameScore: this.gameScore,
+      gameStatusLabel: this.gameStatusLabel
     };
   }
 
-  async startAnimation(animation, layout, { speedMultiplier = 1, loop = true } = {}) {
+  async setSpeedMultiplier(mult) {
+    const next = Math.max(0.25, Math.min(4, Number(mult) || 1));
+    this.speedMultiplier = next;
+    if (this.activeTarget) {
+      const baseStep =
+        this.kind === 'game'
+          ? this.activeTarget.stepMs || 700
+          : Math.max(60, Math.round(320 - (this.activeTarget.speed || 50) * 2.4));
+      this.stepIntervalMs = Math.max(80, Math.round(baseStep / this.speedMultiplier));
+      if (this.status === 'playing') {
+        this._scheduleLoop();
+      }
+      this._emit();
+    }
+  }
+
+  async startAnimation(animation, layout, { speedMultiplier = this.speedMultiplier || 1, loop = true } = {}) {
     this.stop(true);
     this.kind = 'animation';
     this.activeTarget = animation;
@@ -90,8 +112,12 @@ export class SharedPlaybackEngine {
     this.loop = loop ?? animation.loop ?? true;
     this.stepIndex = 0;
     this.elapsedMs = 0;
+    this.gameStatusLabel = 'Animation';
     this.stepIntervalMs = Math.max(60, Math.round((320 - (animation.speed || 50) * 2.4) / this.speedMultiplier));
-    const stepsLen = animation.type === 'custom_sequence' && animation.steps?.length ? animation.steps.length : Math.max(12, Math.round((animation.durationMs || 3000) / this.stepIntervalMs));
+    const stepsLen =
+      animation.type === 'custom_sequence' && animation.steps?.length
+        ? animation.steps.length
+        : Math.max(12, Math.round((animation.durationMs || 3000) / this.stepIntervalMs));
     this.totalSteps = Math.max(1, stepsLen);
     this.status = 'playing';
 
@@ -109,7 +135,43 @@ export class SharedPlaybackEngine {
     this._emit();
   }
 
-  async startGame(game, layout, { seed = 1042, speedMultiplier = 1, loop = true } = {}) {
+  /**
+   * Push a Route (or Pattern highlight) onto the Virtual/Physical ESP through shared protocol.
+   */
+  async previewRoute(route, layout) {
+    if (!route || !layout) return;
+    await this.stop(true);
+    const selSet = new Set(route.selectedHoldIds || []);
+    const startSet = new Set(route.startHoldIds || []);
+    const finishSet = new Set(route.finishHoldIds || []);
+    const cRoute = hexToRgb(route.color || '#8b5cf6');
+    const cStart = hexToRgb(route.startColor || '#22c55e');
+    const cFinish = hexToRgb(route.finishColor || '#ef4444');
+    const cOff = { r: 24, g: 24, b: 28 };
+
+    const updates = [];
+    for (const h of layout.holds) {
+      if (!h.enabled) continue;
+      if (startSet.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cStart, brightness: 100 });
+      } else if (finishSet.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cFinish, brightness: 100 });
+      } else if (selSet.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cRoute, brightness: 92 });
+      } else {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cOff, brightness: 8 });
+      }
+    }
+
+    await this.transport.sendCommand(
+      createProtocolCommand('bulk_led_update', {
+        route_id: route.id,
+        updates
+      })
+    );
+  }
+
+  async startGame(game, layout, { seed = 1042, speedMultiplier = this.speedMultiplier || 1, loop = true, linkedRoute = null } = {}) {
     this.stop(true);
     this.kind = 'game';
     this.activeTarget = game;
@@ -120,14 +182,35 @@ export class SharedPlaybackEngine {
     this.stepIndex = 0;
     this.elapsedMs = 0;
     this.gameScore = 0;
-    this.stepIntervalMs = Math.max(160, Math.round((game.stepMs || 850) / this.speedMultiplier));
-    this.gameRoute = this._buildGameRoute(game, layout, seed);
-    this.totalSteps = Math.max(2, this.gameRoute.length);
+    this.gameStatusLabel = 'Starting';
+    const gType = game.gameType || (game.id === 'game_lava' ? 'lava' : game.id === 'game_memory_trail' ? 'memory_trail' : game.id === 'game_snake' ? 'snake' : 'classic');
+
+    const baseStepMs = game.stepMs || (gType === 'snake' ? 320 : gType === 'memory_trail' ? 650 : 1000);
+    this.stepIntervalMs = Math.max(90, Math.round(baseStepMs / this.speedMultiplier));
+
+    if (gType === 'lava') {
+      const steps = game.dynamicLava ? 16 : 6;
+      this.gameRoute = this._buildLavaData(game, layout, seed, 0, linkedRoute).safeList;
+      this.totalSteps = steps;
+    } else if (gType === 'memory_trail') {
+      this._memoryRounds = this._buildMemoryRounds(game, layout, seed, linkedRoute);
+      this.gameRoute = this._memoryRounds[0]?.sequence || [];
+      this.totalSteps = Math.max(4, this._memoryRounds.reduce((acc, r) => acc + r.frames.length, 0));
+    } else if (gType === 'snake') {
+      this._initSnakeRuntime(game, layout, seed);
+      this.gameRoute = [...this._snakeRuntime.body];
+      this.totalSteps = 40;
+    } else {
+      this.gameRoute = this._buildGameRoute(game, layout, seed, linkedRoute);
+      this.totalSteps = Math.max(2, this.gameRoute.length);
+    }
+
     this.status = 'playing';
 
     await this.transport.sendCommand(
       createProtocolCommand('game_event', {
         game_id: game.id,
+        game_type: gType,
         action: 'start',
         seed,
         difficulty: game.difficulty,
@@ -138,6 +221,30 @@ export class SharedPlaybackEngine {
     await this.executeCurrentStep();
     this._scheduleLoop();
     this._emit();
+  }
+
+  /**
+   * Render frame 0 statically (used when previewing a game from AI Assistant or Game Studio before pressing Play).
+   */
+  async previewGame(game, layout, { seed = 1042, linkedRoute = null } = {}) {
+    await this.startGame(game, layout, { seed, loop: true, linkedRoute });
+    await this.pause();
+  }
+
+  async restart() {
+    if (!this.activeTarget || !this.currentLayout) return;
+    if (this.kind === 'game') {
+      await this.startGame(this.activeTarget, this.currentLayout, {
+        seed: this.seed,
+        speedMultiplier: this.speedMultiplier,
+        loop: this.loop
+      });
+    } else {
+      await this.startAnimation(this.activeTarget, this.currentLayout, {
+        speedMultiplier: this.speedMultiplier,
+        loop: this.loop
+      });
+    }
   }
 
   async pause() {
@@ -168,6 +275,7 @@ export class SharedPlaybackEngine {
     this.status = 'stopped';
     this.stepIndex = 0;
     this.elapsedMs = 0;
+    this.gameStatusLabel = '';
     if (!silent && wasActive) {
       await this.transport.sendCommand(createProtocolCommand('stop', { target_kind: this.kind }));
       if (this.currentLayout) {
@@ -206,6 +314,9 @@ export class SharedPlaybackEngine {
       if (this.stepIndex >= this.totalSteps) {
         if (this.loop) {
           this.stepIndex = 0;
+          if (this.activeTarget?.gameType === 'snake') {
+            this._initSnakeRuntime(this.activeTarget, this.currentLayout, this.seed + 1);
+          }
         } else {
           await this.stop(false);
           return;
@@ -227,19 +338,358 @@ export class SharedPlaybackEngine {
           updates
         })
       );
+      return;
+    }
+
+    const gType =
+      this.activeTarget.gameType ||
+      (this.activeTarget.id === 'game_lava'
+        ? 'lava'
+        : this.activeTarget.id === 'game_memory_trail'
+          ? 'memory_trail'
+          : this.activeTarget.id === 'game_snake'
+            ? 'snake'
+            : 'classic');
+
+    let updates = [];
+    if (gType === 'lava') {
+      updates = this._computeLavaFrame(this.activeTarget, this.currentLayout, this.stepIndex);
+    } else if (gType === 'memory_trail') {
+      updates = this._computeMemoryTrailFrame(this.activeTarget, this.currentLayout, this.stepIndex);
+    } else if (gType === 'snake') {
+      updates = this._computeSnakeFrame(this.activeTarget, this.currentLayout, this.stepIndex);
     } else {
-      const updates = this._computeGameFrame(this.activeTarget, this.currentLayout, this.gameRoute, this.stepIndex);
+      updates = this._computeGameFrame(this.activeTarget, this.currentLayout, this.gameRoute, this.stepIndex);
       this.gameScore = (this.stepIndex + 1) * 100;
-      await this.transport.sendCommand(
-        createProtocolCommand('bulk_led_update', {
-          game_id: this.activeTarget.id,
-          step: this.stepIndex,
-          updates
-        })
-      );
+      this.gameStatusLabel = `Hold ${Math.min(this.stepIndex + 1, this.gameRoute.length)}/${this.gameRoute.length}`;
+    }
+
+    await this.transport.sendCommand(
+      createProtocolCommand('bulk_led_update', {
+        game_id: this.activeTarget.id,
+        step: this.stepIndex,
+        updates
+      })
+    );
+  }
+
+  // ---- LAVA GAME ENGINE ----
+  _buildLavaData(game, layout, seed, step = 0, linkedRoute = null) {
+    const enabled = layout.holds.filter((h) => h.enabled !== false);
+    const maxRow = Math.max(...enabled.map((h) => h.row));
+    const minRow = Math.min(...enabled.map((h) => h.row));
+    const maxCol = Math.max(...enabled.map((h) => h.col));
+    const minCol = Math.min(...enabled.map((h) => h.col));
+
+    const startSet = new Set();
+    const finishSet = new Set();
+    for (const h of enabled) {
+      if (game.startArea === 'left' && h.col <= minCol + 1) startSet.add(h.id);
+      else if (game.startArea !== 'left' && h.row <= minRow + 1) startSet.add(h.id);
+
+      if (game.finishArea === 'right' && h.col >= maxCol - 1) finishSet.add(h.id);
+      else if (game.finishArea !== 'right' && h.row >= maxRow - 1) finishSet.add(h.id);
+    }
+
+    const safePct = Math.max(10, Math.min(85, Number(game.safePercent ?? 45))) / 100;
+    const rand = mulberry32(seed + (game.dynamicLava ? step * 97 : 0));
+    const forcedSafe = new Set([...(game.selectedHolds || []), ...(linkedRoute?.selectedHoldIds || [])]);
+
+    const safeSet = new Set();
+    const lavaSet = new Set();
+    const safeList = [];
+
+    for (const h of enabled) {
+      if (startSet.has(h.id) || finishSet.has(h.id)) continue;
+      if (forcedSafe.has(h.id) || rand() < safePct) {
+        safeSet.add(h.id);
+        safeList.push(h);
+      } else {
+        lavaSet.add(h.id);
+      }
+    }
+
+    return { startSet, finishSet, safeSet, lavaSet, safeList };
+  }
+
+  _computeLavaFrame(game, layout, step) {
+    const shiftStep = game.dynamicLava ? Math.floor(step / 2) : 0;
+    const { startSet, finishSet, safeSet } = this._buildLavaData(game, layout, this.seed, shiftStep);
+    const cSafe = hexToRgb(game.safeColor || '#22c55e');
+    const cLava = hexToRgb(game.lavaColor || '#ef4444');
+    const cStart = hexToRgb(game.startColor || '#38bdf8');
+    const cFinish = hexToRgb(game.finishColor || '#facc15');
+    const updates = [];
+
+    for (const h of layout.holds) {
+      if (!h.enabled) continue;
+      if (startSet.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cStart, brightness: 95 });
+      } else if (finishSet.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cFinish, brightness: 100 });
+      } else if (safeSet.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cSafe, brightness: 85 });
+      } else {
+        const pulse = game.dynamicLava ? (step % 2 === 0 ? 78 : 55) : 72;
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cLava, brightness: pulse });
+      }
+    }
+    this.gameRoute = layout.holds.filter((h) => safeSet.has(h.id));
+    this.gameScore = safeSet.size;
+    this.gameStatusLabel = `${safeSet.size} Safe · ${game.dynamicLava ? 'Moving Lava' : 'Static Lava'}`;
+    return updates;
+  }
+
+  // ---- MEMORY TRAIL ENGINE ----
+  _buildMemoryRounds(game, layout, seed, linkedRoute = null) {
+    const enabled = layout.holds.filter((h) => h.enabled !== false);
+    const roundsCount = Math.max(1, Math.min(10, Number(game.rounds || 3)));
+    const seqLen = Math.max(2, Math.min(20, Number(game.sequenceLength || 6)));
+    const pool =
+      game.selectedHolds?.length >= 2
+        ? enabled.filter((h) => game.selectedHolds.includes(h.id))
+        : linkedRoute?.selectedHoldIds?.length >= 2
+          ? enabled.filter((h) => linkedRoute.selectedHoldIds.includes(h.id))
+          : enabled;
+
+    const rand = mulberry32(seed);
+    const baseSeq = [];
+    const available = [...pool];
+    while (baseSeq.length < seqLen && available.length) {
+      const idx = Math.floor(rand() * available.length);
+      baseSeq.push(available.splice(idx, 1)[0]);
+    }
+    // Sort nicely bottom-to-top for natural climbing feel
+    baseSeq.sort((a, b) => (a.row !== b.row ? a.row - b.row : a.col - b.col));
+
+    const rounds = [];
+    for (let r = 1; r <= roundsCount; r += 1) {
+      const subLen = Math.max(2, Math.min(baseSeq.length, Math.ceil((baseSeq.length * r) / roundsCount)));
+      const seq = baseSeq.slice(0, subLen);
+      const frames = [];
+      for (let i = 0; i < seq.length; i += 1) {
+        frames.push({ round: r, totalRounds: roundsCount, phase: 'show', index: i, seq });
+      }
+      frames.push({ round: r, totalRounds: roundsCount, phase: 'recall', index: seq.length - 1, seq });
+      frames.push({ round: r, totalRounds: roundsCount, phase: 'success', index: seq.length - 1, seq });
+      rounds.push({ round: r, sequence: seq, frames });
+    }
+    return rounds;
+  }
+
+  _computeMemoryTrailFrame(game, layout, step) {
+    const allFrames = this._memoryRounds.flatMap((r) => r.frames);
+    const f = allFrames[step % Math.max(1, allFrames.length)];
+    const cHighlight = hexToRgb(game.highlightColor || '#a78bfa');
+    const cSuccess = hexToRgb(game.successColor || '#22c55e');
+    const cOff = { r: 22, g: 22, b: 26 };
+
+    const activeSeqIds = new Set(f.seq.slice(0, f.index + 1).map((h) => h.id));
+    const currentId = f.seq[f.index]?.id;
+    const updates = [];
+
+    for (const h of layout.holds) {
+      if (!h.enabled) continue;
+      if (f.phase === 'recall') {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cOff, brightness: 5 });
+      } else if (f.phase === 'success') {
+        const inSeq = f.seq.some((s) => s.id === h.id);
+        updates.push({
+          led_address: h.ledAddress,
+          hold_id: h.id,
+          color: inSeq ? cSuccess : cOff,
+          brightness: inSeq ? 95 : 0
+        });
+      } else if (h.id === currentId) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cHighlight, brightness: 100 });
+      } else if (activeSeqIds.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cHighlight, brightness: 36 });
+      } else {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cOff, brightness: 0 });
+      }
+    }
+
+    this.gameRoute = f.seq;
+    this.gameScore = f.round * 100 + (f.index + 1) * 20;
+    this.gameStatusLabel = `Round ${f.round}/${f.totalRounds} · ${f.phase.toUpperCase()} (${f.index + 1}/${f.seq.length})`;
+    return updates;
+  }
+
+  // ---- SNAKE GAME ENGINE ----
+  _initSnakeRuntime(game, layout, seed) {
+    const enabled = layout.holds.filter((h) => h.enabled !== false);
+    const rows = [...new Set(enabled.map((h) => h.row))].sort((a, b) => a - b);
+    const cols = [...new Set(enabled.map((h) => h.col))].sort((a, b) => a - b);
+    const grid = new Map();
+    for (const h of enabled) grid.set(`${h.row}_${h.col}`, h);
+
+    const startRIdx = Math.floor(rows.length / 2);
+    const startCIdx = Math.floor(cols.length / 3);
+    const initLen = Math.max(2, Math.min(12, Number(game.snakeLength || 4)));
+
+    const body = [];
+    for (let i = 0; i < initLen; i += 1) {
+      const ci = (startCIdx - i + cols.length) % cols.length;
+      const h = grid.get(`${rows[startRIdx]}_${cols[ci]}`) || enabled[i % enabled.length];
+      if (h) body.push({ rIdx: startRIdx, cIdx: ci, hold: h });
+    }
+
+    const rand = mulberry32(seed);
+    const spawnFood = (occupiedIds) => {
+      const free = enabled.filter((h) => !occupiedIds.has(h.id));
+      const pick = free[Math.floor(rand() * free.length)] || enabled[0];
+      return {
+        rIdx: Math.max(0, rows.indexOf(pick.row)),
+        cIdx: Math.max(0, cols.indexOf(pick.col)),
+        hold: pick
+      };
+    };
+
+    const occupied = new Set(body.map((b) => b.hold.id));
+    const targetCnt = Math.max(1, Math.min(3, Number(game.targetCount || 1)));
+    const foods = [];
+    for (let i = 0; i < targetCnt; i += 1) {
+      const f = spawnFood(occupied);
+      foods.push(f);
+      occupied.add(f.hold.id);
+    }
+
+    const dir = game.direction === 'up' ? [1, 0] : game.direction === 'down' ? [-1, 0] : game.direction === 'left' ? [0, -1] : [0, 1];
+    this._snakeRuntime = {
+      rows,
+      cols,
+      grid,
+      body,
+      foods,
+      dir,
+      rand,
+      eaten: 0,
+      collided: false,
+      spawnFood
+    };
+  }
+
+  _stepSnake(game) {
+    const rt = this._snakeRuntime;
+    if (!rt || rt.collided || !rt.body.length) return;
+    const head = rt.body[0];
+    const target = rt.foods[0];
+
+    // Steer gently toward nearest food while keeping snake movement fluid
+    const candidates = [
+      rt.dir,
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ];
+
+    const wrap = game.boundaryRule !== 'wall_stop' && game.boundaryRule !== 'bounce';
+    let chosen = null;
+    let bestScore = Infinity;
+
+    for (const [dr, dc] of candidates) {
+      // Avoid 180 instant reversal
+      if (dr === -rt.dir[0] && dc === -rt.dir[1]) continue;
+      let nr = head.rIdx + dr;
+      let nc = head.cIdx + dc;
+      if (wrap) {
+        nr = (nr + rt.rows.length) % rt.rows.length;
+        nc = (nc + rt.cols.length) % rt.cols.length;
+      } else if (nr < 0 || nr >= rt.rows.length || nc < 0 || nc >= rt.cols.length) {
+        if (game.boundaryRule === 'bounce') {
+          nr = Math.max(0, Math.min(rt.rows.length - 1, nr));
+          nc = Math.max(0, Math.min(rt.cols.length - 1, nc));
+        } else {
+          continue;
+        }
+      }
+      const nextHold = rt.grid.get(`${rt.rows[nr]}_${rt.cols[nc]}`);
+      if (!nextHold) continue;
+      const hitsSelf = game.selfCollision !== false && rt.body.slice(0, -1).some((b) => b.hold.id === nextHold.id);
+      if (hitsSelf) continue;
+
+      const dist = target ? Math.abs(nr - target.rIdx) + Math.abs(nc - target.cIdx) : 0;
+      if (dist < bestScore) {
+        bestScore = dist;
+        chosen = { rIdx: nr, cIdx: nc, hold: nextHold, dir: [dr, dc] };
+      }
+    }
+
+    if (!chosen) {
+      rt.collided = true;
+      return;
+    }
+
+    rt.dir = chosen.dir;
+    rt.body.unshift({ rIdx: chosen.rIdx, cIdx: chosen.cIdx, hold: chosen.hold });
+
+    const foodIdx = rt.foods.findIndex((f) => f.hold.id === chosen.hold.id);
+    if (foodIdx >= 0) {
+      rt.eaten += 1;
+      const growth = game.growOnEat === false ? 0 : Math.max(0, Number(game.growthRate ?? 1));
+      if (growth === 0) rt.body.pop();
+      for (let g = 1; g < growth; g += 1) {
+        rt.body.push({ ...rt.body[rt.body.length - 1] });
+      }
+      const occ = new Set(rt.body.map((b) => b.hold.id));
+      rt.foods[foodIdx] = rt.spawnFood(occ);
+    } else {
+      rt.body.pop();
     }
   }
 
+  _computeSnakeFrame(game, layout, step) {
+    if (!this._snakeRuntime || step === 0) {
+      if (step > 0) this._initSnakeRuntime(game, layout, this.seed);
+    } else {
+      this._stepSnake(game);
+    }
+    const rt = this._snakeRuntime;
+    const cSnake = hexToRgb(game.snakeColor || '#22c55e');
+    const cHead = hexToRgb(game.headColor || '#a78bfa');
+    const cTarget = hexToRgb(game.targetColor || '#eab308');
+    const cErr = hexToRgb(game.collisionColor || '#ef4444');
+    const cOff = { r: 22, g: 22, b: 26 };
+
+    const bodyIndex = new Map();
+    rt.body.forEach((b, i) => {
+      if (!bodyIndex.has(b.hold.id)) bodyIndex.set(b.hold.id, i);
+    });
+    const foodIds = new Set(rt.foods.map((f) => f.hold.id));
+
+    const updates = [];
+    for (const h of layout.holds) {
+      if (!h.enabled) continue;
+      if (bodyIndex.has(h.id)) {
+        const idx = bodyIndex.get(h.id);
+        const isHead = idx === 0;
+        const bright = Math.max(35, Math.round(100 - (idx / Math.max(1, rt.body.length)) * 60));
+        updates.push({
+          led_address: h.ledAddress,
+          hold_id: h.id,
+          color: rt.collided ? cErr : isHead ? cHead : cSnake,
+          brightness: isHead ? 100 : bright
+        });
+      } else if (foodIds.has(h.id)) {
+        updates.push({
+          led_address: h.ledAddress,
+          hold_id: h.id,
+          color: cTarget,
+          brightness: step % 2 === 0 ? 100 : 70
+        });
+      } else {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cOff, brightness: 0 });
+      }
+    }
+
+    this.gameRoute = rt.body.map((b) => b.hold);
+    this.gameScore = rt.eaten * 10;
+    this.gameStatusLabel = rt.collided ? 'Collision!' : `Len ${rt.body.length} · Targets ${rt.eaten}`;
+    return updates;
+  }
+
+  // ---- ANIMATIONS & CLASSIC GAMES ----
   _computeAnimationFrame(anim, layout, step, totalSteps) {
     const holds = layout.holds.filter((h) => h.enabled);
     const targetSet = anim.targetHolds && anim.targetHolds.length ? new Set(anim.targetHolds) : null;
@@ -251,7 +701,6 @@ export class SharedPlaybackEngine {
     const rand = mulberry32(this.seed + step * 31);
 
     const updates = [];
-    // Dim non-targeted holds softly so target stands out
     if (targetSet) {
       for (const h of holds) {
         if (!targetSet.has(h.id)) {
@@ -332,7 +781,7 @@ export class SharedPlaybackEngine {
           break;
         }
         case 'sequential': {
-          const litCount = ((step % totalActive) + 1);
+          const litCount = (step % totalActive) + 1;
           const lit = pos < litCount;
           color = lit ? palette[pos % palette.length] : { r: 22, g: 22, b: 26 };
           brightness = lit ? baseBright : 0;
@@ -367,13 +816,13 @@ export class SharedPlaybackEngine {
     return updates;
   }
 
-  _buildGameRoute(game, layout, seed) {
+  _buildGameRoute(game, layout, seed, linkedRoute = null) {
     const enabledHolds = layout.holds.filter((h) => h.enabled);
     if (!enabledHolds.length) return [];
 
-    // Use selectedHolds if configured on the game, else pick deterministic seeded route bottom->top
-    if (game.selectedHolds && game.selectedHolds.length >= 2) {
-      const selSet = new Set(game.selectedHolds);
+    const sourceIds = game.selectedHolds?.length >= 2 ? game.selectedHolds : linkedRoute?.selectedHoldIds;
+    if (sourceIds && sourceIds.length >= 2) {
+      const selSet = new Set(sourceIds);
       return enabledHolds
         .filter((h) => selSet.has(h.id))
         .sort((a, b) => (a.row !== b.row ? a.row - b.row : a.col - b.col));

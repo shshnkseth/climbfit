@@ -11,16 +11,20 @@ import {
   HOLD_TYPES,
   LED_CHIPSETS,
   NAMED_PALETTES
-} from '../engine/constants.js?v=1';
+} from '../engine/constants.js?v=2';
+import {
+  PATTERN_CATALOG,
+  ROUTE_TEMPLATES
+} from '../engine/patterns.js?v=2';
 import {
   downloadTextFile,
   generateArduinoCode,
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from '../engine/exporters.js?v=1';
-import { hexToRgb, rgbToHex } from '../engine/protocol.js?v=1';
-import { ICONS } from './icons.js?v=1';
+} from '../engine/exporters.js?v=2';
+import { hexToRgb, rgbToHex } from '../engine/protocol.js?v=2';
+import { ICONS } from './icons.js?v=2';
 
 function rgbToHsv(r, g, b) {
   const rn = r / 255;
@@ -167,6 +171,24 @@ function renderSingleHoldInspector(hold, state) {
         <button type="button" class="btn btn--ghost btn--xs" id="insp-sel-same-type">Same Type</button>
       </div>
     </div>
+
+    ${
+      state.activeRoute
+        ? `
+          <div class="insp-section">
+            <div class="cfg-head">
+              <span class="cfg-title">Route: ${state.activeRoute.name}</span>
+            </div>
+            <div class="insp-actions-row">
+              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-add">+ Route</button>
+              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-start">Set Start</button>
+              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-finish">Set Finish</button>
+              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-rem">Remove</button>
+            </div>
+          </div>
+        `
+        : ''
+    }
   `;
 }
 
@@ -237,13 +259,197 @@ function renderMultiHoldInspector(holds, state) {
         <button type="button" class="btn btn--ghost btn--sm" id="insp-bulk-disable">Disable All</button>
       </div>
     </div>
+
+    ${
+      state.activeRoute
+        ? `
+          <div class="insp-section">
+            <div class="cfg-head">
+              <span class="cfg-title">Route: ${state.activeRoute.name}</span>
+            </div>
+            <div class="insp-actions-row">
+              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-add">+ Add (${holds.length})</button>
+              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-start">Set Start</button>
+              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-finish">Set Finish</button>
+              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-rem">Remove</button>
+            </div>
+          </div>
+        `
+        : ''
+    }
   `;
 }
 
 function renderSectionInspector(state, validationReport, transport, playback) {
   const sec = state.activeStudioSection;
-  const { activeLayout, activeAnimation, activeGame, activeAgent, hardware } = state;
+  const { activeLayout, activeRoute, activeAnimation, activeGame, activeAgent, hardware } = state;
   const stats = validationReport.stats;
+
+  if (sec === 'route_editor') {
+    const r = activeRoute;
+    return `
+      <div class="insp-header">
+        <div>
+          <div class="insp-title">Route Editor</div>
+          <div class="insp-sub">${r ? `${r.selectedHoldIds.length} holds · ${r.difficulty}` : 'No route'}</div>
+        </div>
+        <button type="button" class="btn btn--ghost btn--xs" id="rt-new-btn">+ New</button>
+      </div>
+
+      ${
+        r
+          ? `
+            <div class="insp-section">
+              <div class="field">
+                <label for="rt-select">Active Route</label>
+                <select id="rt-select" class="select">
+                  ${state.routes.map((rt) => `<option value="${rt.id}" ${rt.id === r.id ? 'selected' : ''}>${rt.name} (${rt.selectedHoldIds.length})</option>`).join('')}
+                </select>
+              </div>
+              <div class="field-grid-2">
+                <div class="field">
+                  <label for="rt-name">Route Name</label>
+                  <input id="rt-name" type="text" class="input" value="${r.name}" />
+                </div>
+                <div class="field">
+                  <label for="rt-diff">Difficulty</label>
+                  <select id="rt-diff" class="select">
+                    ${['Easy', 'Medium', 'Hard', 'Pro'].map((d) => `<option value="${d}" ${r.difficulty === d ? 'selected' : ''}>${d}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="field-grid-3">
+                <div class="field"><label>Route</label><input id="rt-c-main" type="color" class="qa-color-input" style="width:100%;" value="${r.color}" /></div>
+                <div class="field"><label>Start</label><input id="rt-c-start" type="color" class="qa-color-input" style="width:100%;" value="${r.startColor || '#22c55e'}" /></div>
+                <div class="field"><label>Finish</label><input id="rt-c-finish" type="color" class="qa-color-input" style="width:100%;" value="${r.finishColor || '#ef4444'}" /></div>
+              </div>
+            </div>
+
+            <div class="insp-section">
+              <div class="cfg-head">
+                <span class="cfg-title">Hold Selection (${state.selectedHoldIds.length})</span>
+                <span class="cfg-value mono">S:${r.startHoldIds.length} · F:${r.finishHoldIds.length}</span>
+              </div>
+              <div class="field-grid-2">
+                <button type="button" id="rt-add-sel" class="btn btn--primary btn--xs" ${state.selectedHoldIds.length ? '' : 'disabled'}>+ Add Sel</button>
+                <button type="button" id="rt-rem-sel" class="btn btn--ghost btn--xs" ${state.selectedHoldIds.length ? '' : 'disabled'}>Remove Sel</button>
+                <button type="button" id="rt-set-start" class="btn btn--ghost btn--xs" ${state.selectedHoldIds.length ? '' : 'disabled'}>Mark Start</button>
+                <button type="button" id="rt-set-finish" class="btn btn--ghost btn--xs" ${state.selectedHoldIds.length ? '' : 'disabled'}>Mark Finish</button>
+              </div>
+              <div class="insp-actions-row">
+                <button type="button" id="rt-clear" class="btn btn--ghost btn--xs">Clear Holds</button>
+                <button type="button" id="rt-open-lib" class="btn btn--ghost btn--xs">Open Library</button>
+              </div>
+              <div class="insp-sub">Tip: Choose <b>Brush</b> in top bar to paint holds in one drag, or long-press a hold.</div>
+            </div>
+
+            <div class="insp-section">
+              <button type="button" id="rt-preview-btn" class="btn btn--primary btn--sm" style="width:100%;justify-content:center;">
+                ${ICONS.bulb()} Preview Route LEDs
+              </button>
+              <div class="field-grid-2">
+                <button type="button" id="rt-dup" class="btn btn--ghost btn--xs">Duplicate</button>
+                <button type="button" id="rt-del" class="btn btn--ghost btn--xs" ${state.routes.length > 1 ? '' : 'disabled'}>Delete</button>
+              </div>
+            </div>
+          `
+          : `<div class="insp-section"><button type="button" id="rt-new-empty" class="btn btn--primary btn--sm">Create First Route</button></div>`
+      }
+    `;
+  }
+
+  if (sec === 'route_library') {
+    const cat = state.patternCategory || 'alphabets';
+    const pats = PATTERN_CATALOG.filter((p) => p.category === cat);
+    const activePat = PATTERN_CATALOG.find((p) => p.id === state.activePatternId) || null;
+    return `
+      <div class="insp-header">
+        <div>
+          <div class="insp-title">Route Library</div>
+          <div class="insp-sub">My Routes · Patterns · Templates</div>
+        </div>
+        <button type="button" class="btn btn--ghost btn--xs" id="lib-new-route">+ Route</button>
+      </div>
+
+      <div class="insp-section">
+        <div class="cfg-head">
+          <span class="cfg-title">My Routes</span>
+          <span class="cfg-value mono">${state.routes.length}</span>
+        </div>
+        <div class="lib-list">
+          ${state.routes
+            .map(
+              (rt) => `
+                <div class="lib-row ${rt.id === state.activeRouteId ? 'is-active' : ''}">
+                  <span class="swatch-dot" style="background:${rt.color};width:12px;height:12px;"></span>
+                  <div class="lib-row__meta">
+                    <div class="lib-row__title">${rt.name}</div>
+                    <div class="lib-row__sub mono">${rt.selectedHoldIds.length} holds · ${rt.difficulty}</div>
+                  </div>
+                  <button type="button" class="btn btn--ghost btn--xs" data-lib-edit-route="${rt.id}">Edit</button>
+                  <button type="button" class="btn btn--ghost btn--xs" data-lib-prev-route="${rt.id}" title="Preview">${ICONS.play()}</button>
+                </div>
+              `
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="cfg-head"><span class="cfg-title">Preloaded Patterns</span></div>
+        <div class="unit-switch" style="width:100%;justify-content:space-between;">
+          ${[
+            ['alphabets', 'A–Z'],
+            ['numbers', '0–9'],
+            ['shapes', 'Shapes'],
+            ['symbols', 'Symbols']
+          ]
+            .map(([id, lbl]) => `<button type="button" class="unit-btn ${cat === id ? 'is-active' : ''}" data-pat-cat="${id}">${lbl}</button>`)
+            .join('')}
+        </div>
+        <div class="pattern-grid ${cat === 'alphabets' || cat === 'numbers' ? 'pattern-grid--dense' : ''}">
+          ${pats
+            .map(
+              (p) => `
+                <button type="button" class="btn btn--ghost btn--xs pattern-chip ${state.activePatternId === p.id ? 'is-toggled' : ''}" data-pat-id="${p.id}" title="${p.label}">
+                  ${p.name}
+                </button>
+              `
+            )
+            .join('')}
+        </div>
+        ${
+          activePat
+            ? `
+              <div class="insp-actions-row">
+                <button type="button" id="pat-save-route" class="btn btn--primary btn--xs" style="flex:1;justify-content:center;">
+                  Save "${activePat.name}" as Route
+                </button>
+              </div>
+            `
+            : `<div class="insp-sub">Select any letter, number, shape, or symbol to light it on wall holds.</div>`
+        }
+      </div>
+
+      <div class="insp-section">
+        <div class="cfg-head"><span class="cfg-title">Route Templates</span></div>
+        <div class="lib-list">
+          ${ROUTE_TEMPLATES.map(
+            (tpl) => `
+              <div class="lib-row">
+                <span class="swatch-dot" style="background:${tpl.color};width:12px;height:12px;"></span>
+                <div class="lib-row__meta">
+                  <div class="lib-row__title">${tpl.name}</div>
+                  <div class="lib-row__sub">${tpl.difficulty} · ${tpl.description}</div>
+                </div>
+                <button type="button" class="btn btn--ghost btn--xs" data-tpl-open="${tpl.id}">Use</button>
+              </div>
+            `
+          ).join('')}
+        </div>
+      </div>
+    `;
+  }
 
   if (sec === 'lighting') {
     const rgb = hexToRgb(state.activeColor);
@@ -424,11 +630,17 @@ function renderSectionInspector(state, validationReport, transport, playback) {
     const isAgent = sec === 'agents';
     const g = activeGame;
     const ag = activeAgent;
+    const gType = g.gameType || (g.id === 'game_lava' ? 'lava' : g.id === 'game_memory_trail' ? 'memory_trail' : g.id === 'game_snake' ? 'snake' : 'classic');
+    const playSt = playback.getState();
+    const isThisPlaying = playSt.status === 'playing' && playSt.targetId === g.id;
+    const isThisPaused = playSt.status === 'paused' && playSt.targetId === g.id;
+    const isStaged = Boolean(state.stagedGame && state.stagedGame.id === g.id);
+
     return `
       <div class="insp-header">
         <div>
           <div class="insp-title">${isAgent ? ag.name : g.name}</div>
-          <div class="insp-sub">${isAgent ? `${ag.category} Agent` : `${g.category} · ${g.difficulty}`}</div>
+          <div class="insp-sub">${isAgent ? `${ag.category} Agent` : `${g.isPreloaded ? 'Preloaded' : isStaged ? 'AI Preview (Unsaved)' : 'My Games'} · ${g.difficulty}`}</div>
         </div>
         <button type="button" class="btn btn--ghost btn--xs" id="game-new-btn">+ New</button>
       </div>
@@ -452,8 +664,29 @@ function renderSectionInspector(state, validationReport, transport, playback) {
             </div>
           `
           : `
+            ${
+              isStaged
+                ? `
+                  <div class="insp-section" style="background:var(--accent-tint);padding:8px;border-radius:6px;border:1px solid var(--accent);">
+                    <div class="cfg-head"><span class="cfg-title" style="color:var(--accent-soft);">AI Preview Ready</span></div>
+                    <div class="field-grid-2">
+                      <button type="button" id="gm-save-staged" class="btn btn--primary btn--xs">Save to My Games</button>
+                      <button type="button" id="gm-discard-staged" class="btn btn--ghost btn--xs">Discard</button>
+                    </div>
+                  </div>
+                `
+                : ''
+            }
+
             <div class="insp-section">
+              <div class="field">
+                <label for="gm-select">Selected Game</label>
+                <select id="gm-select" class="select">
+                  ${state.games.map((gm) => `<option value="${gm.id}" ${gm.id === g.id ? 'selected' : ''}>${gm.isPreloaded ? '[Preset] ' : ''}${gm.name}</option>`).join('')}
+                </select>
+              </div>
               <div class="insp-sub">${g.description}</div>
+
               <div class="field-grid-2">
                 <div class="field">
                   <label for="gm-diff">Difficulty</label>
@@ -462,22 +695,143 @@ function renderSectionInspector(state, validationReport, transport, playback) {
                   </select>
                 </div>
                 <div class="field">
-                  <label for="gm-step">Step Timing (ms)</label>
-                  <input id="gm-step" type="number" class="input input--mono" min="200" max="5000" step="50" value="${g.stepMs}" />
+                  <label for="gm-linked-route">Route Link</label>
+                  <select id="gm-linked-route" class="select">
+                    <option value="">Auto Wall Grid</option>
+                    ${state.routes.map((rt) => `<option value="${rt.id}" ${g.linkedRouteId === rt.id ? 'selected' : ''}>${rt.name}</option>`).join('')}
+                  </select>
                 </div>
               </div>
-              <div class="field-grid-3">
-                <div class="field"><label>Start</label><input id="gm-c-start" type="color" class="qa-color-input" style="width:100%;" value="${g.startColor}" /></div>
-                <div class="field"><label>Active</label><input id="gm-c-active" type="color" class="qa-color-input" style="width:100%;" value="${g.activeColor}" /></div>
-                <div class="field"><label>Finish</label><input id="gm-c-finish" type="color" class="qa-color-input" style="width:100%;" value="${g.finishColor}" /></div>
+            </div>
+
+            ${
+              gType === 'lava'
+                ? `
+                  <div class="insp-section">
+                    <div class="cfg-head"><span class="cfg-title">Lava Settings</span><span class="cfg-value mono">${g.safePercent ?? 45}% safe</span></div>
+                    <div class="field">
+                      <label for="gm-lava-pct">Safe Holds (${g.safePercent ?? 45}%)</label>
+                      <input id="gm-lava-pct" type="range" class="range-slider" min="15" max="80" step="5" value="${g.safePercent ?? 45}" />
+                    </div>
+                    <div class="field-grid-2">
+                      <div class="field">
+                        <label for="gm-lava-start">Start Area</label>
+                        <select id="gm-lava-start" class="select">
+                          <option value="bottom" ${g.startArea !== 'left' ? 'selected' : ''}>Bottom Row</option>
+                          <option value="left" ${g.startArea === 'left' ? 'selected' : ''}>Left Edge</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="gm-lava-finish">Finish Area</label>
+                        <select id="gm-lava-finish" class="select">
+                          <option value="top" ${g.finishArea !== 'right' ? 'selected' : ''}>Top Row</option>
+                          <option value="right" ${g.finishArea === 'right' ? 'selected' : ''}>Right Edge</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="field-grid-2">
+                      <div class="field"><label>Safe Color</label><input id="gm-c-safe" type="color" class="qa-color-input" style="width:100%;" value="${g.safeColor || '#22c55e'}" /></div>
+                      <div class="field"><label>Lava Color</label><input id="gm-c-lava" type="color" class="qa-color-input" style="width:100%;" value="${g.lavaColor || '#ef4444'}" /></div>
+                    </div>
+                    <div class="field-grid-2">
+                      <div class="field"><label>Start Color</label><input id="gm-c-start" type="color" class="qa-color-input" style="width:100%;" value="${g.startColor || '#38bdf8'}" /></div>
+                      <div class="field"><label>Finish Color</label><input id="gm-c-finish" type="color" class="qa-color-input" style="width:100%;" value="${g.finishColor || '#facc15'}" /></div>
+                    </div>
+                    <label class="switch-row ${g.dynamicLava ? 'is-active' : ''}">
+                      <span class="switch-row__label">Moving Lava</span>
+                      <span class="toggle-wrap"><input id="gm-lava-dyn" class="toggle-input" type="checkbox" ${g.dynamicLava ? 'checked' : ''} /><span class="toggle-track"></span></span>
+                    </label>
+                  </div>
+                `
+                : gType === 'memory_trail'
+                  ? `
+                    <div class="insp-section">
+                      <div class="cfg-head"><span class="cfg-title">Memory Trail Settings</span></div>
+                      <div class="field-grid-2">
+                        <div class="field"><label for="gm-mem-len">Sequence Length</label><input id="gm-mem-len" type="number" class="input input--mono" min="2" max="20" value="${g.sequenceLength || 6}" /></div>
+                        <div class="field"><label for="gm-mem-rounds">Rounds</label><input id="gm-mem-rounds" type="number" class="input input--mono" min="1" max="10" value="${g.rounds || 3}" /></div>
+                      </div>
+                      <div class="field-grid-2">
+                        <div class="field"><label for="gm-step">Flash Speed (ms)</label><input id="gm-step" type="number" class="input input--mono" min="200" max="3000" step="50" value="${g.stepMs || 650}" /></div>
+                        <div class="field"><label for="gm-mem-delay">Hold Delay (ms)</label><input id="gm-mem-delay" type="number" class="input input--mono" min="100" max="2000" step="50" value="${g.delayBetweenHoldsMs || 350}" /></div>
+                      </div>
+                      <div class="field-grid-3">
+                        <div class="field"><label>Highlight</label><input id="gm-c-hi" type="color" class="qa-color-input" style="width:100%;" value="${g.highlightColor || '#a78bfa'}" /></div>
+                        <div class="field"><label>Success</label><input id="gm-c-succ" type="color" class="qa-color-input" style="width:100%;" value="${g.successColor || '#22c55e'}" /></div>
+                        <div class="field"><label>Error</label><input id="gm-c-err" type="color" class="qa-color-input" style="width:100%;" value="${g.errorColor || '#ef4444'}" /></div>
+                      </div>
+                    </div>
+                  `
+                  : gType === 'snake'
+                    ? `
+                      <div class="insp-section">
+                        <div class="cfg-head"><span class="cfg-title">Snake Settings</span></div>
+                        <div class="field-grid-2">
+                          <div class="field"><label for="gm-sn-len">Snake Length</label><input id="gm-sn-len" type="number" class="input input--mono" min="2" max="12" value="${g.snakeLength || 4}" /></div>
+                          <div class="field"><label for="gm-step">Step Speed (ms)</label><input id="gm-step" type="number" class="input input--mono" min="100" max="1500" step="20" value="${g.stepMs || 320}" /></div>
+                        </div>
+                        <div class="field-grid-2">
+                          <div class="field">
+                            <label for="gm-sn-dir">Start Direction</label>
+                            <select id="gm-sn-dir" class="select">
+                              ${['right', 'left', 'up', 'down'].map((d) => `<option value="${d}" ${(g.direction || 'right') === d ? 'selected' : ''}>${d}</option>`).join('')}
+                            </select>
+                          </div>
+                          <div class="field">
+                            <label for="gm-sn-bound">Boundaries</label>
+                            <select id="gm-sn-bound" class="select">
+                              <option value="wrap" ${(g.boundaryRule || 'wrap') === 'wrap' ? 'selected' : ''}>Wrap Edges</option>
+                              <option value="bounce" ${g.boundaryRule === 'bounce' ? 'selected' : ''}>Bounce</option>
+                              <option value="wall_stop" ${g.boundaryRule === 'wall_stop' ? 'selected' : ''}>Stop on Edge</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="field-grid-2">
+                          <div class="field"><label for="gm-sn-grow">Growth / Target</label><input id="gm-sn-grow" type="number" class="input input--mono" min="0" max="3" value="${g.growthRate ?? 1}" /></div>
+                          <div class="field"><label for="gm-sn-targets">Targets</label><input id="gm-sn-targets" type="number" class="input input--mono" min="1" max="3" value="${g.targetCount || 1}" /></div>
+                        </div>
+                        <div class="field-grid-3">
+                          <div class="field"><label>Snake</label><input id="gm-c-snake" type="color" class="qa-color-input" style="width:100%;" value="${g.snakeColor || '#22c55e'}" /></div>
+                          <div class="field"><label>Head</label><input id="gm-c-head" type="color" class="qa-color-input" style="width:100%;" value="${g.headColor || '#a78bfa'}" /></div>
+                          <div class="field"><label>Target</label><input id="gm-c-target" type="color" class="qa-color-input" style="width:100%;" value="${g.targetColor || '#eab308'}" /></div>
+                        </div>
+                        <label class="switch-row ${g.selfCollision !== false ? 'is-active' : ''}">
+                          <span class="switch-row__label">Self Collision</span>
+                          <span class="toggle-wrap"><input id="gm-sn-self" class="toggle-input" type="checkbox" ${g.selfCollision !== false ? 'checked' : ''} /><span class="toggle-track"></span></span>
+                        </label>
+                      </div>
+                    `
+                    : `
+                      <div class="insp-section">
+                        <div class="field"><label for="gm-step">Step Timing (ms)</label><input id="gm-step" type="number" class="input input--mono" min="200" max="5000" step="50" value="${g.stepMs}" /></div>
+                        <div class="field-grid-3">
+                          <div class="field"><label>Start</label><input id="gm-c-start" type="color" class="qa-color-input" style="width:100%;" value="${g.startColor}" /></div>
+                          <div class="field"><label>Active</label><input id="gm-c-active" type="color" class="qa-color-input" style="width:100%;" value="${g.activeColor}" /></div>
+                          <div class="field"><label>Finish</label><input id="gm-c-finish" type="color" class="qa-color-input" style="width:100%;" value="${g.finishColor}" /></div>
+                        </div>
+                        <div class="field"><label for="gm-rules">Rules</label><input id="gm-rules" type="text" class="input" value="${g.rules}" /></div>
+                      </div>
+                    `
+            }
+
+            <div class="insp-section">
+              <div class="cfg-head">
+                <span class="cfg-title">Simulation</span>
+                <span class="cfg-value mono">${playSt.gameStatusLabel || g.rules?.slice(0, 26) || 'Ready'}</span>
               </div>
-              <div class="field"><label for="gm-rules">Rules</label><input id="gm-rules" type="text" class="input" value="${g.rules}" /></div>
               <div class="field-grid-2">
-                <button type="button" class="btn btn--ghost btn--xs" id="gm-bind-holds" ${state.selectedHoldIds.length ? '' : 'disabled'}>Bind Sel (${state.selectedHoldIds.length})</button>
-                <button type="button" class="btn btn--ghost btn--xs" id="gm-clear-holds">Auto Seeded</button>
+                <button type="button" id="game-run-btn" class="btn btn--primary btn--sm" style="justify-content:center;">
+                  ${isThisPlaying ? ICONS.pause() : ICONS.play()} ${isThisPlaying ? 'Pause' : isThisPaused ? 'Resume' : 'Play'}
+                </button>
+                <button type="button" id="game-restart-btn" class="btn btn--ghost btn--sm" style="justify-content:center;">
+                  ${ICONS.restart()} Restart
+                </button>
               </div>
-              <div class="insp-sub mono">Assigned holds: ${g.selectedHolds?.length ? `${g.selectedHolds.length} custom` : 'Auto bottom→top route'}</div>
-              <button type="button" id="game-run-btn" class="btn btn--primary btn--sm" style="width:100%;justify-content:center;">${ICONS.play()} Simulate Game</button>
+              <div class="field-grid-3">
+                <button type="button" id="gm-dup" class="btn btn--ghost btn--xs">Duplicate</button>
+                <button type="button" id="gm-rename" class="btn btn--ghost btn--xs">Rename</button>
+                <button type="button" id="gm-delete" class="btn btn--ghost btn--xs" ${g.isPreloaded && !isStaged ? 'disabled' : ''}>Delete</button>
+              </div>
             </div>
           `
       }
@@ -704,6 +1058,10 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
     container.querySelectorAll('[data-quick-color]').forEach((b) => {
       b.addEventListener('click', () => actions.updateSelectedHolds({ color: b.dataset.quickColor }));
     });
+    container.querySelector('#insp-rt-add')?.addEventListener('click', () => actions.addHoldsToRoute([h.id], 'route'));
+    container.querySelector('#insp-rt-start')?.addEventListener('click', () => actions.addHoldsToRoute([h.id], 'start'));
+    container.querySelector('#insp-rt-finish')?.addEventListener('click', () => actions.addHoldsToRoute([h.id], 'finish'));
+    container.querySelector('#insp-rt-rem')?.addEventListener('click', () => actions.removeHoldsFromRoute([h.id]));
   } else if (selectedHolds.length > 1) {
     const bulkColor = container.querySelector('#insp-bulk-color');
     container.querySelector('#insp-apply-bulk-color')?.addEventListener('click', () => actions.updateSelectedHolds({ color: bulkColor.value }));
@@ -724,7 +1082,76 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
     });
     container.querySelector('#insp-bulk-enable')?.addEventListener('click', () => actions.updateSelectedHolds({ enabled: true }));
     container.querySelector('#insp-bulk-disable')?.addEventListener('click', () => actions.updateSelectedHolds({ enabled: false }));
+    const ids = selectedHolds.map((x) => x.id);
+    container.querySelector('#insp-rt-add')?.addEventListener('click', () => actions.addHoldsToRoute(ids, 'route'));
+    container.querySelector('#insp-rt-start')?.addEventListener('click', () => actions.addHoldsToRoute(ids, 'start'));
+    container.querySelector('#insp-rt-finish')?.addEventListener('click', () => actions.addHoldsToRoute(ids, 'finish'));
+    container.querySelector('#insp-rt-rem')?.addEventListener('click', () => actions.removeHoldsFromRoute(ids));
   }
+
+  // Route Editor bindings
+  container.querySelector('#rt-new-btn')?.addEventListener('click', () => actions.createRoute({}));
+  container.querySelector('#rt-new-empty')?.addEventListener('click', () => actions.createRoute({}));
+  container.querySelector('#rt-select')?.addEventListener('change', (e) => actions.selectExplorerItem('route', e.target.value));
+  container.querySelector('#rt-name')?.addEventListener('change', (e) => actions.updateActiveRoute({ name: e.target.value }));
+  container.querySelector('#rt-diff')?.addEventListener('change', (e) => actions.updateActiveRoute({ difficulty: e.target.value }));
+  container.querySelector('#rt-c-main')?.addEventListener('change', (e) => actions.updateActiveRoute({ color: e.target.value }));
+  container.querySelector('#rt-c-start')?.addEventListener('change', (e) => actions.updateActiveRoute({ startColor: e.target.value }));
+  container.querySelector('#rt-c-finish')?.addEventListener('change', (e) => actions.updateActiveRoute({ finishColor: e.target.value }));
+  container.querySelector('#rt-add-sel')?.addEventListener('click', () => actions.addHoldsToRoute(state.selectedHoldIds, 'route'));
+  container.querySelector('#rt-rem-sel')?.addEventListener('click', () => actions.removeHoldsFromRoute(state.selectedHoldIds));
+  container.querySelector('#rt-set-start')?.addEventListener('click', () => actions.addHoldsToRoute(state.selectedHoldIds, 'start'));
+  container.querySelector('#rt-set-finish')?.addEventListener('click', () => actions.addHoldsToRoute(state.selectedHoldIds, 'finish'));
+  container.querySelector('#rt-clear')?.addEventListener('click', () => actions.clearActiveRoute());
+  container.querySelector('#rt-open-lib')?.addEventListener('click', () => actions.selectExplorerItem('studio', 'route_library'));
+  container.querySelector('#rt-dup')?.addEventListener('click', () => actions.duplicateRoute(state.activeRouteId));
+  container.querySelector('#rt-del')?.addEventListener('click', () => actions.deleteExplorerItem('route', state.activeRouteId));
+  container.querySelector('#rt-preview-btn')?.addEventListener('click', () => {
+    if (state.activeRoute) playback.previewRoute(state.activeRoute, state.activeLayout);
+  });
+
+  // Route Library bindings
+  container.querySelector('#lib-new-route')?.addEventListener('click', () => actions.createRoute({}));
+  container.querySelectorAll('[data-lib-edit-route]').forEach((b) => {
+    b.addEventListener('click', () => actions.selectExplorerItem('route', b.dataset.libEditRoute));
+  });
+  container.querySelectorAll('[data-lib-prev-route]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const rt = state.routes.find((r) => r.id === b.dataset.libPrevRoute);
+      if (rt) {
+        actions.selectExplorerItem('route', rt.id);
+        playback.previewRoute(rt, state.activeLayout);
+      }
+    });
+  });
+  container.querySelectorAll('[data-pat-cat]').forEach((b) => {
+    b.addEventListener('click', () => actions.setPatternCategory(b.dataset.patCat));
+  });
+  container.querySelectorAll('[data-pat-id]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const pat = PATTERN_CATALOG.find((p) => p.id === b.dataset.patId);
+      if (pat) {
+        const ids = actions.applyPatternPreview(pat);
+        playback.previewRoute(
+          { id: pat.id, selectedHoldIds: ids, startHoldIds: [], finishHoldIds: [], color: pat.color },
+          state.activeLayout
+        );
+      }
+    });
+  });
+  container.querySelector('#pat-save-route')?.addEventListener('click', () => {
+    const pat = PATTERN_CATALOG.find((p) => p.id === state.activePatternId);
+    if (pat) actions.savePatternAsRoute(pat);
+  });
+  container.querySelectorAll('[data-tpl-open]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const tpl = ROUTE_TEMPLATES.find((t) => t.id === b.dataset.tplOpen);
+      if (tpl) {
+        const rt = actions.openRouteTemplate(tpl);
+        if (rt) playback.previewRoute(rt, state.activeLayout);
+      }
+    });
+  });
 
   // Lighting Studio bindings
   const lsApply = (hex) => {
@@ -797,7 +1224,10 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   });
 
   // Agent & Game bindings
-  container.querySelector('#game-new-btn')?.addEventListener('click', () => actions.addGame({}));
+  container.querySelector('#game-new-btn')?.addEventListener('click', () => actions.addGame({ gameType: 'lava' }));
+  container.querySelector('#gm-select')?.addEventListener('change', (e) => actions.selectExplorerItem('game', e.target.value));
+  container.querySelector('#gm-save-staged')?.addEventListener('click', () => actions.saveStagedGame());
+  container.querySelector('#gm-discard-staged')?.addEventListener('click', () => actions.discardStagedGame());
   container.querySelector('#ag-interval')?.addEventListener('change', (e) =>
     actions.updateAgent(state.activeAgent.id, { intervalMs: Number(e.target.value) })
   );
@@ -806,6 +1236,9 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   );
   container.querySelector('#ag-game')?.addEventListener('change', (e) => actions.selectExplorerItem('game', e.target.value));
   container.querySelector('#gm-diff')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { difficulty: e.target.value }));
+  container.querySelector('#gm-linked-route')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { linkedRouteId: e.target.value || null })
+  );
   container.querySelector('#gm-step')?.addEventListener('change', (e) =>
     actions.updateGame(state.activeGame.id, { stepMs: Number(e.target.value) })
   );
@@ -819,12 +1252,99 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
     actions.updateGame(state.activeGame.id, { finishColor: e.target.value })
   );
   container.querySelector('#gm-rules')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { rules: e.target.value }));
-  container.querySelector('#gm-bind-holds')?.addEventListener('click', () =>
-    actions.updateGame(state.activeGame.id, { selectedHolds: [...state.selectedHoldIds] })
+
+  // Lava contextual bindings
+  container.querySelector('#gm-lava-pct')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { safePercent: Number(e.target.value) })
   );
-  container.querySelector('#gm-clear-holds')?.addEventListener('click', () => actions.updateGame(state.activeGame.id, { selectedHolds: [] }));
+  container.querySelector('#gm-lava-start')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { startArea: e.target.value })
+  );
+  container.querySelector('#gm-lava-finish')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { finishArea: e.target.value })
+  );
+  container.querySelector('#gm-c-safe')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { safeColor: e.target.value })
+  );
+  container.querySelector('#gm-c-lava')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { lavaColor: e.target.value })
+  );
+  container.querySelector('#gm-lava-dyn')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { dynamicLava: e.target.checked })
+  );
+
+  // Memory Trail contextual bindings
+  container.querySelector('#gm-mem-len')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { sequenceLength: Number(e.target.value) })
+  );
+  container.querySelector('#gm-mem-rounds')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { rounds: Number(e.target.value) })
+  );
+  container.querySelector('#gm-mem-delay')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { delayBetweenHoldsMs: Number(e.target.value) })
+  );
+  container.querySelector('#gm-c-hi')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { highlightColor: e.target.value })
+  );
+  container.querySelector('#gm-c-succ')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { successColor: e.target.value })
+  );
+  container.querySelector('#gm-c-err')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { errorColor: e.target.value })
+  );
+
+  // Snake contextual bindings
+  container.querySelector('#gm-sn-len')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { snakeLength: Number(e.target.value) })
+  );
+  container.querySelector('#gm-sn-dir')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { direction: e.target.value })
+  );
+  container.querySelector('#gm-sn-bound')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { boundaryRule: e.target.value })
+  );
+  container.querySelector('#gm-sn-grow')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { growthRate: Number(e.target.value), growOnEat: Number(e.target.value) > 0 })
+  );
+  container.querySelector('#gm-sn-targets')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { targetCount: Number(e.target.value) })
+  );
+  container.querySelector('#gm-c-snake')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { snakeColor: e.target.value })
+  );
+  container.querySelector('#gm-c-head')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { headColor: e.target.value })
+  );
+  container.querySelector('#gm-c-target')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { targetColor: e.target.value })
+  );
+  container.querySelector('#gm-sn-self')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { selfCollision: e.target.checked })
+  );
+
   container.querySelector('#game-run-btn')?.addEventListener('click', () => {
-    playback.startGame(state.activeGame, state.activeLayout, { seed: state.activeAgent?.seed || 1042 });
+    const playSt = playback.getState();
+    if (playSt.status === 'playing' && playSt.targetId === state.activeGame.id) {
+      playback.pause();
+    } else if (playSt.status === 'paused' && playSt.targetId === state.activeGame.id) {
+      playback.resume();
+    } else {
+      const linkedRoute = state.routes.find((r) => r.id === state.activeGame.linkedRouteId) || null;
+      playback.startGame(state.activeGame, state.activeLayout, { seed: state.activeAgent?.seed || 1042, linkedRoute });
+    }
+  });
+  container.querySelector('#game-restart-btn')?.addEventListener('click', () => {
+    const linkedRoute = state.routes.find((r) => r.id === state.activeGame.linkedRouteId) || null;
+    playback.startGame(state.activeGame, state.activeLayout, { seed: state.activeAgent?.seed || 1042, linkedRoute });
+  });
+  container.querySelector('#gm-dup')?.addEventListener('click', () => actions.duplicateGame(state.activeGame.id));
+  container.querySelector('#gm-rename')?.addEventListener('click', () => {
+    const nextName = window.prompt('Rename game:', state.activeGame.name);
+    if (nextName) actions.renameExplorerItem('game', state.activeGame.id, nextName);
+  });
+  container.querySelector('#gm-delete')?.addEventListener('click', () => {
+    if (state.stagedGame && state.stagedGame.id === state.activeGame.id) actions.discardStagedGame();
+    else actions.deleteExplorerItem('game', state.activeGame.id);
   });
 
   // Wall layouts

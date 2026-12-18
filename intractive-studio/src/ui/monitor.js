@@ -3,8 +3,8 @@
  * Views: Command Log | Telemetry Log | LED State Monitor | Controller Status | Error Log | Fault Injection | Replay & Perf
  */
 
-import { createProtocolCommand, rgbToHex } from '../engine/protocol.js?v=1';
-import { downloadTextFile } from '../engine/exporters.js?v=1';
+import { createProtocolCommand, rgbToHex } from '../engine/protocol.js?v=2';
+import { downloadTextFile } from '../engine/exporters.js?v=2';
 
 const MONITOR_TABS = [
   { id: 'commands', label: 'Commands (TX)' },

@@ -34,7 +34,12 @@ export const ICONS = {
   zoomOut: () => ico('<circle cx="9" cy="9" r="5.5"/><line x1="13" y1="13" x2="17" y2="17"/><line x1="6.5" y1="9" x2="11.5" y2="9"/>', 14),
   fit: () => ico('<polyline points="3 7 3 3 7 3"/><polyline points="13 3 17 3 17 7"/><polyline points="17 13 17 17 13 17"/><polyline points="7 17 3 17 3 13"/>', 14),
   terminal: () => ico('<rect x="2.5" y="3.5" width="15" height="13"/><polyline points="6 8 9 10.5 6 13"/><line x1="10.5" y1="13" x2="14" y2="13"/>', 14),
-  sidebar: () => ico('<rect x="2.5" y="3" width="15" height="14"/><line x1="7.5" y1="3" x2="7.5" y2="17"/>', 14)
+  sidebar: () => ico('<rect x="2.5" y="3" width="15" height="14"/><line x1="7.5" y1="3" x2="7.5" y2="17"/>', 14),
+  route: () => ico('<circle cx="5.5" cy="15" r="2"/><circle cx="10" cy="10" r="2"/><circle cx="14.5" cy="5" r="2"/><line x1="7" y1="13.5" x2="8.5" y2="11.5"/><line x1="11.5" y1="8.5" x2="13" y2="6.5"/>', 14),
+  library: () => ico('<rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/>', 14),
+  brush: () => ico('<path d="M14.5 3.5l2 2-7.5 7.5-2.5.5.5-2.5 7.5-7.5z"/><path d="M4 16.5c1.5 0 2.5-.8 2.5-2"/>', 14),
+  restart: () => ico('<path d="M4 10a6 6 0 1 1 1.8 4.3"/><polyline points="4 6 4 10 8 10"/>', 13),
+  send: () => ico('<line x1="3" y1="10" x2="16" y2="10"/><polyline points="11 5 16 10 11 15"/>', 13)
 };
 
 /**
