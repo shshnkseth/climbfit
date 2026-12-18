@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>intractive-studio — ClimbFit</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='6.2' cy='3.8' r='2.9' fill='%23f01e74'/%3E%3Ccircle cx='13.4' cy='3.8' r='2.9' fill='%239d3eff'/%3E%3Ccircle cx='6.2' cy='10' r='2.9' fill='%23ebd11a'/%3E%3Ccircle cx='13.4' cy='10' r='2.9' fill='%230de084'/%3E%3Ccircle cx='6.2' cy='16.2' r='2.9' fill='%231187f5'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Geist+Pixel&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css?v=1" />
+</head>
+<body>
+  <div id="studio-app" class="app-shell">
+    <!-- Top Header matching Purple-Print -->
+    <header class="top-bar">
+      <div class="top-bar__brand">
+        <button id="btn-toggle-left" type="button" class="btn btn--header btn--xs" title="Collapse/expand explorer" aria-label="Toggle explorer">
+          <svg class="icon" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="2.5" y="3" width="15" height="14"/><line x1="7.5" y1="3" x2="7.5" y2="17"/>
+          </svg>
+        </button>
+        <svg class="climbfit-icon" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="6.2" cy="3.8" r="2.9" fill="#f01e74" />
+          <circle cx="13.4" cy="3.8" r="2.9" fill="#9d3eff" />
+          <circle cx="6.2" cy="10.0" r="2.9" fill="#ebd11a" />
+          <circle cx="13.4" cy="10.0" r="2.9" fill="#0de084" />
+          <circle cx="6.2" cy="16.2" r="2.9" fill="#1187f5" />
+        </svg>
+        <input
+          id="studio-title-input"
+          class="doc-title-input"
+          type="text"
+          value="intractive-studio"
+          maxlength="48"
+          spellcheck="false"
+          autocomplete="off"
+          aria-label="Intractive Studio project title"
+          title="Click to rename project"
+        />
+      </div>
+
+      <!-- View Mode Tabs -->
+      <nav id="view-mode-nav" class="top-view-modes" aria-label="Studio workspace modes">
+        <button type="button" class="mode-tab is-active" data-view-mode="edit">Edit</button>
+        <button type="button" class="mode-tab" data-view-mode="lighting">Lighting</button>
+        <button type="button" class="mode-tab" data-view-mode="simulate">Simulate</button>
+        <button type="button" class="mode-tab" data-view-mode="hardware">Hardware</button>
+      </nav>
+
+      <!-- Operating Environment (Simulation | Hardware) & Global Actions -->
+      <div class="top-bar__right">
+        <div id="env-mode-switch" class="env-switch" role="group" aria-label="Execution environment">
+          <button type="button" class="env-btn is-active" data-env-mode="simulation">SIMULATION</button>
+          <button type="button" class="env-btn" data-env-mode="hardware">HARDWARE</button>
+        </div>
+
+        <span id="controller-status-pill" class="ctrl-pill ctrl-pill--sim mono" title="Controller status">
+          <span class="ctrl-dot"></span>
+          <span id="controller-status-text">SIM: v-esp32-01</span>
+        </span>
+
+        <button id="hdr-btn-export" type="button" class="btn btn--primary btn--sm">Export</button>
+        <button id="hdr-btn-theme" type="button" class="btn btn--header btn--sm" title="Switch dark / light theme">Light</button>
+      </div>
+    </header>
+
+    <!-- Three-Panel Workspace -->
+    <main class="studio-main">
+      <div id="studio-grid" class="studio-grid">
+        <!-- Left Sidebar: Project Explorer -->
+        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Project Explorer"></aside>
+
+        <!-- Center: Interactive Wall Canvas + Collapsible Device Monitor -->
+        <section class="center-column" aria-label="Wall Canvas & Simulator">
+          <div id="center-canvas-wrap" class="center-canvas-wrap"></div>
+          <div id="device-monitor-panel" class="device-monitor-panel" hidden></div>
+        </section>
+
+        <!-- Right Sidebar: Contextual Inspector -->
+        <aside id="inspector-sidebar" class="inspector-sidebar" aria-label="Contextual Inspector"></aside>
+      </div>
+    </main>
+
+    <!-- Compact Status Footer -->
+    <footer class="bottom-bar">
+      <span id="footer-left-status" class="mono">ClimbFit Intractive Studio · Protocol v1.0</span>
+      <span id="footer-right-status" class="mono"></span>
+    </footer>
+  </div>
+
+  <script type="module" src="./src/main.js?v=1"></script>
+</body>
+</html>
