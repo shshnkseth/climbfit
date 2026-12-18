@@ -1,10 +1,11 @@
 /**
- * Intractive Studio — Entrypoint with Export Dropdown, Theme Toggle, Toast & 3-Panel Sync.
- * Playback controls live inside the right inspector controls; global wall selector lives at top of left sidebar.
+ * Intractive Studio — Entrypoint with Cloud-Only Persistence, Web Bluetooth Wall Connect,
+ * Export Dropdown, Theme Toggle, Toast & 3-Panel Sync.
  */
 
-import { StudioTransport } from './engine/transport.js?v=13';
-import { SharedPlaybackEngine } from './engine/playback.js?v=13';
+import { StudioTransport } from './engine/transport.js?v=14';
+import { SharedPlaybackEngine } from './engine/playback.js?v=14';
+import { StudioCloudSync } from './engine/cloud-sync.js?v=14';
 import {
   downloadTextFile,
   generateArduinoCode,
@@ -12,15 +13,16 @@ import {
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from './engine/exporters.js?v=13';
-import { createStudioStore } from './state/store.js?v=13';
-import { renderExplorer } from './ui/explorer.js?v=13';
-import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=13';
-import { renderInspector, updateInspectorPlaybackBar } from './ui/inspector.js?v=13';
+} from './engine/exporters.js?v=14';
+import { createStudioStore } from './state/store.js?v=14';
+import { renderExplorer } from './ui/explorer.js?v=14';
+import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=14';
+import { renderInspector, updateInspectorPlaybackBar } from './ui/inspector.js?v=14';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);
-const actions = createStudioStore(transport);
+const cloudSync = new StudioCloudSync();
+const actions = createStudioStore(transport, cloudSync);
 
 const titleInputEl = document.getElementById('studio-title-input');
 const gridEl = document.getElementById('studio-grid');
@@ -31,6 +33,10 @@ const toastEl = document.getElementById('studio-toast');
 const footerLeftEl = document.getElementById('footer-left-status');
 const footerRightEl = document.getElementById('footer-right-status');
 const themeBtnEl = document.getElementById('hdr-btn-theme');
+const bleBtnEl = document.getElementById('hdr-btn-ble');
+const bleDotEl = document.getElementById('hdr-ble-dot');
+const bleLabelEl = document.getElementById('hdr-ble-label');
+const cloudStatusEl = document.getElementById('hdr-cloud-status');
 const exportWrapEl = document.getElementById('hdr-export-wrap');
 const exportBtnEl = document.getElementById('hdr-btn-export');
 const exportMenuEl = document.getElementById('hdr-export-menu');
@@ -58,6 +64,28 @@ export async function startContextualPlayback(state) {
   }
 }
 
+function updateCloudAndBlePills() {
+  if (cloudStatusEl) {
+    const cs = cloudSync.status;
+    cloudStatusEl.textContent =
+      cs === 'synced'
+        ? 'Cloud: Saved'
+        : cs === 'saving'
+          ? 'Cloud: Saving…'
+          : cs === 'connecting'
+            ? 'Cloud: Syncing…'
+            : cs === 'needs_deploy'
+              ? 'Cloud: Redeploy Script'
+              : 'Cloud: Offline';
+    cloudStatusEl.title = cloudSync.error || (cloudSync.lastSyncedAt ? `Last synced ${cloudSync.lastSyncedAt}` : 'Cloud storage active');
+  }
+  if (bleBtnEl && bleDotEl && bleLabelEl) {
+    bleBtnEl.classList.toggle('is-ble-connected', Boolean(transport.bleConnected));
+    bleDotEl.classList.toggle('is-on', Boolean(transport.bleConnected));
+    bleLabelEl.textContent = transport.bleConnected ? `BLE: ${transport.bleDeviceName || 'Wall'}` : 'Bluetooth';
+  }
+}
+
 function updateHeaderAndStatus(state) {
   document.documentElement.setAttribute('data-theme', state.theme);
   document.title = state.docTitle === 'intractive-studio' ? 'internal/intractive-studio' : `internal/${state.docTitle}`;
@@ -72,6 +100,8 @@ function updateHeaderAndStatus(state) {
     exportMenuEl.hidden = !state.exportDropdownOpen;
     exportBtnEl.setAttribute('aria-expanded', state.exportDropdownOpen ? 'true' : 'false');
   }
+
+  updateCloudAndBlePills();
 
   if (toastEl) {
     if (state.toast?.text) {
@@ -88,7 +118,8 @@ function updateHeaderAndStatus(state) {
   const pSt = playback.getState();
 
   if (footerLeftEl) {
-    footerLeftEl.textContent = `Wall: ${l.presetKey} (${l.rows}×${l.columns}) · ${l.holds.length} holds · ${totalLeds} LEDs · ${transport.mode.toUpperCase()}`;
+    const linkTxt = transport.bleConnected ? `BLE (${transport.bleDeviceName})` : transport.mode.toUpperCase();
+    footerLeftEl.textContent = `Wall: ${l.presetKey} (${l.rows}×${l.columns}) · ${l.holds.length} holds · ${totalLeds} LEDs · ${linkTxt}`;
   }
   if (footerRightEl) {
     footerRightEl.textContent = `Playback: ${pSt.status.toUpperCase()}${pSt.targetName ? ` (${pSt.targetName})` : ''}`;
@@ -115,6 +146,8 @@ function fullRender() {
   const newInsp = inspectorEl.querySelector('.inspector-scroll');
   if (newInsp && inspScroll) newInsp.scrollTop = inspScroll;
 }
+
+cloudSync.subscribe(() => updateCloudAndBlePills());
 
 let renderQueued = false;
 transport.subscribe(() => {
@@ -159,6 +192,21 @@ if (titleInputEl) {
 
 document.getElementById('btn-toggle-left')?.addEventListener('click', () => actions.toggleLeftSidebar());
 document.getElementById('hdr-btn-theme')?.addEventListener('click', () => actions.toggleTheme());
+
+bleBtnEl?.addEventListener('click', async () => {
+  if (transport.bleConnected) {
+    transport.disconnectBluetooth();
+    actions.notifyToast('Bluetooth disconnected', 'info');
+    return;
+  }
+  const res = await transport.connectBluetooth();
+  if (res.ok) {
+    actions.notifyToast(`Connected via Bluetooth to ${res.name}`, 'success');
+    await transport.syncLayoutToController(actions.getState().activeLayout, actions.getState().hardware);
+  } else {
+    actions.notifyToast(res.error || 'Bluetooth connection failed', 'error');
+  }
+});
 
 // Header Export Dropdown
 exportBtnEl?.addEventListener('click', (e) => {
@@ -237,4 +285,5 @@ document.addEventListener('keydown', (e) => {
   const st = actions.getState();
   await transport.syncLayoutToController(st.activeLayout, st.hardware);
   fullRender();
+  await actions.initCloud();
 })();

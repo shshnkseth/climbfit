@@ -14,7 +14,7 @@ import {
   HOLD_ROLE_PRESETS,
   LED_CHIPSETS,
   PALETTE_16
-} from '../engine/constants.js?v=13';
+} from '../engine/constants.js?v=14';
 import {
   downloadTextFile,
   generateArduinoCode,
@@ -22,9 +22,9 @@ import {
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from '../engine/exporters.js?v=13';
-import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=13';
-import { ICONS } from './icons.js?v=13';
+} from '../engine/exporters.js?v=14';
+import { PATTERN_CATALOG, ROUTE_TEMPLATES, KILTER_CLASSIC_ROUTES } from '../engine/patterns.js?v=14';
+import { ICONS } from './icons.js?v=14';
 
 function render16SwatchPicker(attrName, activeHex) {
   return `
@@ -105,6 +105,9 @@ function wirePlaybackBarEvents(root, actions, playback, startContextualFn) {
 export function updateInspectorPlaybackBar(container, state, actions, playback, startContextualFn) {
   const bar = container?.querySelector('#insp-playback-bar');
   if (!bar) return;
+  const status = playback.getState().status;
+  if (bar.dataset.renderedStatus === status) return;
+  bar.dataset.renderedStatus = status;
   bar.innerHTML = buildPlaybackButtonsHtml(playback);
   wirePlaybackBarEvents(container, actions, playback, startContextualFn);
 }
@@ -300,42 +303,71 @@ function renderSectionInspector(state, validationReport, transport, playback) {
       </div>
 
       <div class="insp-section">
-        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);">
+        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(5,1fr);">
           ${[
             ['alphabets', 'A–Z'],
             ['numbers', '0–9'],
             ['shapes', 'Shapes'],
-            ['symbols', 'Icons']
+            ['symbols', 'Icons'],
+            ['kilter', 'Kilter']
           ]
             .map(([id, lbl]) => `<button type="button" class="unit-btn touch-btn ${cat === id ? 'is-active' : ''}" data-pat-cat="${id}">${lbl}</button>`)
             .join('')}
         </div>
-        <div class="pattern-grid ${cat === 'alphabets' || cat === 'numbers' ? 'pattern-grid--dense' : ''}">
-          ${pats
-            .map(
-              (p) => `
-                <button type="button" class="btn btn--ghost btn--sm pattern-chip touch-btn ${state.activePatternId === p.id ? 'is-toggled' : ''}" data-pat-id="${p.id}">
-                  ${p.name}
-                </button>
-              `
-            )
-            .join('')}
-        </div>
-      </div>
-
-      <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Symbol Color</span></div>
-        ${render16SwatchPicker('pat-color-16', state.patternColor || activePat?.color || '#3b82f6')}
+        ${
+          cat === 'kilter'
+            ? `
+              <div class="insp-sub" style="margin-top:8px;">30 Popular Kilter Board Classics (V0–V10)</div>
+              <div class="lib-list" style="max-height:360px;overflow-y:auto;margin-top:6px;">
+                ${KILTER_CLASSIC_ROUTES.map(
+                  (k) => `
+                    <div class="lib-row">
+                      <span class="swatch-dot" style="background:${k.color};width:10px;height:10px;"></span>
+                      <div class="lib-row__meta">
+                        <div class="lib-row__title">${k.name}</div>
+                        <div class="lib-row__sub">${k.grade} · ${k.difficulty}</div>
+                      </div>
+                      <button type="button" class="btn btn--ghost btn--xs" data-kilter-load="${k.id}">Load</button>
+                    </div>
+                  `
+                ).join('')}
+              </div>
+            `
+            : `
+              <div class="pattern-grid ${cat === 'alphabets' || cat === 'numbers' ? 'pattern-grid--dense' : ''}">
+                ${pats
+                  .map(
+                    (p) => `
+                      <button type="button" class="btn btn--ghost btn--sm pattern-chip touch-btn ${state.activePatternId === p.id ? 'is-toggled' : ''}" data-pat-id="${p.id}">
+                        ${p.name}
+                      </button>
+                    `
+                  )
+                  .join('')}
+              </div>
+            `
+        }
       </div>
 
       ${
-        activePat
+        cat !== 'kilter'
           ? `
             <div class="insp-section">
-              <button type="button" id="pat-save-route" class="btn btn--primary touch-btn" style="width:100%;justify-content:center;">Save "${activePat.name}" as Route</button>
+              <div class="cfg-head"><span class="cfg-title">Symbol Color</span></div>
+              ${render16SwatchPicker('pat-color-16', state.patternColor || activePat?.color || '#3b82f6')}
             </div>
+
+            ${
+              activePat
+                ? `
+                  <div class="insp-section">
+                    <button type="button" id="pat-save-route" class="btn btn--primary touch-btn" style="width:100%;justify-content:center;">Save "${activePat.name}" as Route</button>
+                  </div>
+                `
+                : `<div class="insp-sub" style="padding:4px 0;">Pick any letter, number, or shape above.</div>`
+            }
           `
-          : `<div class="insp-sub" style="padding:4px 0;">Pick any letter, number, or shape above.</div>`
+          : ''
       }
     `;
   }
@@ -354,7 +386,7 @@ function renderSectionInspector(state, validationReport, transport, playback) {
         </div>
       </div>
 
-      <div id="insp-playback-bar" class="insp-section">
+      <div id="insp-playback-bar" class="insp-section" data-rendered-status="${playback.getState().status}">
         ${buildPlaybackButtonsHtml(playback)}
       </div>
 
@@ -484,8 +516,10 @@ function renderSectionInspector(state, validationReport, transport, playback) {
             <option value="150" ${(g.stepMs || 280) <= 180 ? 'selected' : ''}>Fast</option>
           </select>
         </div>
-        <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Butterfly Wing Color</span></div>
+        <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Flying Color (Moving)</span></div>
         ${render16SwatchPicker('gm-bf-wing-16', g.wingColor || '#ec4899')}
+        <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Stopped Color (Catch!)</span></div>
+        ${render16SwatchPicker('gm-bf-perch-16', g.perchColor || '#22c55e')}
         <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Butterfly Center Color</span></div>
         ${render16SwatchPicker('gm-bf-body-16', g.bodyColor || '#facc15')}
       `;
@@ -541,7 +575,7 @@ function renderSectionInspector(state, validationReport, transport, playback) {
         </div>
       </div>
 
-      <div id="insp-playback-bar" class="insp-section">
+      <div id="insp-playback-bar" class="insp-section" data-rendered-status="${playback.getState().status}">
         ${buildPlaybackButtonsHtml(playback)}
       </div>
 
@@ -680,7 +714,7 @@ function renderSectionInspector(state, validationReport, transport, playback) {
 
           <div class="insp-section">
             <div class="cfg-head"><span class="cfg-title">Light on Wall</span></div>
-            <div id="insp-playback-bar">
+            <div id="insp-playback-bar" data-rendered-status="${playback.getState().status}">
               ${buildPlaybackButtonsHtml(playback)}
             </div>
             <div class="insp-sub" style="padding:2px 0;">Tip: Tap any hold on the wall first to set Start, Hand, Foot, or Finish color.</div>
@@ -809,6 +843,15 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
       }
     });
   });
+  container.querySelectorAll('[data-kilter-load]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const k = KILTER_CLASSIC_ROUTES.find((r) => r.id === b.dataset.kilterLoad);
+      if (k) {
+        const rt = actions.openKilterClassic(k);
+        if (rt) playback.previewRoute(rt, state.activeLayout);
+      }
+    });
+  });
   container.querySelectorAll('[data-pat-color-16]').forEach((b) => {
     b.addEventListener('click', () => actions.setPatternColor(b.dataset.patColor16));
   });
@@ -847,37 +890,45 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   });
 
   // Preset Games Settings
-  const updateGameLive = async (patch) => {
+  const updateGameLive = async (patch, restartIfPlaying = false) => {
     actions.updateGame(state.activeGame.id, patch);
     const updated = { ...state.activeGame, ...patch };
     const status = playback.getState().status;
     if (status === 'playing') {
-      await playback.startGame(updated, state.activeLayout);
+      if (restartIfPlaying) {
+        await playback.startGame(updated, state.activeLayout);
+      } else {
+        playback.activeTarget = updated;
+        await playback.executeCurrentStep();
+      }
     } else {
       await playback.previewGame(updated, state.activeLayout);
     }
   };
   container.querySelector('#gm-speed')?.addEventListener('change', (e) => updateGameLive({ stepMs: Number(e.target.value) }));
   container.querySelector('#gm-sn-speed')?.addEventListener('change', (e) => updateGameLive({ stepMs: Number(e.target.value) }));
-  container.querySelector('#gm-sn-len')?.addEventListener('change', (e) => updateGameLive({ snakeLength: Number(e.target.value) }));
-  container.querySelectorAll('[data-gm-snake-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ snakeColor: b.dataset.gmSnake16 })));
+  container.querySelector('#gm-sn-len')?.addEventListener('change', (e) => updateGameLive({ snakeLength: Number(e.target.value) }, true));
+  container.querySelectorAll('[data-gm-snake-16]').forEach((b) =>
+    b.addEventListener('click', () => updateGameLive({ snakeColor: b.dataset.gmSnake16, headColor: b.dataset.gmSnake16 }))
+  );
   container.querySelectorAll('[data-gm-snake-tgt-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ targetColor: b.dataset.gmSnakeTgt16 })));
 
-  container.querySelector('#gm-mem-len')?.addEventListener('change', (e) => updateGameLive({ sequenceLength: Number(e.target.value) }));
-  container.querySelector('#gm-mem-rounds')?.addEventListener('change', (e) => updateGameLive({ rounds: Number(e.target.value) }));
+  container.querySelector('#gm-mem-len')?.addEventListener('change', (e) => updateGameLive({ sequenceLength: Number(e.target.value) }, true));
+  container.querySelector('#gm-mem-rounds')?.addEventListener('change', (e) => updateGameLive({ rounds: Number(e.target.value) }, true));
   container.querySelectorAll('[data-gm-hi-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ highlightColor: b.dataset.gmHi16 })));
 
   container.querySelector('#gm-bf-pause')?.addEventListener('change', (e) => updateGameLive({ pauseSec: Number(e.target.value) }));
   container.querySelectorAll('[data-gm-bf-wing-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ wingColor: b.dataset.gmBfWing16 })));
+  container.querySelectorAll('[data-gm-bf-perch-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ perchColor: b.dataset.gmBfPerch16 })));
   container.querySelectorAll('[data-gm-bf-body-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ bodyColor: b.dataset.gmBfBody16 })));
 
-  container.querySelector('#gm-lv-count')?.addEventListener('change', (e) => updateGameLive({ islandCount: Number(e.target.value) }));
-  container.querySelector('#gm-lv-size')?.addEventListener('change', (e) => updateGameLive({ islandSize: Number(e.target.value) }));
+  container.querySelector('#gm-lv-count')?.addEventListener('change', (e) => updateGameLive({ islandCount: Number(e.target.value) }, true));
+  container.querySelector('#gm-lv-size')?.addEventListener('change', (e) => updateGameLive({ islandSize: Number(e.target.value) }, true));
   container.querySelectorAll('[data-gm-safe-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ safeColor: b.dataset.gmSafe16 })));
   container.querySelectorAll('[data-gm-lava-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ lavaColor: b.dataset.gmLava16 })));
 
   container.querySelector('#gm-mt-speed')?.addEventListener('change', (e) => updateGameLive({ stepMs: Number(e.target.value) }));
-  container.querySelector('#gm-mt-density')?.addEventListener('change', (e) => updateGameLive({ meteorDensity: Number(e.target.value) }));
+  container.querySelector('#gm-mt-density')?.addEventListener('change', (e) => updateGameLive({ meteorDensity: Number(e.target.value) }, true));
   container.querySelector('#gm-mt-rand')?.addEventListener('change', (e) => updateGameLive({ randomizeColors: e.target.checked }));
   container.querySelectorAll('[data-gm-mt-col-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ meteorColor: b.dataset.gmMtCol16 })));
 

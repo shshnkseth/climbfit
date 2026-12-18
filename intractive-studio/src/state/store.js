@@ -4,29 +4,25 @@
  * Route/Game/Animation CRUD, unsaved-change tracking, Global Grid & LED Order, AI Assistant & Toast feedback.
  */
 
-import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=13';
+import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=14';
 import {
   buildLayoutForGrid,
-  importFromPurplePrintStorage,
   remapLayoutLedAddresses
-} from '../engine/layouts.js?v=13';
-import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=13';
-import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=13';
-
-const STORAGE_KEY = 'climbfit_intractive_studio_v9';
+} from '../engine/layouts.js?v=14';
+import {
+  ROUTE_TEMPLATES,
+  instantiateKilterRoute,
+  instantiateRouteTemplate,
+  mapPatternToLayoutHoldIds
+} from '../engine/patterns.js?v=14';
+import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=14';
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function createStudioStore(transport) {
-  let saved = null;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) saved = JSON.parse(raw);
-  } catch {
-    saved = null;
-  }
+export function createStudioStore(transport, cloudSync = null) {
+  const saved = null; // Strict Cloud-Only Persistence (no localStorage)
 
   const initialGridConfig = {
     presetKey: 'M',
@@ -205,47 +201,39 @@ export function createStudioStore(transport) {
     state.future = [];
   }
 
-  function persist() {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          docTitle: state.docTitle,
-          theme: state.theme,
-          viewMode: state.viewMode,
-          canvasMode: state.canvasMode,
-          activeStudioSection: state.activeStudioSection,
-          expandedFolders: state.expandedFolders,
-          gridConfig: state.gridConfig,
-          customWalls: state.customWalls,
-          activeCustomWallId: state.activeCustomWallId,
-          routes: state.routes,
-          activeRouteId: state.activeRouteId,
-          patternCategory: state.patternCategory,
-          games: state.games,
-          activeGameId: state.activeGameId,
-          animations: state.animations,
-          activeAnimationId: state.activeAnimationId,
-          multiSelect: state.multiSelect,
-          activeColor: state.activeColor,
-          show16Palette: state.show16Palette,
-          hardware: state.hardware,
-          canvas: {
-            showGrid: state.canvas.showGrid,
-            showHoldIds: state.canvas.showHoldIds,
-            showRowColIds: state.canvas.showRowColIds,
-            showLedOrder: state.canvas.showLedOrder
-          },
-          leftSidebarCollapsed: state.leftSidebarCollapsed
-        })
-      );
-    } catch {
-      // ignore storage quota errors
+  function serializeCloudPayload() {
+    return {
+      docTitle: state.docTitle,
+      theme: state.theme,
+      gridConfig: state.gridConfig,
+      customWalls: state.customWalls,
+      activeCustomWallId: state.activeCustomWallId,
+      routes: state.routes,
+      activeRouteId: state.activeRouteId,
+      patternCategory: state.patternCategory,
+      games: state.games,
+      activeGameId: state.activeGameId,
+      animations: state.animations,
+      activeAnimationId: state.activeAnimationId,
+      activeColor: state.activeColor,
+      hardware: state.hardware,
+      canvas: {
+        showGrid: state.canvas.showGrid,
+        showHoldIds: state.canvas.showHoldIds,
+        showRowColIds: state.canvas.showRowColIds,
+        showLedOrder: state.canvas.showLedOrder
+      }
+    };
+  }
+
+  function persist(immediate = false) {
+    if (cloudSync) {
+      cloudSync.queueSave(serializeCloudPayload(), immediate);
     }
   }
 
-  function notify(shouldPersist = true) {
-    if (shouldPersist) persist();
+  function notify(shouldPersist = true, immediate = false) {
+    if (shouldPersist) persist(immediate);
     for (const fn of listeners) fn(getPublicState());
   }
 
@@ -702,8 +690,8 @@ export function createStudioStore(transport) {
       if (idx < 0) return;
       state.routes[idx] = { ...state.routes[idx], isDraft: false, updatedAt: new Date().toISOString() };
       state.dirtyEntityKey = null;
-      showToast(`Saved "${state.routes[idx].name}"`, 'success');
-      notify();
+      showToast(`Saved "${state.routes[idx].name}" to cloud`, 'success');
+      notify(true, true);
     },
 
     renameRoute(routeId, name) {
@@ -892,8 +880,82 @@ export function createStudioStore(transport) {
       state.viewMode = 'edit';
       state.canvasMode = 'route';
       showToast(`Opened "${created.name}"`, 'success');
-      notify();
+      notify(true, true);
       return created;
+    },
+
+    openKilterClassic(kilterDef) {
+      const layout = getActiveLayout();
+      const created = instantiateKilterRoute(kilterDef, layout);
+      pushUndo();
+      state.routes.push(created);
+      state.activeRouteId = created.id;
+      state.activeStudioSection = 'route_editor';
+      state.viewMode = 'edit';
+      state.canvasMode = 'route';
+      state.dirtyEntityKey = null;
+      showToast(`Loaded ${created.name}`, 'success');
+      notify(true, true);
+      return created;
+    },
+
+    applyCloudSnapshot(cloud) {
+      if (!cloud || typeof cloud !== 'object') return false;
+      if (cloud.docTitle) state.docTitle = cloud.docTitle;
+      if (cloud.theme === 'light' || cloud.theme === 'dark') state.theme = cloud.theme;
+      if (cloud.gridConfig) state.gridConfig = { ...state.gridConfig, ...cloud.gridConfig };
+      if (Array.isArray(cloud.customWalls)) {
+        state.customWalls = cloud.customWalls;
+        state.expandedFolders.customWalls = cloud.customWalls.length > 0;
+      }
+      if (cloud.activeCustomWallId) state.activeCustomWallId = cloud.activeCustomWallId;
+      if (Array.isArray(cloud.routes) && cloud.routes.length) {
+        state.routes = cloud.routes;
+        state.activeRouteId = cloud.routes.some((r) => r.id === cloud.activeRouteId) ? cloud.activeRouteId : cloud.routes[0].id;
+      }
+      if (Array.isArray(cloud.animations) && cloud.animations.length) {
+        state.animations = mergeByPreload(DEFAULT_ANIMATIONS, cloud.animations);
+        state.activeAnimationId = state.animations.some((a) => a.id === cloud.activeAnimationId) ? cloud.activeAnimationId : state.animations[0].id;
+      }
+      if (Array.isArray(cloud.games) && cloud.games.length) {
+        state.games = DEFAULT_GAMES.map((def) => {
+          const m = cloud.games.find((g) => g.id === def.id);
+          return m ? { ...deepClone(def), ...deepClone(m), isPreloaded: true, libraryGroup: 'preloaded' } : deepClone(def);
+        });
+      }
+      if (cloud.hardware) state.hardware = { ...state.hardware, ...cloud.hardware };
+      if (cloud.canvas) state.canvas = { ...state.canvas, ...cloud.canvas };
+
+      const gc = state.gridConfig;
+      const cw = gc.presetKey === 'CUSTOM' ? state.customWalls.find((w) => w.id === state.activeCustomWallId) : null;
+      const rebuilt = buildLayoutForGrid({
+        presetKey: gc.presetKey || 'M',
+        widthFt: cw?.widthFt ?? gc.widthFt,
+        heightFt: cw?.heightFt ?? gc.heightFt,
+        gridMode: cw?.gridMode ?? (gc.presetKey === 'CUSTOM' ? gc.gridMode : 'auto'),
+        customGridCols: cw?.customGridCols ?? gc.customGridCols,
+        customGridRows: cw?.customGridRows ?? gc.customGridRows,
+        wiringMode: gc.wiringMode,
+        ledsPerHold: gc.ledsPerHold
+      });
+      const idx = state.layouts.findIndex((l) => l.id === rebuilt.id);
+      if (idx >= 0) state.layouts[idx] = rebuilt;
+      else state.layouts.push(rebuilt);
+      state.activeLayoutId = rebuilt.id;
+      notify(false);
+      return true;
+    },
+
+    async initCloud() {
+      if (!cloudSync) return false;
+      const data = await cloudSync.loadCloudState();
+      if (data && this.applyCloudSnapshot(data)) {
+        await transport.syncLayoutToController(getActiveLayout(), state.hardware);
+        showToast('Synced workspace from cloud', 'success');
+        notify(false);
+        return true;
+      }
+      return false;
     },
 
     // ---- Animations CRUD ----

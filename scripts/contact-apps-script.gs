@@ -68,6 +68,36 @@ function doPost(e) {
       return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (data.formType === 'studio_save') {
+      const ss = getOrCreateSpreadsheet_();
+      const studioSheet = getOrCreateTab_(ss, 'Studio_State', ['Room', 'UpdatedAt', 'Payload']);
+      const room = String(data.room || 'climbfit_team_v1').trim();
+      const payload = typeof data.payload === 'string' ? data.payload : JSON.stringify(data.payload || {});
+      const updatedAt = new Date().toISOString();
+      const CHUNK = 40000;
+      const chunks = [];
+      for (let i = 0; i < payload.length; i += CHUNK) chunks.push(payload.slice(i, i + CHUNK));
+      if (!chunks.length) chunks.push('{}');
+
+      const rows = studioSheet.getDataRange().getValues();
+      let foundRow = -1;
+      for (let r = 1; r < rows.length; r += 1) {
+        if (String(rows[r][0]) === room) {
+          foundRow = r + 1;
+          break;
+        }
+      }
+      const rowData = [room, updatedAt, ...chunks];
+      if (foundRow > 0) {
+        studioSheet.getRange(foundRow, 1, 1, Math.max(rowData.length, studioSheet.getLastColumn())).clearContent();
+        studioSheet.getRange(foundRow, 1, 1, rowData.length).setValues([rowData]);
+      } else {
+        studioSheet.appendRow(rowData);
+      }
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, room, updatedAt }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     const now = new Date();
     const istTime = formatIST_(now);
     const refId = data.submissionRef || ('CF-' + now.getTime().toString(36).toUpperCase().slice(-6));
@@ -222,6 +252,33 @@ function doPost(e) {
     });
 
     return ContentService.createTextOutput(JSON.stringify({ ok: true, ref: refId }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  try {
+    const action = (e && e.parameter && e.parameter.action) || '';
+    if (action === 'studio_load') {
+      const room = String((e.parameter && e.parameter.room) || 'climbfit_team_v1').trim();
+      const ss = getOrCreateSpreadsheet_();
+      const studioSheet = getOrCreateTab_(ss, 'Studio_State', ['Room', 'UpdatedAt', 'Payload']);
+      const rows = studioSheet.getDataRange().getValues();
+      for (let r = 1; r < rows.length; r += 1) {
+        if (String(rows[r][0]) === room) {
+          const updatedAt = String(rows[r][1] || '');
+          const payload = rows[r].slice(2).filter(Boolean).join('');
+          return ContentService.createTextOutput(JSON.stringify({ ok: true, room, updatedAt, payload }))
+            .setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, room, updatedAt: '', payload: null }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, service: 'ClimbFit Endpoint' }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err && err.message ? err.message : err) }))

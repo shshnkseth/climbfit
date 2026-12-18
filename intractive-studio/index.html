@@ -12,7 +12,7 @@
     href="https://fonts.googleapis.com/css2?family=Geist+Pixel&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=13" />
+  <link rel="stylesheet" href="./styles.css?v=14" />
 </head>
 <body>
   <div id="studio-app" class="app-shell">
@@ -44,8 +44,13 @@
         />
       </div>
 
-      <!-- Global Actions: Export Dropdown + Light/Dark Theme -->
+      <!-- Global Actions: Cloud Sync Status + Connect Bluetooth + Export Dropdown + Theme -->
       <div class="top-bar__right">
+        <span id="hdr-cloud-status" class="ctrl-pill mono" title="Online cloud persistence status (zero localStorage)">Cloud…</span>
+        <button id="hdr-btn-ble" type="button" class="btn btn--header btn--sm" title="Pair & stream live to Bluetooth climbing wall">
+          <span id="hdr-ble-dot" class="ble-dot"></span>
+          <span id="hdr-ble-label">Bluetooth</span>
+        </button>
         <div id="hdr-export-wrap" class="export-dropdown">
           <button id="hdr-btn-export" type="button" class="btn btn--header btn--sm" aria-haspopup="true" aria-expanded="false" title="Export code & hardware setup">
             <span>Export</span>
@@ -86,6 +91,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=13"></script>
+  <script type="module" src="./src/main.js?v=14"></script>
 </body>
 </html>

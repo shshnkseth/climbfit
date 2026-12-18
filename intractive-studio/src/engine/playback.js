@@ -5,7 +5,7 @@
  * StudioTransport -> Virtual ESP or Physical Hardware.
  */
 
-import { createProtocolCommand, hexToRgb } from './protocol.js?v=13';
+import { createProtocolCommand, hexToRgb } from './protocol.js?v=14';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -418,22 +418,29 @@ export class SharedPlaybackEngine {
       clearInterval(this.timerId);
       this.timerId = null;
     }
-    const wasActive = this.status !== 'idle' && this.status !== 'stopped';
     this.status = silent ? 'idle' : 'stopped';
     this.stepIndex = 0;
     this.elapsedMs = 0;
     this.gameStatusLabel = '';
-    if (!silent && wasActive) {
+    this._snakeRuntime = null;
+    this._butterflyRuntime = null;
+    this._meteorRuntime = null;
+    if (!silent) {
       await this.transport.sendCommand(createProtocolCommand('stop', { target_kind: this.kind }));
-      if (this.currentLayout) {
-        await this.transport.syncLayoutToController(this.currentLayout, {
-          controller: this.transport.virtualEsp.controllerId,
-          ledType: this.transport.virtualEsp.chipset,
-          dataPin: this.transport.virtualEsp.dataPin
-        });
+      if (this.currentLayout?.holds?.length) {
+        const offUpdates = this.currentLayout.holds.map((h) => ({
+          led_address: h.ledAddress,
+          hold_id: h.id,
+          color: { r: 22, g: 22, b: 26 },
+          brightness: 0
+        }));
+        await this.transport.sendCommand(
+          createProtocolCommand('bulk_led_update', {
+            action: 'all_off',
+            updates: offUpdates
+          })
+        );
       }
-      this._emit();
-    } else if (!silent) {
       this._emit();
     }
   }
@@ -541,7 +548,7 @@ export class SharedPlaybackEngine {
     );
   }
 
-  // ---- LAVA ISLANDS GAME ENGINE (Full wall = lava except shifting cluster islands) ----
+  // ---- LAVA ISLANDS ENGINE (Gradually fading sinking island + gradually emerging next island) ----
   _pickIslandHoldIds(enabled, centerHold, sizeTarget) {
     const sortedByDist = [...enabled].sort(
       (a, b) => Math.hypot(a.row - centerHold.row, a.col - centerHold.col) - Math.hypot(b.row - centerHold.row, b.col - centerHold.col)
@@ -549,59 +556,91 @@ export class SharedPlaybackEngine {
     return sortedByDist.slice(0, sizeTarget).map((h) => h.id);
   }
 
-  _buildLavaData(game, layout, seed, phaseIdx = 0) {
+  _buildIslandsForPhase(game, layout, seed, phaseIdx) {
     const enabled = layout.holds.filter((h) => h.enabled !== false);
-    if (!enabled.length) return { safeSet: new Set(), warnSet: new Set(), safeList: [] };
-
+    if (!enabled.length) return [];
     const rand = mulberry32(seed + phaseIdx * 131);
     const islandCount = Math.max(2, Math.min(5, Number(game.islandCount || 3)));
     const islandSize = Math.max(2, Math.min(9, Number(game.islandSize || 5)));
-
-    // Keep one island low/mid/high or random distributed zones across the wall
-    const safeSet = new Set([...(game.selectedHolds || [])]);
-    const warnSet = new Set();
-
+    const islands = [];
     for (let k = 0; k < islandCount; k += 1) {
       const seedHold = enabled[Math.floor(rand() * enabled.length)];
-      const clusterIds = this._pickIslandHoldIds(enabled, seedHold, islandSize);
-      const isFadingOut = game.dynamicLava !== false && k === phaseIdx % islandCount;
-      for (const hid of clusterIds) {
-        if (isFadingOut) warnSet.add(hid);
-        safeSet.add(hid);
+      islands.push(this._pickIslandHoldIds(enabled, seedHold, islandSize));
+    }
+    return islands;
+  }
+
+  _buildLavaData(game, layout, seed, phaseIdx = 0) {
+    const enabled = layout.holds.filter((h) => h.enabled !== false);
+    const curIslands = this._buildIslandsForPhase(game, layout, seed, phaseIdx);
+    const nextIslands = this._buildIslandsForPhase(game, layout, seed, phaseIdx + 1);
+    const slotToSwap = curIslands.length ? phaseIdx % curIslands.length : 0;
+
+    const stableSet = new Set([...(game.selectedHolds || [])]);
+    const sinkingSet = new Set();
+    const emergingSet = new Set();
+
+    curIslands.forEach((ids, idx) => {
+      for (const hid of ids) {
+        if (game.dynamicLava !== false && idx === slotToSwap) sinkingSet.add(hid);
+        else stableSet.add(hid);
+      }
+    });
+
+    if (game.dynamicLava !== false && nextIslands[slotToSwap]) {
+      for (const hid of nextIslands[slotToSwap]) {
+        if (!stableSet.has(hid)) emergingSet.add(hid);
       }
     }
 
+    const safeSet = new Set([...stableSet, ...sinkingSet]);
     const safeList = enabled.filter((h) => safeSet.has(h.id));
-    return { safeSet, warnSet, safeList };
+    return { stableSet, sinkingSet, emergingSet, safeSet, safeList };
   }
 
   _computeLavaFrame(game, layout, step) {
-    const phaseIdx = game.dynamicLava !== false ? Math.floor(step / 5) : 0;
-    const isWarnFlicker = game.dynamicLava !== false && step % 5 >= 3;
-    const { safeSet, warnSet } = this._buildLavaData(game, layout, this.seed, phaseIdx);
+    const cycleLen = 8;
+    const phaseIdx = game.dynamicLava !== false ? Math.floor(step / cycleLen) : 0;
+    const phaseStep = step % cycleLen;
+    // Fade transition happens smoothly across steps 3..7 (0.2 -> 0.45 -> 0.7 -> 0.9)
+    const isTransitioning = game.dynamicLava !== false && phaseStep >= 3;
+    const fadeFrac = isTransitioning ? (phaseStep - 2) / (cycleLen - 2) : 0;
+
+    const { stableSet, sinkingSet, emergingSet } = this._buildLavaData(game, layout, this.seed, phaseIdx);
     const cSafe = hexToRgb(game.safeColor || '#22c55e');
     const cWarn = hexToRgb(game.warnColor || '#f97316');
     const cLava = hexToRgb(game.lavaColor || '#ef4444');
+    const cEmerge = { r: 56, g: 189, b: 248 }; // Sky cyan emerging shimmer before turning full safe
     const updates = [];
 
     for (const h of layout.holds) {
       if (!h.enabled) continue;
-      if (isWarnFlicker && warnSet.has(h.id)) {
-        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: step % 2 === 0 ? cWarn : cLava, brightness: 90 });
-      } else if (safeSet.has(h.id)) {
-        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cSafe, brightness: 94 });
+      if (stableSet.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cSafe, brightness: 96 });
+      } else if (isTransitioning && sinkingSet.has(h.id)) {
+        // Slowly fade: Safe -> Warning Amber -> Lava Red while dimming
+        const col = fadeFrac < 0.55 ? lerpRgb(cSafe, cWarn, fadeFrac * 1.8) : lerpRgb(cWarn, cLava, (fadeFrac - 0.55) * 2.2);
+        const br = Math.round(92 - fadeFrac * 42);
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: col, brightness: br });
+      } else if (sinkingSet.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cSafe, brightness: 96 });
+      } else if (isTransitioning && emergingSet.has(h.id)) {
+        // Slowly emerge: Lava -> Shimmering Cyan/Safe while brightening
+        const col = fadeFrac < 0.65 ? lerpRgb(cLava, cEmerge, fadeFrac * 1.4) : lerpRgb(cEmerge, cSafe, (fadeFrac - 0.65) * 2.8);
+        const br = Math.round(45 + fadeFrac * 50);
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: col, brightness: br });
       } else {
-        const pulse = step % 2 === 0 ? 78 : 58;
+        const pulse = step % 2 === 0 ? 78 : 60;
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cLava, brightness: pulse });
       }
     }
-    this.gameRoute = layout.holds.filter((h) => safeSet.has(h.id));
-    this.gameScore = safeSet.size;
-    this.gameStatusLabel = `${safeSet.size} Safe Island Holds · Rest is Lava`;
+    this.gameRoute = layout.holds.filter((h) => stableSet.has(h.id) || emergingSet.has(h.id));
+    this.gameScore = stableSet.size;
+    this.gameStatusLabel = isTransitioning ? 'Island fading & next island rising!' : `${stableSet.size + sinkingSet.size} Safe Holds · Rest is Lava`;
     return updates;
   }
 
-  // ---- BUTTERFLY CHASE GAME ENGINE (Flys, stops & perches at coords, then flies again) ----
+  // ---- BUTTERFLY CHASE ENGINE (Distinct Perch Color when stopped vs Flying Color when moving) ----
   _initButterflyRuntime(game, layout, seed) {
     const enabled = layout.holds.filter((h) => h.enabled !== false);
     const rand = mulberry32(seed + 41);
@@ -653,12 +692,18 @@ export class SharedPlaybackEngine {
       }
     }
 
-    const cBody = hexToRgb(game.bodyColor || '#facc15');
-    const cWing = hexToRgb(game.wingColor || '#ec4899');
+    const isPerched = rt.mode === 'perch';
+    const isAboutToFly = isPerched && rt.perchLeft <= 2;
+    const cFlyWing = hexToRgb(game.wingColor || '#ec4899');
+    const cFlyBody = hexToRgb(game.bodyColor || '#facc15');
+    const cPerchWing = hexToRgb(game.perchColor || '#22c55e');
+    const cPerchWarn = { r: 249, g: 115, b: 22 }; // Amber takeoff flash
+    const cWing = isPerched ? (isAboutToFly && step % 2 === 0 ? cPerchWarn : cPerchWing) : cFlyWing;
+    const cBody = isPerched ? { r: 255, g: 255, b: 255 } : cFlyBody;
     const cOff = { r: 22, g: 22, b: 26 };
 
     const center = byRC.get(`${rt.curRow}_${rt.curCol}`) || rt.curHold;
-    const flapOut = rt.mode === 'fly' ? step % 2 === 0 : true;
+    const flapOut = isPerched ? true : step % 2 === 0;
     const wingOffsets = flapOut
       ? [
           [1, -1], [1, 1], [-1, -1], [-1, 1], [0, -1], [0, 1]
@@ -676,13 +721,13 @@ export class SharedPlaybackEngine {
       if (center && h.id === center.id) {
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cBody, brightness: 100 });
       } else if (wingIds.has(h.id)) {
-        const bright = rt.mode === 'perch' ? (rt.perchLeft <= 2 ? (step % 2 === 0 ? 95 : 40) : 82) : flapOut ? 90 : 55;
+        const bright = isPerched ? (isAboutToFly ? 95 : 88) : flapOut ? 92 : 55;
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cWing, brightness: bright });
       } else {
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cOff, brightness: 0 });
       }
     }
-    this.gameStatusLabel = rt.mode === 'perch' ? `Perched at R${rt.curRow} C${rt.curCol} — Catch now!` : `Flying to R${rt.targetRow} C${rt.targetCol}`;
+    this.gameStatusLabel = isPerched ? `STOPPED at R${rt.curRow} C${rt.curCol} — Catch Now!` : `FLYING to R${rt.targetRow} C${rt.targetCol}`;
     return updates;
   }
 
@@ -959,7 +1004,7 @@ export class SharedPlaybackEngine {
     }
     const rt = this._snakeRuntime;
     const cSnake = hexToRgb(game.snakeColor || '#22c55e');
-    const cHead = hexToRgb(game.headColor || '#a78bfa');
+    const cHead = lerpRgb(cSnake, { r: 255, g: 255, b: 255 }, 0.25);
     const cTarget = hexToRgb(game.targetColor || '#eab308');
     const cErr = hexToRgb(game.collisionColor || '#ef4444');
     const cOff = { r: 22, g: 22, b: 26 };

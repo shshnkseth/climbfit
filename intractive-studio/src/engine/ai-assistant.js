@@ -6,8 +6,8 @@
  *  - Concise clarification when game type is omitted
  */
 
-import { DEFAULT_ANIMATIONS, DEFAULT_GAMES } from './constants.js?v=13';
-import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './patterns.js?v=13';
+import { DEFAULT_ANIMATIONS, DEFAULT_GAMES } from './constants.js?v=14';
+import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './patterns.js?v=14';
 
 const COLOR_WORDS = {
   red: '#ef4444',

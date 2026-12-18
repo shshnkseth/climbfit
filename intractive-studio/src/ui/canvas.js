@@ -2,9 +2,9 @@
  * Middle View Area — Telemetry, Clear Canvas Mode Pill, Contextual Guidance, Grid & Holds.
  */
 
-import { rgbToHex } from '../engine/protocol.js?v=13';
-import { getHoldShapeSpec } from '../engine/board-shapes.js?v=13';
-import { ICONS } from './icons.js?v=13';
+import { rgbToHex } from '../engine/protocol.js?v=14';
+import { getHoldShapeSpec } from '../engine/board-shapes.js?v=14';
+import { ICONS } from './icons.js?v=14';
 
 const SVG_W = 1080;
 const SVG_H = 740;

@@ -3,7 +3,7 @@
  * Identical contract consumed by both the Virtual ESP Simulator and Physical ESP Controllers.
  */
 
-import { PROTOCOL_VERSION } from './constants.js?v=13';
+import { PROTOCOL_VERSION } from './constants.js?v=14';
 
 let cmdSeq = 0;
 

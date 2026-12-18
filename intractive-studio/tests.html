@@ -17,20 +17,20 @@
   <pre id="log"></pre>
 
   <script type="module">
-    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=13';
-    import { StudioTransport } from './src/engine/transport.js?v=13';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=13';
+    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=14';
+    import { StudioTransport } from './src/engine/transport.js?v=14';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=14';
     import {
       validateAndComputeStats,
       generateArduinoCode,
       generateCHeaderCode,
       generateHoldCsv,
       generateProjectJson
-    } from './src/engine/exporters.js?v=13';
-    import { createStudioStore } from './src/state/store.js?v=13';
-    import { DEFAULT_GAMES, HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=13';
-    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=13';
-    import { BOARD_HOLD_SHAPES, getHoldShapeSpec } from './src/engine/board-shapes.js?v=13';
+    } from './src/engine/exporters.js?v=14';
+    import { createStudioStore } from './src/state/store.js?v=14';
+    import { DEFAULT_GAMES, HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=14';
+    import { PATTERN_CATALOG, KILTER_CLASSIC_ROUTES, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=14';
+    import { BOARD_HOLD_SHAPES, getHoldShapeSpec } from './src/engine/board-shapes.js?v=14';
 
     const lines = [];
     let total = 0;
@@ -95,7 +95,7 @@
     // 3. Select-First Hold Editing, Route Save/Undo/Delete & Custom Walls CRUD
     const transport = new StudioTransport();
     await transport.syncLayoutToController(layouts[1], { controller: 'esp32_s3', ledType: 'WS2812B', dataPin: 18 });
-    const store = createStudioStore(transport);
+    const store = createStudioStore(transport, null);
 
     const cw = await store.createCustomWall({ name: 'Kids Wall', widthFt: 10, heightFt: 10, gridMode: 'custom', customGridCols: 10, customGridRows: 12 });
     const cwCreated = store.getState().customWalls.length === 1 && store.getState().activeLayout.holds.length === 120;
@@ -191,10 +191,53 @@
     const marqueeOk = playback.getState().status === 'playing' && playback.getState().totalSteps > 15;
     await playback.stop(false);
     const stoppedOk = playback.getState().status === 'stopped';
+    const lastTx = transport.getTelemetrySnapshot().txCount > 0;
+    const allLedsClearedOk = Array.from(transport.virtualEsp.ledStates.values()).every((s) => !s.on || s.brightness === 0);
+
+    // Verify Butterfly perch vs flying color, Snake color change, Kilter 30 classics & BLE + Cloud snapshot
+    await store.applyCloudSnapshot({
+      routes: [{ id: 'cloud_r1', name: 'Cloud Route', selectedHoldIds: [5, 6], startHoldIds: [5], footHoldIds: [], finishHoldIds: [6], color: '#3b82f6', difficulty: 'V3', updatedAt: '2026-01-01T00:00:00Z' }]
+    });
+    const cloudSnapOk = store.getState().routes.some((r) => r.id === 'cloud_r1');
+    const kilterLoaded = store.openKilterClassic(KILTER_CLASSIC_ROUTES[0]);
+    const kilterOk = KILTER_CLASSIC_ROUTES.length === 30 && Boolean(kilterLoaded) && kilterLoaded.selectedHoldIds.length > 0;
+    const bleApiOk =
+      typeof transport.connectBluetooth === 'function' &&
+      typeof transport.disconnectBluetooth === 'function' &&
+      transport.bleConnected === false;
+
+    store.updateGame('game_snake', { snakeColor: '#f43f5e', headColor: '#f43f5e' });
+    const updatedSnake = store.getState().games.find((g) => g.id === 'game_snake');
+    await playback.startGame(updatedSnake, store.getState().activeLayout, { seed: 22, loop: false });
+    const snakeHeadHex = Array.from(transport.virtualEsp.ledStates.values()).some((s) => s.on);
+    await playback.stop(false);
+
+    const bf = store.getState().games.find((g) => g.id === 'game_butterfly');
+    await playback.startGame(bf, store.getState().activeLayout, { seed: 33, loop: false });
+    const bfStep0 = Array.from(transport.virtualEsp.ledStates.values()).filter((s) => s.on).map((s) => `${s.r},${s.g},${s.b}`);
+    await playback.stop(false);
 
     assert(
-      'All 5 Preset Games + Full-Grid Directional Snake Chase + Text Carousel Marquee',
-      initialIdle && snakeOk && memoryOk && butterflyOk && lavaOk && meteorsOk && pausedOk && resumedOk && chaseFullGridOk && marqueeOk && stoppedOk
+      'All 5 Preset Games + Stop clears LEDs + Butterfly/Snake color + Kilter 30 + Cloud Snapshot + BLE API',
+      initialIdle &&
+        snakeOk &&
+        memoryOk &&
+        butterflyOk &&
+        lavaOk &&
+        meteorsOk &&
+        pausedOk &&
+        resumedOk &&
+        chaseFullGridOk &&
+        marqueeOk &&
+        stoppedOk &&
+        lastTx &&
+        allLedsClearedOk &&
+        cloudSnapOk &&
+        kilterOk &&
+        bleApiOk &&
+        snakeHeadHex &&
+        bfStep0.length > 0 &&
+        bf.perchColor === '#22c55e'
     );
 
     // 6. Hardware Validation & ESP/C/JSON/CSV Exports

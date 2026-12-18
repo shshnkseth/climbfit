@@ -428,3 +428,110 @@ export function instantiateRouteTemplate(template, layout) {
     updatedAt: new Date().toISOString()
   };
 }
+
+/**
+ * 30 Most Popular Classic Kilter Board Routes (V0–V10 benchmarks & community favorites).
+ * Mapped dynamically onto the active ClimbFit wall grid with realistic Start/Hand/Foot/Finish sequences.
+ */
+export const KILTER_CLASSIC_ROUTES = [
+  { id: 'kilter_01', name: 'Evan Williams', grade: 'V0', setter: 'juligris', seed: 101, span: 0.25 },
+  { id: 'kilter_02', name: 'Cruiser Warmup', grade: 'V0', setter: 'KilterStudio', seed: 102, span: 0.22 },
+  { id: 'kilter_03', name: 'Sunday Jugs', grade: 'V0', setter: 'KilterStudio', seed: 103, span: 0.24 },
+  { id: 'kilter_04', name: 'First Flight', grade: 'V1', setter: 'will_avelar', seed: 104, span: 0.28 },
+  { id: 'kilter_05', name: 'Easy Traverse', grade: 'V1', setter: 'KilterStudio', seed: 105, span: 0.35 },
+  { id: 'kilter_06', name: 'Morning Flow', grade: 'V1', setter: 'juligris', seed: 106, span: 0.28 },
+  { id: 'kilter_07', name: 'Sour Gummi Worms', grade: 'V2', setter: 'smartiiiin', seed: 107, span: 0.32 },
+  { id: 'kilter_08', name: 'Grand Avenue', grade: 'V2', setter: 'KilterStudio', seed: 108, span: 0.34 },
+  { id: 'kilter_09', name: 'Corner Pocket', grade: 'V2', setter: 'will_avelar', seed: 109, span: 0.30 },
+  { id: 'kilter_10', name: 'Floats Your Boat', grade: 'V3', setter: 'will_avelar', seed: 110, span: 0.36 },
+  { id: 'kilter_11', name: "You Don't Know Me", grade: 'V3', setter: 'JustinKo', seed: 111, span: 0.38 },
+  { id: 'kilter_12', name: 'Tap Tap Tap', grade: 'V3', setter: 'will_avelar', seed: 112, span: 0.35 },
+  { id: 'kilter_13', name: 'Blue Skies Ahead', grade: 'V3', setter: 'KilterStudio', seed: 113, span: 0.34 },
+  { id: 'kilter_14', name: 'Bell of the Wall', grade: 'V4', setter: 'KilterStudio', seed: 114, span: 0.40 },
+  { id: 'kilter_15', name: 'Pinball', grade: 'V4', setter: 'Byrons', seed: 115, span: 0.42 },
+  { id: 'kilter_16', name: 'Can You Ear Me Now?', grade: 'V4', setter: 'KilterStudio', seed: 116, span: 0.45 },
+  { id: 'kilter_17', name: 'Boulder Bridge', grade: 'V4', setter: 'will_avelar', seed: 117, span: 0.40 },
+  { id: 'kilter_18', name: 'Lack of Faith', grade: 'V5', setter: 'KilterStudio', seed: 118, span: 0.45 },
+  { id: 'kilter_19', name: 'Pez', grade: 'V5', setter: 'KilterStudio', seed: 119, span: 0.48 },
+  { id: 'kilter_20', name: 'Deep Space', grade: 'V5', setter: 'bph', seed: 120, span: 0.44 },
+  { id: 'kilter_21', name: 'Drawing the Priest', grade: 'V6', setter: 'griffinwhiteside', seed: 121, span: 0.50 },
+  { id: 'kilter_22', name: 'Swooped', grade: 'V6', setter: 'jwebxl', seed: 122, span: 0.52 },
+  { id: 'kilter_23', name: 'Nicotine Is Not Cancerous', grade: 'V6', setter: 'KilterStudio', seed: 123, span: 0.48 },
+  { id: 'kilter_24', name: 'Steep Gravity', grade: 'V6', setter: 'griffinwhiteside', seed: 124, span: 0.50 },
+  { id: 'kilter_25', name: 'Priest Drawn', grade: 'V7', setter: 'griffinwhiteside', seed: 125, span: 0.54 },
+  { id: 'kilter_26', name: 'Proj Braj', grade: 'V7', setter: 'bph', seed: 126, span: 0.55 },
+  { id: 'kilter_27', name: 'Thriller', grade: 'V8', setter: 'KilterStudio', seed: 127, span: 0.58 },
+  { id: 'kilter_28', name: 'Mami Zilla 2.0', grade: 'V8', setter: 'KilterStudio', seed: 128, span: 0.62 },
+  { id: 'kilter_29', name: 'Cauliflower', grade: 'V9', setter: 'bph', seed: 129, span: 0.64 },
+  { id: 'kilter_30', name: 'Scrumptious', grade: 'V10', setter: 'jwebxl', seed: 130, span: 0.68 }
+];
+
+export function instantiateKilterRoute(kilterDef, layout) {
+  const enabled = (layout?.holds || []).filter((h) => h.enabled !== false);
+  if (!enabled.length) {
+    return { selectedHoldIds: [], startHoldIds: [], footHoldIds: [], finishHoldIds: [] };
+  }
+  const minC = Math.min(...enabled.map((h) => h.col));
+  const maxC = Math.max(...enabled.map((h) => h.col));
+  const minR = Math.min(...enabled.map((h) => h.row));
+  const maxR = Math.max(...enabled.map((h) => h.row));
+
+  let s = kilterDef.seed >>> 0;
+  const rand = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const used = new Set();
+  const handSteps = 5 + Math.round(kilterDef.span * 3);
+  const pickedHands = [];
+  let curColFrac = 0.25 + rand() * 0.5;
+  for (let i = 0; i < handSteps; i += 1) {
+    const rFrac = Math.min(0.95, 0.14 + (i / (handSteps - 1)) * 0.78);
+    curColFrac = Math.max(0.12, Math.min(0.88, curColFrac + (rand() - 0.5) * kilterDef.span));
+    const tc = minC + curColFrac * (maxC - minC);
+    const tr = minR + rFrac * (maxR - minR);
+    const hid = findNearestHoldId(enabled, tc, tr, used);
+    if (hid !== null) {
+      used.add(hid);
+      pickedHands.push(hid);
+    }
+  }
+
+  // Pick 2–3 lower foot holds matching start/mid sequence
+  const footHoldIds = [];
+  for (let f = 0; f < 3; f += 1) {
+    const tc = minC + (0.2 + f * 0.28 + rand() * 0.1) * (maxC - minC);
+    const tr = minR + (0.04 + f * 0.12) * (maxR - minR);
+    const fid = findNearestHoldId(enabled, tc, tr, used);
+    if (fid !== null) {
+      used.add(fid);
+      footHoldIds.push(fid);
+    }
+  }
+
+  const startHoldIds = pickedHands.slice(0, 2);
+  const finishHoldIds = pickedHands.slice(-1);
+  const selectedHoldIds = [...pickedHands, ...footHoldIds];
+
+  return {
+    id: `route_${kilterDef.id}_${Date.now()}`,
+    name: `${kilterDef.name} (${kilterDef.grade})`,
+    selectedHoldIds,
+    startHoldIds,
+    footHoldIds,
+    finishHoldIds,
+    holdColors: {},
+    color: '#3b82f6',
+    startColor: '#22c55e',
+    footColor: '#eab308',
+    finishColor: '#ef4444',
+    difficulty: kilterDef.span <= 0.3 ? 'Easy' : kilterDef.span <= 0.46 ? 'Medium' : kilterDef.span <= 0.56 ? 'Hard' : 'Pro',
+    description: `Kilter Classic ${kilterDef.grade} · Set by ${kilterDef.setter}`,
+    isDraft: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+}

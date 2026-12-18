@@ -1703,3 +1703,24 @@ html, body {
   background: var(--accent-tint);
   color: var(--accent-soft);
 }
+
+/* Bluetooth connection pill & LED indicator */
+.btn--header.is-ble-connected {
+  border-color: rgba(66, 190, 101, 0.55);
+  color: #42be65;
+  background: rgba(66, 190, 101, 0.1);
+}
+
+.ble-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--text-muted);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.ble-dot.is-on {
+  background: #42be65;
+  box-shadow: 0 0 8px rgba(66, 190, 101, 0.8);
+}

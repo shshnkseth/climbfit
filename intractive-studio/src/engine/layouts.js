@@ -174,25 +174,10 @@ export function createCustomLayout(opts = {}) {
 }
 
 /**
- * Import an active layout from Purple-Print's shared localStorage config (`wallspec_last_config_v5`).
+ * Disabled browser-local import; layouts are stored exclusively in online cloud state.
  */
 export function importFromPurplePrintStorage() {
-  try {
-    const raw = window.localStorage.getItem('wallspec_last_config_v5');
-    if (!raw) return null;
-    const cfg = JSON.parse(raw);
-    const bp = calculateBlueprint(cfg);
-    return buildLayoutFromPurplePrint(bp, {
-      id: bp.spec.useCustomDimensions ? 'layout_custom' : `layout_${bp.spec.sizePreset.toLowerCase()}`,
-      name: `${bp.spec.sizePreset} (${bp.spec.widthFt}×${bp.spec.heightFt} ft)`,
-      sourceLabel: 'Purple-Print Active Config',
-      wiringMode: cfg.ledWiringMode === 'parallel' ? 'parallel' : 'series',
-      ledsPerHold: cfg.advanced?.ledsPerHole || 1,
-      gridMode: cfg.advanced?.gridMode || 'auto'
-    });
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 /**

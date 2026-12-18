@@ -6,8 +6,8 @@
  * Never mixes simulated telemetry with physical telemetry.
  */
 
-import { VirtualEspController } from './virtual-esp.js?v=13';
-import { createProtocolCommand, createTelemetryPacket, hexToRgb } from './protocol.js?v=13';
+import { VirtualEspController } from './virtual-esp.js?v=14';
+import { createProtocolCommand, createTelemetryPacket, hexToRgb } from './protocol.js?v=14';
 
 export class StudioTransport {
   constructor() {
@@ -17,6 +17,14 @@ export class StudioTransport {
     this.hardwareEndpoint = 'ws://192.168.4.1:81';
     this.hardwareConnected = false;
     this.hardwareError = '';
+
+    // Web Bluetooth (BLE GATT UART for ESP32 / ClimbFit Wall)
+    this.bleDevice = null;
+    this.bleServer = null;
+    this.bleTxChar = null;
+    this.bleConnected = false;
+    this.bleDeviceName = '';
+    this.bleError = '';
 
     // Device Monitor logs (capped ring buffer)
     this.logs = [];
@@ -105,6 +113,9 @@ export class StudioTransport {
     let telemetry;
     if (this.mode === 'simulation') {
       telemetry = await this.virtualEsp.receiveCommand(cmd);
+      if (this.bleConnected && this.bleTxChar) {
+        await this._sendBlePacket(serialized);
+      }
     } else {
       telemetry = await this._sendHardwareCommand(cmd, serialized);
     }
@@ -119,6 +130,78 @@ export class StudioTransport {
 
   async sendHeartbeat() {
     return this.sendCommand(createProtocolCommand('heartbeat', { client_time: Date.now() }));
+  }
+
+  async connectBluetooth(serviceUuid = '6e400001-b5a3-f393-e0a9-e50e24dcca9e', txUuid = '6e400002-b5a3-f393-e0a9-e50e24dcca9e') {
+    this.bleError = '';
+    if (typeof navigator === 'undefined' || !navigator.bluetooth) {
+      this.bleError = 'Web Bluetooth requires Chrome, Edge, or Bluefy (HTTPS).';
+      this._notify();
+      return { ok: false, error: this.bleError };
+    }
+    try {
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [
+          { namePrefix: 'ClimbFit' },
+          { namePrefix: 'ESP' },
+          { services: [serviceUuid] }
+        ],
+        optionalServices: [serviceUuid, '0000ffe0-0000-1000-8000-00805f9b34fb']
+      });
+      this.bleDevice = device;
+      device.addEventListener('gattserverdisconnected', () => {
+        this.bleConnected = false;
+        this.bleTxChar = null;
+        this._notify();
+      });
+      const server = await device.gatt.connect();
+      this.bleServer = server;
+      const service = await server.getPrimaryService(serviceUuid);
+      const txChar = await service.getCharacteristic(txUuid);
+      this.bleTxChar = txChar;
+      this.bleConnected = true;
+      this.bleDeviceName = device.name || 'ClimbFit Wall';
+      this._logEvent('INFO', { type: 'ble_connected', detail: `Paired with ${this.bleDeviceName}` });
+      this._notify();
+      return { ok: true, name: this.bleDeviceName };
+    } catch (err) {
+      this.bleConnected = false;
+      this.bleError = err?.name === 'NotFoundError' ? 'Bluetooth pairing cancelled.' : String(err?.message || err);
+      this._notify();
+      return { ok: false, error: this.bleError };
+    }
+  }
+
+  disconnectBluetooth() {
+    try {
+      if (this.bleDevice?.gatt?.connected) this.bleDevice.gatt.disconnect();
+    } catch {
+      // ignore
+    }
+    this.bleConnected = false;
+    this.bleTxChar = null;
+    this.bleDeviceName = '';
+    this._logEvent('INFO', { type: 'ble_disconnected', detail: 'Bluetooth disconnected' });
+    this._notify();
+  }
+
+  async _sendBlePacket(serialized) {
+    if (!this.bleConnected || !this.bleTxChar) return;
+    try {
+      const enc = new TextEncoder().encode(serialized + '\n');
+      const chunkSize = 180;
+      for (let i = 0; i < enc.length; i += chunkSize) {
+        const slice = enc.slice(i, i + chunkSize);
+        if (this.bleTxChar.writeValueWithoutResponse) {
+          await this.bleTxChar.writeValueWithoutResponse(slice);
+        } else {
+          await this.bleTxChar.writeValue(slice);
+        }
+      }
+    } catch (err) {
+      this.bleError = String(err?.message || 'BLE write error');
+      this._notify();
+    }
   }
 
   async connectHardware(endpoint) {

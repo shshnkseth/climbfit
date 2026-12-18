@@ -231,6 +231,7 @@ export const DEFAULT_GAMES = [
     difficulty: 'Easy',
     selectedHolds: [],
     wingColor: '#ec4899',
+    perchColor: '#22c55e',
     bodyColor: '#facc15',
     pauseSec: 4,
     stepMs: 280,
