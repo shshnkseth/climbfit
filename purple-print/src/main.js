@@ -1,12 +1,12 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=23';
-import { calculateBlueprint, convertBomUnitPrice } from './engine/calculator.js?v=23';
-import { parseShareSearch, buildShareUrl } from './engine/share.js?v=23';
-import { validateBlueprint } from './engine/validator.js?v=23';
-import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=23';
-import { ICONS } from './ui/icons.js?v=23';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=23';
-import { DEFAULT_BG_PRINT } from './ui/stage-background.js?v=23';
-import { renderDesignStage } from './ui/stage-design.js?v=23';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=24';
+import { calculateBlueprint, convertBomUnitPrice } from './engine/calculator.js?v=24';
+import { parseShareSearch, buildShareUrl } from './engine/share.js?v=24';
+import { validateBlueprint } from './engine/validator.js?v=24';
+import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=24';
+import { ICONS } from './ui/icons.js?v=24';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=24';
+import { DEFAULT_BG_PRINT } from './ui/stage-background.js?v=24';
+import { renderDesignStage } from './ui/stage-design.js?v=24';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',

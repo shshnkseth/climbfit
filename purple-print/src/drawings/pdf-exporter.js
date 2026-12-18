@@ -4,8 +4,8 @@
  * Page format: A4 Landscape (841.89 x 595.28 pt), Y-up PDF user space.
  */
 
-import { buildAllViews } from './views.js?v=23';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=23';
+import { buildAllViews } from './views.js?v=24';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=24';
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -281,33 +281,33 @@ function drawPageChrome(page, pageNum, totalPages, spec, sheetTitle, docTitle = 
 
   // Top title banner
   page.rect(m, PAGE_H - m - 32, PAGE_W - m * 2, 32, { fill: '#f5f5f8', stroke: '#8d8d8d', width: 0.7 });
-  page.text(m + 10, PAGE_H - m - 14, `CLIMBFIT // ${(docTitle || 'purple-print').toUpperCase()} — ${sheetTitle}`, {
+  page.text(m + 10, PAGE_H - m - 14, `${docTitle || 'purple-print'} - ${sheetTitle} | ClimbFit`, {
     size: 10.5,
     bold: true
   });
   page.text(
     m + 10,
     PAGE_H - m - 26,
-    `Size: ${spec.sizePreset} (${spec.widthFt}x${spec.heightFt} ft / ${spec.widthMm}x${spec.heightMm} mm) | Frame: ${spec.frameConfig === 'modular' ? 'Modular (8ft/4ft)' : 'Fixed Perimeter'
-    } | Overhang: ${spec.angleDeg} deg`,
+    `${spec.sizePreset} (${spec.widthFt}x${spec.heightFt} ft) | ${spec.frameConfig === 'modular' ? 'Modular Frame' : 'Fixed Frame'
+    } | ${spec.angleDeg} deg overhang`,
     { size: 8, color: '#525252', mono: true }
   );
-  page.text(PAGE_W - m - 10, PAGE_H - m - 19, `SHEET ${pageNum} OF ${totalPages}`, {
+  page.text(PAGE_W - m - 10, PAGE_H - m - 19, `Page ${pageNum} of ${totalPages}`, {
     size: 8.5,
     bold: true,
     mono: true,
     align: 'right'
   });
 
-  // Footer disclaimer
+  // Footer note
   page.rect(m, m, PAGE_W - m * 2, 18, { fill: '#f4f4f4', stroke: '#c6c6c6', width: 0.5 });
   page.text(
     m + 8,
     m + 6,
-    'NOTICE: Preliminary geometric calculations and material estimates only. Obtain structural engineer sign-off before fabrication or installation.',
+    'Guide only - confirm structure with an engineer before building.',
     { size: 7, color: '#525252' }
   );
-  page.text(PAGE_W - m - 8, m + 6, `Generated ${new Date().toISOString().slice(0, 10)}`, {
+  page.text(PAGE_W - m - 8, m + 6, `Date: ${new Date().toISOString().slice(0, 10)}`, {
     size: 7,
     color: '#525252',
     mono: true,
@@ -352,11 +352,11 @@ function drawTable(page, x, yTop, colWidths, headers, rows, { rowH = 16, fontSiz
 
 export const PDF_SHEET_DEFS = [
   { id: 'summary', label: 'Specs & Comparison' },
-  { id: 'front_side', label: 'Front & Side Elevations' },
-  { id: 'rear_panels', label: 'Rear Frame & Panels' },
-  { id: 'drilling', label: 'Drilling Grid & Cut List' },
-  { id: 'bom', label: 'Bill of Materials (INR)' },
-  { id: 'led', label: 'LED Wiring & Circuit' }
+  { id: 'front_side', label: 'Front & Side Views' },
+  { id: 'rear_panels', label: 'Frame & Panels' },
+  { id: 'drilling', label: 'Drilling & Cut List' },
+  { id: 'bom', label: 'Materials & Cost' },
+  { id: 'led', label: 'LED Wiring' }
 ];
 
 /**
@@ -388,76 +388,71 @@ export function generateBlueprintPdfBytes(
   if (activeSet.has('summary')) {
     pageNum += 1;
     const p1 = new PdfPageCanvas();
-    drawPageChrome(p1, pageNum, totalPages, spec, 'SPECIFICATION & FRAME COMPARISON', docTitle);
+    drawPageChrome(p1, pageNum, totalPages, spec, 'Wall Specs & Comparison', docTitle);
 
     const topY = PAGE_H - 68;
-    p1.text(36, topY, '1. WALL GEOMETRY & ANGLE PARAMETERS', { size: 9.5, bold: true, color: '#6c2bd9' });
+    p1.text(36, topY, 'Wall Specs', { size: 9.5, bold: true, color: '#6c2bd9' });
     let yCursor = drawTable(
       p1,
       36,
       topY - 8,
       [185, 195],
-      ['Parameter', { label: 'Value', mono: true }],
+      ['Item', { label: 'Details', mono: true }],
       [
-        ['Wall Size & Envelope', `${spec.sizePreset}: ${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ` + ${uLen(spec.kickerHeightMm)} kicker` : ''}`],
-        ['Climbing Surface Area', `${spec.areaSqFt} sq ft (${spec.areaSqM} m2)`],
-        ['Selected Frame Mode', spec.frameConfig === 'modular' ? 'Modular (8ft/4ft bolted)' : 'Fixed Perimeter (welded)'],
-        ['Steel Section Profile', `${spec.pipeProfile.label} (${spec.pipeKgPerM} kg/m)`],
-        ['Plywood Spec & Sheets', `${spec.plywoodThicknessMm} mm BWP | ${panelLayout.totalStockSheets} sheets`],
-        ['Drilling Grid (Cols x Rows)', `${drillingGrid.actualCols} cols x ${drillingGrid.actualRows} rows (${spec.gridPitchXMm} mm / ${(spec.gridPitchXMm / 25.4).toFixed(2)} in c/c)`],
-        ['M10 T-Nut Holes & LEDs', `${drillingGrid.totalHoles} holes (M10 T-nut) | ${drillingGrid.totalLeds} LEDs${spec.includeKicker ? ` (incl. ${drillingGrid.kickerHolesCount} kicker)` : ''}`],
-        ['Wall Overhang Angle', `${angleGeometry.angleDeg} deg from vertical`],
-        ['Overhang Projection / Top H', `${uLen(angleGeometry.overhangProjectionMm)} / ${uLen(angleGeometry.wallTopHeightMm)}`],
-        ['Hinge Pivot (X, Y)', formatCoordPair(angleGeometry.hinge.x, angleGeometry.hinge.y, unit)],
-        ['Upper Sheave Anchor (X, Y)', formatCoordPair(angleGeometry.sheave.x, angleGeometry.sheave.y, unit)],
-        ['Manual Hand Winch (X, Y)', `${formatCoordPair(angleGeometry.winch.x, angleGeometry.winch.y, unit)}`],
-        ['Cable Span / Total Rope', `${uLen(angleGeometry.cableSpanMm)} / ${uLen(angleGeometry.cableTotalMm)}`],
-        ['Mechanical Lock Strut Len', `${uLen(angleGeometry.lockStrutMm)} (pin-indexed)`]
+        ['Wall Size', `${spec.sizePreset}: ${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ` + ${uLen(spec.kickerHeightMm)} kicker` : ''}`],
+        ['Area', `${spec.areaSqFt} sq ft (${spec.areaSqM} m2)`],
+        ['Frame', spec.frameConfig === 'modular' ? 'Modular (8ft / 4ft)' : 'Fixed Frame'],
+        ['Steel Pipe', `${spec.pipeProfile.label} (${spec.pipeKgPerM} kg/m)`],
+        ['Plywood', `${spec.plywoodThicknessMm} mm BWP | ${panelLayout.totalStockSheets} sheets`],
+        ['Hole Grid', `${drillingGrid.actualCols} cols x ${drillingGrid.actualRows} rows (${spec.gridPitchXMm} mm c/c)`],
+        ['Holes & LEDs', `${drillingGrid.totalHoles} holes (M10) | ${drillingGrid.totalLeds} LEDs${spec.includeKicker ? ` (${drillingGrid.kickerHolesCount} on kicker)` : ''}`],
+        ['Overhang Angle', `${angleGeometry.angleDeg} deg`],
+        ['Overhang Reach / Height', `${uLen(angleGeometry.overhangProjectionMm)} / ${uLen(angleGeometry.wallTopHeightMm)}`],
+        ['Hinge Point', formatCoordPair(angleGeometry.hinge.x, angleGeometry.hinge.y, unit)],
+        ['Top Pulley', formatCoordPair(angleGeometry.sheave.x, angleGeometry.sheave.y, unit)],
+        ['Winch Position', `${formatCoordPair(angleGeometry.winch.x, angleGeometry.winch.y, unit)}`],
+        ['Cable Length (Span / Total)', `${uLen(angleGeometry.cableSpanMm)} / ${uLen(angleGeometry.cableTotalMm)}`],
+        ['Lock Bar Length', `${uLen(angleGeometry.lockStrutMm)}`]
       ],
       { rowH: 14.5, fontSize: 7.3 }
     );
 
-    p1.text(36, yCursor - 18, '2. PRESET ANGLE CABLE & LOCK STRUT INDEX TABLE', { size: 9, bold: true, color: '#6c2bd9' });
+    p1.text(36, yCursor - 18, 'Cable & Lock Bar by Angle', { size: 9, bold: true, color: '#6c2bd9' });
     drawTable(
       p1,
       36,
       yCursor - 26,
       [110, 135, 135],
-      ['Angle (deg)', { label: 'Cable Span (mm)', align: 'right', mono: true }, { label: 'Lock Strut (mm)', align: 'right', mono: true }],
+      ['Angle', { label: 'Cable Span (mm)', align: 'right', mono: true }, { label: 'Lock Bar (mm)', align: 'right', mono: true }],
       angleGeometry.lockPinTable.map((r) => [`${r.angleDeg} deg`, r.cableSpanMm, r.lockStrutMm]),
       { rowH: 14.5, fontSize: 7.3 }
     );
 
     const rightX = 434;
-    p1.text(rightX, topY, '3. FRAME CONFIGURATION COMPARISON (PRELIMINARY)', { size: 9.5, bold: true, color: '#6c2bd9' });
+    p1.text(rightX, topY, 'Frame Comparison', { size: 9.5, bold: true, color: '#6c2bd9' });
     let ry = drawTable(
       p1,
       rightX,
       topY - 8,
       [142, 115, 115],
       [
-        'Metric',
-        { label: 'Modular Frame', align: 'right', mono: true },
-        { label: 'Fixed Perimeter', align: 'right', mono: true }
+        'Item',
+        { label: 'Modular', align: 'right', mono: true },
+        { label: 'Fixed', align: 'right', mono: true }
       ],
       [
-        ['Pipe Running Length', `${comparison.modular.pipeLengthM} m`, `${comparison.fixed.pipeLengthM} m`],
-        ['6 m Stock Pipe Count', `${comparison.modular.stockPipes6m} nos`, `${comparison.fixed.stockPipes6m} nos`],
-        ['Estimated Pipe Weight', `${comparison.modular.pipeWeightKg} kg`, `${comparison.fixed.pipeWeightKg} kg`],
-        ['Joining Hardware', `${comparison.modular.joiningHardwareCount} bolts`, '0 seam bolts'],
-        ['Fabricated Sections', `${comparison.modular.sectionsCount} modules`, '1 continuous'],
-        ['Material Subtotal (INR)', `INR ${comparison.modular.materialSubtotalInr.toLocaleString('en-IN')}`, `INR ${comparison.fixed.materialSubtotalInr.toLocaleString('en-IN')}`],
-        ['Est. Grand Total (INR)', `INR ${comparison.modular.grandTotalInr.toLocaleString('en-IN')}`, `INR ${comparison.fixed.grandTotalInr.toLocaleString('en-IN')}`]
+        ['Pipe Length', `${comparison.modular.pipeLengthM} m`, `${comparison.fixed.pipeLengthM} m`],
+        ['6 m Pipe Bars', `${comparison.modular.stockPipes6m}`, `${comparison.fixed.stockPipes6m}`],
+        ['Pipe Weight', `${comparison.modular.pipeWeightKg} kg`, `${comparison.fixed.pipeWeightKg} kg`],
+        ['Seam Bolts', `${comparison.modular.joiningHardwareCount}`, '0'],
+        ['Sections', `${comparison.modular.sectionsCount} modules`, '1 frame'],
+        ['Material Cost', `INR ${comparison.modular.materialSubtotalInr.toLocaleString('en-IN')}`, `INR ${comparison.fixed.materialSubtotalInr.toLocaleString('en-IN')}`],
+        ['Total Cost', `INR ${comparison.modular.grandTotalInr.toLocaleString('en-IN')}`, `INR ${comparison.fixed.grandTotalInr.toLocaleString('en-IN')}`]
       ],
       { rowH: 16, fontSize: 7.4 }
     );
 
-    p1.text(rightX, ry - 12, 'Note: Comparison reflects preliminary geometry & editable rates, not structural approval.', {
-      size: 7,
-      color: '#525252'
-    });
-
-    p1.text(rightX, ry - 32, `4. AUTOMATED VALIDATION (${validation.passedCount}/${validation.totalCount} PASSED)`, {
+    p1.text(rightX, ry - 22, `Checks (${validation.passedCount}/${validation.totalCount} Passed)`, {
       size: 9,
       bold: true,
       color: validation.valid ? '#198038' : '#da1e28'
@@ -465,10 +460,10 @@ export function generateBlueprintPdfBytes(
     drawTable(
       p1,
       rightX,
-      ry - 40,
+      ry - 30,
       [82, 238, 52],
-      ['Category', 'Check', { label: 'Status', align: 'right', mono: true }],
-      validation.checks.map((c) => [c.category, c.label, c.passed ? 'PASS' : 'FAIL']),
+      ['Area', 'Check', { label: 'Result', align: 'right', mono: true }],
+      validation.checks.map((c) => [c.category, c.label, c.passed ? 'OK' : 'ISSUE']),
       { rowH: 15, fontSize: 7.1 }
     );
 
@@ -478,28 +473,28 @@ export function generateBlueprintPdfBytes(
   if (activeSet.has('front_side')) {
     pageNum += 1;
     const p2 = new PdfPageCanvas();
-    drawPageChrome(p2, pageNum, totalPages, spec, 'FRONT & SIDE ELEVATION DRAWINGS', docTitle);
-    p2.drawSceneInBox(views.front, 28, 48, 386, PAGE_H - 110, 'FRONT ELEVATION — CLIMBING FACE');
-    p2.drawSceneInBox(views.side, 424, 48, 390, PAGE_H - 110, `SIDE ELEVATION — ${spec.angleDeg} DEG OVERHANG`);
+    drawPageChrome(p2, pageNum, totalPages, spec, 'Front & Side Views', docTitle);
+    p2.drawSceneInBox(views.front, 28, 48, 386, PAGE_H - 110, 'Front View');
+    p2.drawSceneInBox(views.side, 424, 48, 390, PAGE_H - 110, `Side View (${spec.angleDeg} deg)`);
     builtPages.push(p2);
   }
 
   if (activeSet.has('rear_panels')) {
     pageNum += 1;
     const p3 = new PdfPageCanvas();
-    drawPageChrome(p3, pageNum, totalPages, spec, 'STRUCTURAL FRAME & PANEL LAYOUT', docTitle);
+    drawPageChrome(p3, pageNum, totalPages, spec, 'Frame & Panels', docTitle);
     p3.drawSceneInBox(views.rear, 28, 48, 386, PAGE_H - 110, views.rear.meta.title);
-    p3.drawSceneInBox(views.panels, 424, 48, 390, PAGE_H - 110, 'PLYWOOD PANEL & NESTING LAYOUT');
+    p3.drawSceneInBox(views.panels, 424, 48, 390, PAGE_H - 110, 'Plywood Panels');
     builtPages.push(p3);
   }
 
   if (activeSet.has('drilling')) {
     pageNum += 1;
     const p4 = new PdfPageCanvas();
-    drawPageChrome(p4, pageNum, totalPages, spec, 'DRILLING GRID & FABRICATION CUT SCHEDULES', docTitle);
-    p4.drawSceneInBox(views.drilling, 28, 48, 386, PAGE_H - 110, 'T-NUT DRILLING GRID');
+    drawPageChrome(p4, pageNum, totalPages, spec, 'Drilling & Cut List', docTitle);
+    p4.drawSceneInBox(views.drilling, 28, 48, 386, PAGE_H - 110, 'Drilling Grid');
 
-    p4.text(428, PAGE_H - 68, `FABRICATION CUT SCHEDULE (${frame.type === 'modular' ? 'BY MODULE TYPE' : 'CONTINUOUS'})`, {
+    p4.text(428, PAGE_H - 68, `Pipe Cut List (${frame.type === 'modular' ? 'By Module' : 'Single Frame'})`, {
       size: 9,
       bold: true,
       color: '#6c2bd9'
@@ -510,7 +505,7 @@ export function generateBlueprintPdfBytes(
       p4.text(
         428,
         schedY,
-        `${sched.category} [${sched.typeLabel}] x ${sched.moduleCount} (${sched.moduleIds.join(', ')}) — ${sched.pipeLengthPerModuleM} m / ${sched.weightPerModuleKg} kg ea`,
+        `${sched.category} [${sched.typeLabel}] x ${sched.moduleCount} (${sched.moduleIds.join(', ')}) - ${sched.pipeLengthPerModuleM} m / ${sched.weightPerModuleKg} kg ea`,
         { size: 7.5, bold: true }
       );
       schedY = drawTable(
@@ -518,7 +513,7 @@ export function generateBlueprintPdfBytes(
         428,
         schedY - 6,
         [188, 92, 96],
-        ['Member Role', { label: 'Cut Len (mm)', align: 'right', mono: true }, { label: 'Qty / Unit', align: 'right', mono: true }],
+        ['Part', { label: 'Length (mm)', align: 'right', mono: true }, { label: 'Qty', align: 'right', mono: true }],
         sched.cutList.map((c) => [c.role, c.cutLengthMm, c.qtyPerModule]),
         { rowH: 14, fontSize: 7.2 }
       );
@@ -535,14 +530,14 @@ export function generateBlueprintPdfBytes(
   if (activeSet.has('led')) {
     pageNum += 1;
     const p6 = new PdfPageCanvas();
-    drawPageChrome(p6, pageNum, totalPages, spec, 'LED WIRING ORDER & CIRCUIT DIAGRAM', docTitle);
+    drawPageChrome(p6, pageNum, totalPages, spec, 'LED Wiring', docTitle);
     p6.drawSceneInBox(
       views.led,
       28,
       48,
       PAGE_W - 56,
       PAGE_H - 110,
-      `LED CONFIG (${ledLayout.wiringMode === 'parallel' ? 'PARALLEL ROWS' : 'SERIES COL SERPENTINE'}) - ${ledLayout.totalLeds} LEDs`
+      `LED Wiring (${ledLayout.wiringMode === 'parallel' ? 'Parallel Rows' : 'Series Column'}) - ${ledLayout.totalLeds} LEDs`
     );
     builtPages.push(p6);
   }
@@ -627,8 +622,8 @@ function assemblePdfBytes(pages) {
 function buildBomPdfPage(blueprint, pageNum, totalPages, docTitle = 'purple-print') {
   const { spec, bom } = blueprint;
   const page = new PdfPageCanvas();
-  drawPageChrome(page, pageNum, totalPages, spec, 'BILL OF MATERIALS & COST ESTIMATE (INR)', docTitle);
-  page.text(32, PAGE_H - 68, 'BILL OF MATERIALS (PRELIMINARY ESTIMATE — USER EDITABLE RATES)', {
+  drawPageChrome(page, pageNum, totalPages, spec, 'Materials & Cost', docTitle);
+  page.text(32, PAGE_H - 68, 'Materials List', {
     size: 9.5,
     bold: true,
     color: '#6c2bd9'
@@ -639,7 +634,7 @@ function buildBomPdfPage(blueprint, pageNum, totalPages, docTitle = 'purple-prin
   const bomRows = (
     includedBomItems.length
       ? includedBomItems
-      : [{ material: 'No items selected in BOM', qty: 0, unit: '-', weightKg: 0, unitPriceInr: 0, lineTotalInr: 0 }]
+      : [{ material: 'No items selected', qty: 0, unit: '-', weightKg: 0, unitPriceInr: 0, lineTotalInr: 0 }]
   ).map((item) => [
     item.material,
     item.qty,
@@ -655,11 +650,11 @@ function buildBomPdfPage(blueprint, pageNum, totalPages, docTitle = 'purple-prin
     PAGE_H - 78,
     [350, 62, 54, 80, 110, 120],
     [
-      'Material & Specification',
+      'Item',
       { label: 'Qty', align: 'right', mono: true },
       'Unit',
       { label: 'Weight (kg)', align: 'right', mono: true },
-      { label: 'Unit Price (INR)', align: 'right', mono: true },
+      { label: 'Rate (INR)', align: 'right', mono: true },
       { label: 'Total (INR)', align: 'right', mono: true }
     ],
     bomRows,
@@ -673,24 +668,23 @@ function buildBomPdfPage(blueprint, pageNum, totalPages, docTitle = 'purple-prin
     sumX,
     sumY,
     [208, 120],
-    ['Cost Component', { label: 'Amount (INR)', align: 'right', mono: true }],
+    ['Summary', { label: 'Amount', align: 'right', mono: true }],
     [
-      ['Total Estimated Material Weight', `${bom.totalWeightKg.toFixed(1)} kg`],
-      ['Material Subtotal', `INR ${bom.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
-      [`Wastage Allowance (${bom.wastagePct}%)`, `INR ${bom.wastageInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
-      [`Labour Allowance (${bom.labourPct}%)`, `INR ${bom.labourInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+      ['Total Weight', `${bom.totalWeightKg.toFixed(1)} kg`],
+      ['Subtotal', `INR ${bom.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+      [`Wastage (${bom.wastagePct}%)`, `INR ${bom.wastageInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+      [`Labour (${bom.labourPct}%)`, `INR ${bom.labourInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
       [`GST (${bom.gstPct}%)`, `INR ${bom.gstInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
-      ['APPROXIMATE GRAND TOTAL', `INR ${bom.grandTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`]
+      ['Grand Total', `INR ${bom.grandTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`]
     ],
     { rowH: 17, fontSize: 8 }
   );
 
-  page.text(32, sumY - 14, 'DESIGN & SAFETY NOTES:', { size: 8.5, bold: true });
-  page.text(32, sumY - 28, '1. Manual hand winch must be mounted to an independent supporting column/wall.', { size: 7.5, color: '#525252' });
-  page.text(32, sumY - 40, '2. Engage mechanical pin-lock safety strut at the target angle before climbing.', { size: 7.5, color: '#525252' });
-  page.text(32, sumY - 52, '3. Pipe sizes, anchors, and weld details require structural engineer verification.', { size: 7.5, color: '#525252' });
+  page.text(32, sumY - 14, 'Notes:', { size: 8.5, bold: true });
+  page.text(32, sumY - 28, '1. Mount winch to a separate post.', { size: 7.5, color: '#525252' });
+  page.text(32, sumY - 40, '2. Lock safety bar before climbing.', { size: 7.5, color: '#525252' });
   if (excludedBomItems.length > 0) {
-    page.text(32, sumY - 68, `Excluded BOM items (${excludedBomItems.length}): ${excludedBomItems.map((i) => i.material).join(', ')}`, {
+    page.text(32, sumY - 56, `Not included (${excludedBomItems.length}): ${excludedBomItems.map((i) => i.material).join(', ')}`, {
       size: 7.0,
       color: '#525252'
     });

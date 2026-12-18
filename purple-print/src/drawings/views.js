@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=23';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=23';
-import { roundTo } from '../engine/calculator.js?v=23';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=23';
+import { DrawingScene } from './primitives.js?v=24';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=24';
+import { roundTo } from '../engine/calculator.js?v=24';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=24';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
@@ -14,9 +14,9 @@ export function buildFrontView(blueprint, unit = 'mm') {
 
   const scene = new DrawingScene({
     id: 'front',
-    title: 'FRONT ELEVATION — CLIMBING SURFACE',
-    subtitle: `${formatDims2D(widthMm, heightMm, unit)}${spec.includeKicker ? ` + ${uLen(spec.kickerHeightMm)} kicker` : ''} | ${drillingGrid.actualRows}R × ${drillingGrid.actualCols}C | ${drillingGrid.totalHoles} holes / ${drillingGrid.totalLeds} LEDs`,
-    scaleNote: 'TRUE FACE DIMENSIONS (INCLINED PLANE)'
+    title: 'Front View',
+    subtitle: `${formatDims2D(widthMm, heightMm, unit)}${spec.includeKicker ? ` + ${uLen(spec.kickerHeightMm)} kicker` : ''} | ${drillingGrid.actualRows}×${drillingGrid.actualCols} grid | ${drillingGrid.totalHoles} holes`,
+    scaleNote: 'True wall face size'
   });
 
   // Floor datum below hinge
@@ -24,7 +24,7 @@ export function buildFrontView(blueprint, unit = 'mm') {
     stroke: '#525252',
     width: 1.6
   });
-  scene.text(-330, -hingeHeightMm + 35, `FLOOR DATUM (0 ${unit})`, {
+  scene.text(-330, -hingeHeightMm + 35, `Floor (0 ${unit})`, {
     color: '#525252',
     size: 9,
     align: 'left',
@@ -154,16 +154,16 @@ export function buildRearView(blueprint, unit = 'mm') {
   const uLen = (mm) => formatLength(mm, unit);
   const pw = spec.pipeProfile.widthMm;
   const profileDesc = `${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm ${
-    isModular ? 'Hollow Rect (RHS)' : 'Hollow Square (SHS)'
+    isModular ? 'Rect Pipe' : 'Square Pipe'
   }`;
 
   const scene = new DrawingScene({
     id: 'rear',
     title: isModular
-      ? `REAR FRAME — MODULAR (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm RHS)`
-      : `REAR FRAME — FIXED (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm SHS)`,
-    subtitle: `${profileDesc} | Pipe ${uLen(pw)} inside board edges | ${uLen(frame.totalPipeLengthMm)} total`,
-    scaleNote: 'TRUE-SCALE PIPE THICKNESS FLUSH INSIDE BOARD EDGES'
+      ? `Rear Frame - Modular (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm)`
+      : `Rear Frame - Fixed (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm)`,
+    subtitle: `${profileDesc} | ${uLen(pw)} inside edge | ${uLen(frame.totalPipeLengthMm)} total`,
+    scaleNote: 'Pipe sits flush inside board edges'
   });
 
   // Plywood board backing envelope (outer edges)
@@ -220,7 +220,7 @@ export function buildRearView(blueprint, unit = 'mm') {
 
   // Callout noting pipe face width sits inside the board perimeter edge
   scene.line(pw, heightMm - pw - 60, pw + 180, heightMm + 110, { stroke: '#0f62fe', width: 1.0 });
-  scene.text(pw + 195, heightMm + 115, `PIPE FACE ${uLen(pw)} INSIDE BOARD EDGE`, {
+  scene.text(pw + 195, heightMm + 115, `Pipe ${uLen(pw)} inside edge`, {
     color: '#0f62fe',
     size: 8.5,
     align: 'left',
@@ -282,7 +282,7 @@ export function buildRearView(blueprint, unit = 'mm') {
       stroke: '#161616',
       width: 1.0
     });
-    scene.text(cx, cy + 28, 'CONTINUOUS WELDED PERIMETER FRAME', {
+    scene.text(cx, cy + 28, 'Single Welded Frame', {
       color: '#161616',
       size: 10,
       align: 'center',
@@ -308,7 +308,7 @@ export function buildRearView(blueprint, unit = 'mm') {
   for (const lx of lugXs) {
     scene.rect(lx - 65, attachY - 45, 130, 90, { fill: '#fff1f1', stroke: '#da1e28', width: 1.4 });
     scene.circle(lx, attachY, 20, { fill: '#da1e28', stroke: '#161616', width: 0.8 });
-    scene.text(lx, attachY + 95, 'WINCH CABLE LUG', {
+    scene.text(lx, attachY + 95, 'Winch Hook', {
       color: '#da1e28',
       size: 8,
       align: 'center',
@@ -318,7 +318,7 @@ export function buildRearView(blueprint, unit = 'mm') {
 
     scene.rect(lx - 55, lockY - 40, 110, 80, { fill: '#edf5ff', stroke: '#0f62fe', width: 1.4 });
     scene.circle(lx, lockY, 18, { fill: '#0f62fe', stroke: '#161616', width: 0.8 });
-    scene.text(lx, lockY - 95, 'LOCK STRUT CLEVIS', {
+    scene.text(lx, lockY - 95, 'Lock Bracket', {
       color: '#0f62fe',
       size: 8,
       align: 'center',
@@ -353,9 +353,9 @@ export function buildSideView(blueprint, unit = 'mm') {
 
   const scene = new DrawingScene({
     id: 'side',
-    title: `SIDE ELEVATION — ${g.angleDeg}° OVERHANG & WINCH GEOMETRY`,
-    subtitle: `Cable span: ${uLen(g.cableSpanMm)} | Total rope: ${uLen(g.cableTotalMm)} | Lock strut: ${uLen(g.lockStrutMm)}`,
-    scaleNote: 'SIDE SECTION SHOWING INDEPENDENT WINCH SUPPORT & MECHANICAL LOCK'
+    title: `Side View (${g.angleDeg}° overhang)`,
+    subtitle: `Cable: ${uLen(g.cableSpanMm)} | Total rope: ${uLen(g.cableTotalMm)} | Lock bar: ${uLen(g.lockStrutMm)}`,
+    scaleNote: 'Side view showing support post, winch, and lock bar'
   });
 
   const maxX = Math.max(g.frontTop.x, g.hinge.x + 800) + 550;
@@ -363,7 +363,7 @@ export function buildSideView(blueprint, unit = 'mm') {
 
   // Floor line
   scene.line(minX, 0, maxX, 0, { stroke: '#161616', width: 2.0 });
-  scene.text(minX + 40, -110, `FLOOR (Y = 0 ${unit})`, {
+  scene.text(minX + 40, -110, `Floor (0 ${unit})`, {
     color: '#525252',
     size: 9,
     align: 'left',
@@ -388,7 +388,7 @@ export function buildSideView(blueprint, unit = 'mm') {
     stroke: '#161616',
     width: 1.2
   });
-  scene.text(-colW - 50, colTopY + 90, 'INDEPENDENT SUPPORT STRUCTURE', {
+  scene.text(-colW - 50, colTopY + 90, 'Support Post', {
     color: '#161616',
     size: 9,
     align: 'left',
@@ -469,7 +469,7 @@ export function buildSideView(blueprint, unit = 'mm') {
     width: 1.0,
     dash: '6 4'
   });
-  scene.text(g.hinge.x - 40, g.hinge.y + refLen + 60, '0° VERTICAL', {
+  scene.text(g.hinge.x - 40, g.hinge.y + refLen + 60, '0° Vertical', {
     color: '#0f62fe',
     size: 8.5,
     align: 'right',
@@ -486,7 +486,7 @@ export function buildSideView(blueprint, unit = 'mm') {
     scene.text(
       g.hinge.x + (arcR + 140) * Math.cos(midRad),
       g.hinge.y + (arcR + 140) * Math.sin(midRad),
-      `${g.angleDeg}° OVERHANG`,
+      `${g.angleDeg}° Overhang`,
       {
         color: '#0f62fe',
         size: 10,
@@ -498,7 +498,7 @@ export function buildSideView(blueprint, unit = 'mm') {
   }
 
   scene.circle(g.hinge.x, g.hinge.y, 40, { fill: '#ffffff', stroke: '#da1e28', width: 2.0 });
-  scene.text(g.hinge.x + 80, g.hinge.y - 70, `HINGE ${formatCoordPair(g.hinge.x, g.hinge.y, unit)}`, {
+  scene.text(g.hinge.x + 80, g.hinge.y - 70, `Hinge ${formatCoordPair(g.hinge.x, g.hinge.y, unit)}`, {
     color: '#da1e28',
     size: 8.5,
     align: 'left',
@@ -515,7 +515,7 @@ export function buildSideView(blueprint, unit = 'mm') {
   scene.circle(g.lockWall.x, g.lockWall.y, 32, { fill: '#defbe6', stroke: '#198038', width: 1.5 });
   const lockMidX = (g.lockBase.x + g.lockWall.x) / 2;
   const lockMidY = (g.lockBase.y + g.lockWall.y) / 2;
-  scene.text(lockMidX, lockMidY - 120, `LOCK STRUT (${uLen(g.lockStrutMm)})`, {
+  scene.text(lockMidX, lockMidY - 120, `Lock Bar (${uLen(g.lockStrutMm)})`, {
     color: '#198038',
     size: 8.5,
     align: 'center',
@@ -537,7 +537,7 @@ export function buildSideView(blueprint, unit = 'mm') {
 
   scene.circle(g.sheave.x, g.sheave.y, 65, { fill: '#fff1f1', stroke: '#da1e28', width: 1.8 });
   scene.circle(g.sheave.x, g.sheave.y, 16, { fill: '#161616', stroke: '#161616', width: 1.0 });
-  scene.text(g.sheave.x + 110, g.sheave.y + 40, `SHEAVE ${formatCoordPair(g.sheave.x, g.sheave.y, unit)}`, {
+  scene.text(g.sheave.x + 110, g.sheave.y + 40, `Pulley ${formatCoordPair(g.sheave.x, g.sheave.y, unit)}`, {
     color: '#da1e28',
     size: 8.5,
     align: 'left',
@@ -548,7 +548,7 @@ export function buildSideView(blueprint, unit = 'mm') {
   scene.circle(g.attach.x, g.attach.y, 30, { fill: '#da1e28', stroke: '#161616', width: 1.2 });
   const cableMidX = (g.attach.x + g.sheave.x) / 2;
   const cableMidY = (g.attach.y + g.sheave.y) / 2;
-  scene.text(cableMidX, cableMidY + 130, `CABLE SPAN = ${uLen(g.cableSpanMm)}`, {
+  scene.text(cableMidX, cableMidY + 130, `Cable Span = ${uLen(g.cableSpanMm)}`, {
     color: '#da1e28',
     size: 8.5,
     align: 'center',
@@ -564,7 +564,7 @@ export function buildSideView(blueprint, unit = 'mm') {
   });
   scene.circle(g.winch.x - 50, g.winch.y, 55, { fill: '#f4f4f4', stroke: '#161616', width: 1.4 });
   scene.line(g.winch.x - 50, g.winch.y, g.winch.x - 190, g.winch.y + 110, { stroke: '#161616', width: 2.2 });
-  scene.text(g.winch.x - 180, g.winch.y - 160, `MANUAL WINCH\n(Y = ${uLen(g.winch.y)})`, {
+  scene.text(g.winch.x - 180, g.winch.y - 160, `Hand Winch\n(Y = ${uLen(g.winch.y)})`, {
     color: '#161616',
     size: 8.5,
     align: 'right',
@@ -573,9 +573,9 @@ export function buildSideView(blueprint, unit = 'mm') {
   });
 
   // Dimensions
-  scene.dimension(0, 0, g.frontTop.x, 0, -250, `OVERHANG = ${uLen(g.frontTop.x)}`);
-  scene.dimension(g.frontTop.x, 0, g.frontTop.x, g.wallTopHeightMm, -340, `TOP H = ${uLen(g.wallTopHeightMm)}`);
-  scene.dimension(g.hinge.x, g.hinge.y, g.rearTop.x, g.rearTop.y, 260, `FACE L = ${uLen(spec.heightMm)}`);
+  scene.dimension(0, 0, g.frontTop.x, 0, -250, `Reach = ${uLen(g.frontTop.x)}`);
+  scene.dimension(g.frontTop.x, 0, g.frontTop.x, g.wallTopHeightMm, -340, `Height = ${uLen(g.wallTopHeightMm)}`);
+  scene.dimension(g.hinge.x, g.hinge.y, g.rearTop.x, g.rearTop.y, 260, `Wall = ${uLen(spec.heightMm)}`);
 
   return scene;
 }
@@ -590,9 +590,9 @@ export function buildPanelLayoutView(blueprint, unit = 'mm') {
 
   const scene = new DrawingScene({
     id: 'panels',
-    title: 'PLYWOOD PANEL LAYOUT & STOCK SHEET NESTING',
-    subtitle: `${panelLayout.totalStockSheets} × (${formatDims2D(SHEET_WIDTH_MM, SHEET_HEIGHT_MM, unit)}) | ${panelLayout.utilizationPct}% used | ${panelLayout.netPlywoodWeightKg} kg`,
-    scaleNote: `STANDARD SHEET = ${formatDims2D(SHEET_WIDTH_MM, SHEET_HEIGHT_MM, unit)}`
+    title: 'Plywood Panels',
+    subtitle: `${panelLayout.totalStockSheets} sheets (${formatDims2D(SHEET_WIDTH_MM, SHEET_HEIGHT_MM, unit)}) | ${panelLayout.utilizationPct}% used | ${panelLayout.netPlywoodWeightKg} kg`,
+    scaleNote: `Standard sheet: ${formatDims2D(SHEET_WIDTH_MM, SHEET_HEIGHT_MM, unit)}`
   });
 
   for (const p of panelLayout.panels) {
@@ -713,9 +713,9 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
   const pitchIn = roundTo(spec.gridPitchXMm / 25.4, 2);
   const scene = new DrawingScene({
     id: 'drilling',
-    title: `DRILLING & LED MATRIX (${drillingGrid.actualRows} ROWS × ${drillingGrid.actualCols} COLS)`,
-    subtitle: `${drillingGrid.totalHoles} M10 T-Nut Holes · ${drillingGrid.totalLeds} LEDs${spec.includeKicker ? ` (incl. ${drillingGrid.kickerHolesCount} kicker)` : ''} | ${spec.gridPitchXMm} mm (${pitchIn}") c/c`,
-    scaleNote: `ORIGIN (0,0) AT BOTTOM-LEFT | Ø${drillingGrid.holeDiameterMm} mm BORE FOR M10 T-NUT + LED`
+    title: `Drilling Grid (${drillingGrid.actualRows}×${drillingGrid.actualCols})`,
+    subtitle: `${drillingGrid.totalHoles} holes · ${drillingGrid.totalLeds} LEDs${spec.includeKicker ? ` (incl. ${drillingGrid.kickerHolesCount} on kicker)` : ''} | ${spec.gridPitchXMm} mm (${pitchIn}") spacing`,
+    scaleNote: `Start (0,0) bottom-left | ${drillingGrid.holeDiameterMm} mm M10 T-nut hole`
   });
 
   scene.rect(0, 0, widthMm, heightMm, {
@@ -915,12 +915,12 @@ export function buildLedConfigView(blueprint, unit = 'mm') {
   const scene = new DrawingScene({
     id: 'led',
     title: isParallel
-      ? `LED CIRCUIT — PARALLEL ROWS (${ledLayout.rowsCount} BRANCHES)`
-      : `LED CIRCUIT — SERIES COLUMN SERPENTINE (${ledLayout.totalLeds} LEDs)`,
-    subtitle: `${ledLayout.totalLeds} LEDs (${ledLayout.totalNodes} nodes · ${ledLayout.ledsPerHole}/hole) | LED 0 bottom-left -> LED ${Math.max(0, ledLayout.totalNodes - 1)} | ~${ledLayout.powerInjectionCount} power feed(s)`,
+      ? `LED Wiring - Parallel Rows (${ledLayout.rowsCount} rows)`
+      : `LED Wiring - Series Column (${ledLayout.totalLeds} LEDs)`,
+    subtitle: `${ledLayout.totalLeds} LEDs (${ledLayout.totalNodes} holes · ${ledLayout.ledsPerHole}/hole) | LED 0 bottom-left -> LED ${Math.max(0, ledLayout.totalNodes - 1)} | ${ledLayout.powerInjectionCount} power feed(s)`,
     scaleNote: isParallel
-      ? 'PARALLEL ROW DATA CHANNELS + SHARED +V/GND BUS'
-      : 'SERIES DAISY-CHAIN (UP COL 1, DOWN COL 2, UP COL 3...) + PARALLEL POWER'
+      ? 'Parallel row data + shared power wires'
+      : 'Series wire (up col 1, down col 2) + shared power'
   });
 
   // Main wall + kicker backing
@@ -1104,7 +1104,7 @@ export function buildLedConfigView(blueprint, unit = 'mm') {
 
   scene.rect(sx, syBot, boxW, boxH, { fill: '#f9f9fb', stroke: '#8d8d8d', width: 1.2 });
   scene.rect(sx, syTop - 190, boxW, 190, { fill: '#ededf0', stroke: '#8d8d8d', width: 1.0 });
-  scene.text(sx + 70, syTop - 95, `CIRCUIT SCHEMATIC (${isParallel ? 'PARALLEL ROWS' : 'SERIES DAISY-CHAIN'})`, {
+  scene.text(sx + 70, syTop - 95, `Wiring Diagram (${isParallel ? 'Parallel Rows' : 'Series Column'})`, {
     color: '#161616',
     size: 9,
     align: 'left',
@@ -1117,14 +1117,14 @@ export function buildLedConfigView(blueprint, unit = 'mm') {
   const ctrlX = sx + 90;
   const ctrlY = syTop - 620;
   scene.rect(ctrlX, ctrlY, 440, 320, { fill: '#edf5ff', stroke: '#0f62fe', width: 1.5 });
-  scene.text(ctrlX + 220, ctrlY + 195, 'PIXEL CONTROLLER', {
+  scene.text(ctrlX + 220, ctrlY + 195, 'Controller', {
     color: '#0f62fe',
     size: 8.5,
     align: 'center',
     bold: true,
     mono: true
   });
-  scene.text(ctrlX + 220, ctrlY + 105, isParallel ? `CH1..CH${ledLayout.rowsCount} OUT` : 'GPIO DATA OUT', {
+  scene.text(ctrlX + 220, ctrlY + 105, isParallel ? `Ch 1..Ch ${ledLayout.rowsCount}` : 'Data Pin', {
     color: '#525252',
     size: 7.5,
     align: 'center',
@@ -1138,7 +1138,7 @@ export function buildLedConfigView(blueprint, unit = 'mm') {
   scene.rect(resX1 + 110, resY - 36, 170, 72, { fill: '#ffffff', stroke: '#161616', width: 1.3 });
   scene.text(resX1 + 195, resY, '330 Ω', { color: '#161616', size: 7.5, align: 'center', baseline: 'middle', bold: true, mono: true });
   scene.line(resX1 + 280, resY, sx + boxW - 100, resY, { stroke: '#0f62fe', width: 1.5 });
-  scene.text(resX1 + 490, resY + 55, isParallel ? 'TO ROW CHANNELS' : 'DIN -> LED 0', {
+  scene.text(resX1 + 490, resY + 55, isParallel ? 'To Row Wires' : 'To LED 0', {
     color: '#0f62fe',
     size: 7.5,
     align: 'center',
@@ -1150,7 +1150,7 @@ export function buildLedConfigView(blueprint, unit = 'mm') {
   const psuX = sx + 90;
   const psuY = ctrlY - 560;
   scene.rect(psuX, psuY, 440, 320, { fill: '#fff1f1', stroke: '#da1e28', width: 1.5 });
-  scene.text(psuX + 220, psuY + 195, 'DC POWER SUPPLY', {
+  scene.text(psuX + 220, psuY + 195, 'Power Supply', {
     color: '#da1e28',
     size: 8.5,
     align: 'center',
@@ -1169,7 +1169,7 @@ export function buildLedConfigView(blueprint, unit = 'mm') {
   const gY = psuY + 90;
   scene.line(psuX + 440, vY, psuX + 550, vY, { stroke: '#da1e28', width: 1.8 });
   scene.rect(psuX + 550, vY - 32, 160, 64, { fill: '#ffffff', stroke: '#da1e28', width: 1.3 });
-  scene.text(psuX + 630, vY, 'FUSE', { color: '#da1e28', size: 7.5, align: 'center', baseline: 'middle', bold: true, mono: true });
+  scene.text(psuX + 630, vY, 'Fuse', { color: '#da1e28', size: 7.5, align: 'center', baseline: 'middle', bold: true, mono: true });
   scene.line(psuX + 710, vY, sx + boxW - 100, vY, { stroke: '#da1e28', width: 1.8 });
 
   // GND bus + 1000uF decoupling cap between +V and GND
@@ -1190,25 +1190,25 @@ export function buildLedConfigView(blueprint, unit = 'mm') {
 
   // Circuit notes inside schematic box
   const noteY = psuY - 130;
-  scene.text(sx + 80, noteY, `• Total LEDs: ${ledLayout.totalLeds} (${ledLayout.rowsCount} rows × ${ledLayout.columnsCount} cols)`, {
+  scene.text(sx + 80, noteY, `• Total: ${ledLayout.totalLeds} LEDs (${ledLayout.rowsCount} rows × ${ledLayout.columnsCount} cols)`, {
     color: '#161616',
     size: 7.8,
     align: 'left',
     mono: true
   });
-  scene.text(sx + 80, noteY - 130, `• Mode: ${isParallel ? 'Parallel rows (1 branch/row, low latency)' : 'Series col serpentine (0 bottom-left -> up/down)'}`, {
+  scene.text(sx + 80, noteY - 130, `• Order: ${isParallel ? 'One data wire per row' : 'Starts bottom-left (LED 0), goes up/down each column'}`, {
     color: '#161616',
     size: 7.8,
     align: 'left',
     mono: true
   });
-  scene.text(sx + 80, noteY - 260, `• Power Injection: ${ledLayout.powerInjectionCount} parallel tap(s) along +V / GND`, {
+  scene.text(sx + 80, noteY - 260, `• Power: ${ledLayout.powerInjectionCount} power feed(s) across rows`, {
     color: '#161616',
     size: 7.8,
     align: 'left',
     mono: true
   });
-  scene.text(sx + 80, noteY - 390, '• Common GND shared between controller & PSU', {
+  scene.text(sx + 80, noteY - 390, '• Connect controller and power ground together', {
     color: '#525252',
     size: 7.8,
     align: 'left',

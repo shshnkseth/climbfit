@@ -1,6 +1,6 @@
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=23';
-import { formatDims2D, formatLength } from '../engine/units.js?v=23';
-import { ICONS } from './icons.js?v=23';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=24';
+import { formatDims2D, formatLength } from '../engine/units.js?v=24';
+import { ICONS } from './icons.js?v=24';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -332,7 +332,7 @@ export async function exportMaterialsSummaryPng(blueprint, unit = 'mm', theme = 
     svgEl(
       'text',
       { x: 34, y: 40, fill: accent, 'font-size': 12, 'font-weight': 700, 'font-family': sansFont },
-      `CLIMBFIT // ${(docTitle || 'purple-print').toUpperCase()} — BILL OF MATERIALS`
+      `${docTitle || 'purple-print'} — Materials & Cost | ClimbFit`
     )
   );
   svg.appendChild(
@@ -340,17 +340,17 @@ export async function exportMaterialsSummaryPng(blueprint, unit = 'mm', theme = 
       'text',
       { x: 34, y: 58, fill: textSecondary, 'font-size': 11, 'font-family': monoFont },
       `${spec.sizePreset}: ${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ' + Kicker' : ''} · ${
-        spec.frameConfig === 'modular' ? 'Modular 20x40x2 RHS' : 'Fixed 40x40x2 SHS'
+        spec.frameConfig === 'modular' ? 'Modular Frame' : 'Fixed Frame'
       } · ${spec.angleDeg} deg · ${drillingGrid.actualRows}x${drillingGrid.actualCols} Grid (${drillingGrid.totalLeds} LEDs)`
     )
   );
 
   // Summary cards
   const cards = [
-    ['APPROX. GRAND TOTAL', `INR ${bom.grandTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, accent],
-    ['MATERIAL SUBTOTAL', `INR ${bom.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, textPrimary],
-    ['TOTAL WEIGHT', `${bom.totalWeightKg.toFixed(1)} kg`, textPrimary],
-    ['PIPE RUN / ITEMS', `${formatLength(frame.totalPipeLengthMm, unit)} · ${bom.includedCount}/${bom.totalItemCount}`, textPrimary]
+    ['Total Cost', `INR ${bom.grandTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, accent],
+    ['Subtotal', `INR ${bom.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, textPrimary],
+    ['Total Weight', `${bom.totalWeightKg.toFixed(1)} kg`, textPrimary],
+    ['Pipe / Items', `${formatLength(frame.totalPipeLengthMm, unit)} · ${bom.includedCount}/${bom.totalItemCount}`, textPrimary]
   ];
   const cardW = (BASE_SVG_W - 92) / 4;
   cards.forEach(([lbl, val, col], idx) => {
@@ -366,7 +366,7 @@ export async function exportMaterialsSummaryPng(blueprint, unit = 'mm', theme = 
   const cols = [440, 90, 90, 110, 195, 271];
   let ty = 160;
   svg.appendChild(svgEl('rect', { x: tableX, y: ty, width: tableW, height: 30, fill: cardBg, stroke: border }));
-  const hdrs = ['Material & Specification', 'Qty', 'Unit', 'Weight (kg)', 'Unit Price (INR)', 'Line Total (INR)'];
+  const hdrs = ['Item', 'Qty', 'Unit', 'Weight (kg)', 'Rate (INR)', 'Total (INR)'];
   let hx = tableX;
   hdrs.forEach((h, i) => {
     const right = i === 1 || i >= 3;
@@ -450,7 +450,7 @@ export async function exportMaterialsSummaryPng(blueprint, unit = 'mm', theme = 
     svgEl(
       'text',
       { x: BASE_SVG_W - 46, y: BASE_SVG_H - 50, 'text-anchor': 'end', fill: accent, 'font-size': 13, 'font-weight': 700, 'font-family': monoFont },
-      `GRAND TOTAL: INR ${bom.grandTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+      `Grand Total: INR ${bom.grandTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
     )
   );
 

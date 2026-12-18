@@ -324,7 +324,7 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
     el(
       'text',
       { x: barX + 12, y: barY + 16, fill: cPrimary, 'font-size': 11, 'font-weight': 600, 'font-family': sansFont },
-      scene.meta.title || 'TECHNICAL DRAWING'
+      scene.meta.title || 'Drawing'
     )
   );
   svg.appendChild(
@@ -339,7 +339,7 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
     el(
       'text',
       { x: dividers[0] + 12, y: barY + 16, fill: cSecondary, 'font-size': 9, 'font-family': sansFont },
-      'WALL & FRAME'
+      'Wall & Frame'
     )
   );
   svg.appendChild(
@@ -354,7 +354,7 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
     el(
       'text',
       { x: dividers[1] + 12, y: barY + 16, fill: cSecondary, 'font-size': 9, 'font-family': sansFont },
-      'SCALE (1:N ON SHEET)'
+      'Scale'
     )
   );
   const invScale = scale > 0 ? Math.round(1 / scale) : 1;
@@ -362,7 +362,7 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
     el(
       'text',
       { x: dividers[1] + 12, y: barY + 31, fill: cAccent, 'font-size': 10, 'font-weight': 600, 'font-family': monoFont },
-      `~1:${invScale} | UNITS: ${meta.unit || 'mm'}`
+      `~1:${invScale} (${meta.unit || 'mm'})`
     )
   );
 
@@ -370,14 +370,14 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
     el(
       'text',
       { x: dividers[2] + 12, y: barY + 16, fill: cAccent, 'font-size': 9, 'font-weight': 600, 'font-family': sansFont },
-      `CLIMBFIT // ${(meta.docTitle || 'purple-print').toUpperCase().slice(0, 22)}`
+      `ClimbFit - ${(meta.docTitle || 'purple-print').slice(0, 22)}`
     )
   );
   svg.appendChild(
     el(
       'text',
       { x: dividers[2] + 12, y: barY + 31, fill: cSecondary, 'font-size': 8.5, 'font-family': sansFont },
-      'Prelim. geometry only'
+      'Guide only'
     )
   );
 }

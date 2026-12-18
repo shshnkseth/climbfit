@@ -4,8 +4,8 @@
  * across S (8x12), M (12x12), L (16x12), Custom dimensions, and optional 1 ft kicker.
  */
 
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg } from '../drawings/svg-renderer.js?v=23';
-import { formatDims2D, formatLength } from '../engine/units.js?v=23';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg } from '../drawings/svg-renderer.js?v=24';
+import { formatDims2D, formatLength } from '../engine/units.js?v=24';
 
 export const DEFAULT_BG_PRINT = {
   opacity: 85,
@@ -295,13 +295,13 @@ export function renderBackgroundPrintSvg(svgEl, blueprint, state) {
       `<rect x="${(Number(midX) - 145).toFixed(1)}" y="${(Number(midY) - 42).toFixed(1)}" width="290" height="84" rx="4" fill="${wallEmptyFill}" fill-opacity="0.92" stroke="${borderCol}" stroke-width="1" />`
     );
     parts.push(
-      `<text x="${midX}" y="${(Number(midY) - 14).toFixed(1)}" text-anchor="middle" fill="${headingCol}" font-size="13" font-weight="600" font-family="IBM Plex Sans, sans-serif">PRINT FRAME · ${spec.sizePreset} (${spec.widthFt}×${guide.totalHeightFt} FT)</text>`
+      `<text x="${midX}" y="${(Number(midY) - 14).toFixed(1)}" text-anchor="middle" fill="${headingCol}" font-size="13" font-weight="600" font-family="IBM Plex Sans, sans-serif">${spec.sizePreset} Wall (${spec.widthFt}×${guide.totalHeightFt} ft)</text>`
     );
     parts.push(
       `<text x="${midX}" y="${(Number(midY) + 7).toFixed(1)}" text-anchor="middle" fill="${accentCol}" font-size="11.5" font-weight="600" font-family="IBM Plex Mono, monospace">Ratio ${guide.ratioText} · ${guide.recPxW}×${guide.recPxH} px</text>`
     );
     parts.push(
-      `<text x="${midX}" y="${(Number(midY) + 27).toFixed(1)}" text-anchor="middle" fill="${textCol}" font-size="10.5" font-family="IBM Plex Sans, sans-serif">Upload an image above to preview &amp; export JPG</text>`
+      `<text x="${midX}" y="${(Number(midY) + 27).toFixed(1)}" text-anchor="middle" fill="${textCol}" font-size="10.5" font-family="IBM Plex Sans, sans-serif">Upload an image above to preview</text>`
     );
   }
 
@@ -348,7 +348,7 @@ export function renderBackgroundPrintSvg(svgEl, blueprint, state) {
   parts.push(`<line x1="${wx0.toFixed(1)}" y1="${(wyTop - 21).toFixed(1)}" x2="${wx0.toFixed(1)}" y2="${(wyTop - 11).toFixed(1)}" stroke="${accentCol}" stroke-width="1" />`);
   parts.push(`<line x1="${(wx0 + drawnW).toFixed(1)}" y1="${(wyTop - 21).toFixed(1)}" x2="${(wx0 + drawnW).toFixed(1)}" y2="${(wyTop - 11).toFixed(1)}" stroke="${accentCol}" stroke-width="1" />`);
   parts.push(
-    `<text x="${(wx0 + drawnW / 2).toFixed(1)}" y="${(wyTop - 22).toFixed(1)}" text-anchor="middle" fill="${headingCol}" font-size="11" font-weight="600" font-family="IBM Plex Mono, monospace">${spec.sizePreset} WIDTH: ${formatLength(spec.widthMm, unit)} (${spec.widthFt} ft) · RATIO ${guide.ratioText}</text>`
+    `<text x="${(wx0 + drawnW / 2).toFixed(1)}" y="${(wyTop - 22).toFixed(1)}" text-anchor="middle" fill="${headingCol}" font-size="11" font-weight="600" font-family="IBM Plex Mono, monospace">Width: ${formatLength(spec.widthMm, unit)} (${guide.ratioText})</text>`
   );
 
   const dimX = (wx0 - 18).toFixed(1);
@@ -357,13 +357,13 @@ export function renderBackgroundPrintSvg(svgEl, blueprint, state) {
   parts.push(`<line x1="${(wx0 - 23).toFixed(1)}" y1="${floorY.toFixed(1)}" x2="${(wx0 - 13).toFixed(1)}" y2="${floorY.toFixed(1)}" stroke="${accentCol}" stroke-width="1" />`);
   const midLabelY = ((wyTop + floorY) / 2).toFixed(1);
   parts.push(
-    `<text x="${(wx0 - 28).toFixed(1)}" y="${midLabelY}" text-anchor="middle" transform="rotate(-90 ${(wx0 - 28).toFixed(1)} ${midLabelY})" fill="${headingCol}" font-size="11" font-weight="600" font-family="IBM Plex Mono, monospace">HEIGHT: ${formatLength(guide.totalHeightMm, unit)} (${guide.totalHeightFt} ft)</text>`
+    `<text x="${(wx0 - 28).toFixed(1)}" y="${midLabelY}" text-anchor="middle" transform="rotate(-90 ${(wx0 - 28).toFixed(1)} ${midLabelY})" fill="${headingCol}" font-size="11" font-weight="600" font-family="IBM Plex Mono, monospace">Height: ${formatLength(guide.totalHeightMm, unit)}</text>`
   );
 
   parts.push(
-    `<text x="${(BASE_SVG_W / 2).toFixed(1)}" y="${(BASE_SVG_H - 26).toFixed(1)}" text-anchor="middle" fill="${textCol}" font-size="10.5" font-family="IBM Plex Mono, monospace">${(
+    `<text x="${(BASE_SVG_W / 2).toFixed(1)}" y="${(BASE_SVG_H - 26).toFixed(1)}" text-anchor="middle" fill="${textCol}" font-size="10.5" font-family="IBM Plex Mono, monospace">${
       state.docTitle || 'purple-print'
-    ).toUpperCase()} · ${drillingGrid.actualRows}×${drillingGrid.actualCols} GRID · ${drillingGrid.totalHoles} HOLES</text>`
+    } · ${spec.sizePreset} Wall · ${drillingGrid.actualRows}×${drillingGrid.actualCols} grid · ${drillingGrid.totalHoles} holes</text>`
   );
 
   svgEl.innerHTML = parts.join('');

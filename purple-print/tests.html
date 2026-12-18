@@ -126,7 +126,8 @@
       'Vector PDF 1.4 header, 6-page full & 2-page selective export intact',
       pdfText.startsWith('%PDF-1.4') &&
         pdfText.includes('/Count 6') &&
-        pdfText.includes('CLIMBFIT // PURPLE-PRINT') &&
+        pdfText.includes('purple-print') &&
+        pdfText.includes('ClimbFit') &&
         pdfText.includes('xref') &&
         pdfText.trim().endsWith('%%EOF') &&
         pdfPartialText.includes('/Count 2'),
