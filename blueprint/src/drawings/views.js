@@ -15,7 +15,7 @@ export function buildFrontView(blueprint, unit = 'mm') {
   const scene = new DrawingScene({
     id: 'front',
     title: 'FRONT ELEVATION — CLIMBING SURFACE',
-    subtitle: `${formatDims2D(widthMm, heightMm, unit)} | ${drillingGrid.actualCols} cols × ${drillingGrid.actualRows} rows | ${drillingGrid.totalHoles} holes / ${drillingGrid.totalLeds} LEDs`,
+    subtitle: `${formatDims2D(widthMm, heightMm, unit)}${spec.includeKicker ? ` + ${uLen(spec.kickerHeightMm)} kicker` : ''} | ${drillingGrid.actualRows}R × ${drillingGrid.actualCols}C | ${drillingGrid.totalHoles} holes / ${drillingGrid.totalLeds} LEDs`,
     scaleNote: 'TRUE FACE DIMENSIONS (INCLINED PLANE)'
   });
 
@@ -31,16 +31,33 @@ export function buildFrontView(blueprint, unit = 'mm') {
     mono: true
   });
 
-  // Hinge pivot supports (kickboard zone)
-  const hingeCount = Math.max(2, Math.ceil(widthMm / 1220));
-  for (let i = 0; i < hingeCount; i += 1) {
-    const hx = i === 0 ? 120 : i === hingeCount - 1 ? widthMm - 120 : (i * widthMm) / (hingeCount - 1);
-    scene.rect(hx - 45, -hingeHeightMm, 90, hingeHeightMm, {
-      fill: '#e0e0e0',
-      stroke: '#525252',
-      width: 1.0
-    });
-    scene.circle(hx, 0, 26, { fill: '#ffffff', stroke: '#161616', width: 1.4 });
+  if (spec.includeKicker && panelLayout.kickerPanels?.length) {
+    for (const kp of panelLayout.kickerPanels) {
+      scene.rect(kp.x, kp.y, kp.widthMm, kp.heightMm, {
+        fill: '#edf5ff',
+        stroke: '#161616',
+        width: 1.6
+      });
+    }
+    for (const kh of drillingGrid.kickerHoles || []) {
+      scene.circle(kh.x, kh.y, 12, {
+        fill: '#d0e2ff',
+        stroke: '#0f62fe',
+        width: 0.7
+      });
+    }
+  } else {
+    // Hinge pivot supports (kickboard zone)
+    const hingeCount = Math.max(2, Math.ceil(widthMm / 1220));
+    for (let i = 0; i < hingeCount; i += 1) {
+      const hx = i === 0 ? 120 : i === hingeCount - 1 ? widthMm - 120 : (i * widthMm) / (hingeCount - 1);
+      scene.rect(hx - 45, -hingeHeightMm, 90, hingeHeightMm, {
+        fill: '#e0e0e0',
+        stroke: '#525252',
+        width: 1.0
+      });
+      scene.circle(hx, 0, 26, { fill: '#ffffff', stroke: '#161616', width: 1.4 });
+    }
   }
 
   // Plywood face panels
@@ -90,7 +107,14 @@ export function buildFrontView(blueprint, unit = 'mm') {
   // Dimensions
   scene.dimension(0, heightMm, widthMm, heightMm, 260, `W = ${uLen(widthMm)}`);
   scene.dimension(0, 0, 0, heightMm, 280, `FACE L = ${uLen(heightMm)}`);
-  scene.dimension(0, -hingeHeightMm, 0, 0, 280, `BASE ${uNum(hingeHeightMm)}`);
+  scene.dimension(
+    0,
+    -hingeHeightMm,
+    0,
+    0,
+    280,
+    spec.includeKicker ? `KICKER ${uLen(hingeHeightMm)}` : `BASE ${uNum(hingeHeightMm)}`
+  );
   scene.dimension(
     widthMm,
     0,
@@ -139,6 +163,28 @@ export function buildRearView(blueprint, unit = 'mm') {
       width: isOuter ? Math.max(2.2, pw * 0.05) : isDiagonal ? 1.4 : 1.7,
       dash: isDiagonal ? '5 3' : undefined
     });
+  }
+
+  // Draw optional 1-ft kicker steel frame below y = 0
+  if (spec.includeKicker && frame.kickerMembers?.length) {
+    scene.rect(0, -spec.kickerHeightMm, widthMm, spec.kickerHeightMm, {
+      fill: '#edf5ff',
+      stroke: '#8d8d8d',
+      width: 0.8
+    });
+    for (const km of frame.kickerMembers) {
+      scene.line(km.x1, km.y1, km.x2, km.y2, {
+        stroke: '#161616',
+        width: 1.6
+      });
+    }
+    for (const ks of frame.kickerSeams || []) {
+      for (let i = 1; i <= ks.boltCount; i += 1) {
+        const by = ks.y1 + (i / (ks.boltCount + 1)) * ks.lengthMm;
+        scene.circle(ks.x, by, 24, { fill: '#da1e28', stroke: '#161616', width: 0.8 });
+      }
+    }
+    scene.dimension(0, -spec.kickerHeightMm, 0, 0, 270, `KICKER ${uLen(spec.kickerHeightMm)}`);
   }
 
   if (isModular) {
@@ -242,13 +288,14 @@ export function buildRearView(blueprint, unit = 'mm') {
   scene.dimension(0, heightMm, widthMm, heightMm, 250, `W = ${uLen(widthMm)}`);
   scene.dimension(0, 0, 0, heightMm, 270, `H = ${uLen(heightMm)}`);
 
+  const baseYDim = spec.includeKicker ? -spec.kickerHeightMm : 0;
   if (isModular) {
     const bottomModules = frame.modules.filter((m) => m.row === 0);
     for (const m of bottomModules) {
-      scene.dimension(m.x, 0, m.x + m.widthMm, 0, -230, `${uLen(m.widthMm)}`);
+      scene.dimension(m.x, baseYDim, m.x + m.widthMm, baseYDim, -230, `${uLen(m.widthMm)}`);
     }
   } else {
-    scene.dimension(0, 0, Math.min(spec.studSpacingMm, widthMm), 0, -230, `STUD ~${uLen(spec.studSpacingMm)}`);
+    scene.dimension(0, baseYDim, Math.min(spec.studSpacingMm, widthMm), baseYDim, -230, `STUD ~${uLen(spec.studSpacingMm)}`);
   }
 
   return scene;
@@ -307,12 +354,34 @@ export function buildSideView(blueprint, unit = 'mm') {
     mono: true
   });
 
-  // Hinge pedestal & pivot
-  scene.rect(g.hinge.x - 60, 0, 120, g.hinge.y, {
-    fill: '#d6d6d6',
-    stroke: '#525252',
-    width: 1.2
-  });
+  // Hinge pedestal OR vertical 1-ft kicker base (steel frame + plywood front)
+  if (spec.includeKicker) {
+    const frameD = spec.pipeProfile.depthMm;
+    const plyD = spec.plywoodThicknessMm;
+    scene.rect(g.hinge.x, 0, frameD, g.hinge.y, {
+      fill: '#c6c6c6',
+      stroke: '#161616',
+      width: 1.5
+    });
+    scene.rect(g.hinge.x + frameD, 0, plyD, g.hinge.y, {
+      fill: '#fff8e1',
+      stroke: '#161616',
+      width: 1.4
+    });
+    scene.text(g.hinge.x + frameD + plyD + 75, g.hinge.y * 0.45, `1 FT KICKER (${uLen(g.hinge.y)})`, {
+      color: '#0f62fe',
+      size: 8.5,
+      align: 'left',
+      bold: true,
+      mono: true
+    });
+  } else {
+    scene.rect(g.hinge.x - 60, 0, 120, g.hinge.y, {
+      fill: '#d6d6d6',
+      stroke: '#525252',
+      width: 1.2
+    });
+  }
 
   // Tilted climbing wall frame
   const thetaRad = g.thetaRad;
@@ -509,6 +578,30 @@ export function buildPanelLayoutView(blueprint, unit = 'mm') {
     });
   }
 
+  if (spec.includeKicker && panelLayout.kickerPanels?.length) {
+    for (const kp of panelLayout.kickerPanels) {
+      scene.rect(kp.x, kp.y, kp.widthMm, kp.heightMm, {
+        fill: '#fff8e1',
+        stroke: '#161616',
+        width: 1.5
+      });
+      scene.text(
+        kp.x + kp.widthMm / 2,
+        kp.y + kp.heightMm / 2,
+        `${kp.id} KICKER (${formatDims2D(kp.widthMm, kp.heightMm, unit)})`,
+        {
+          color: '#161616',
+          size: 8.5,
+          align: 'center',
+          baseline: 'middle',
+          bold: true,
+          mono: true
+        }
+      );
+    }
+    scene.dimension(0, -spec.kickerHeightMm, 0, 0, 230, `KICKER ${uLen(spec.kickerHeightMm)}`);
+  }
+
   scene.dimension(0, heightMm, widthMm, heightMm, 230, `W = ${uLen(widthMm)}`);
   scene.dimension(0, 0, 0, heightMm, 230, `H = ${uLen(heightMm)}`);
 
@@ -577,8 +670,8 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
 
   const scene = new DrawingScene({
     id: 'drilling',
-    title: `DRILLING & LED MATRIX (${drillingGrid.actualCols} COLS × ${drillingGrid.actualRows} ROWS)`,
-    subtitle: `${drillingGrid.totalHoles} Holes · ${drillingGrid.totalLeds} LEDs | Pitch ${formatDims2D(spec.gridPitchXMm, spec.gridPitchYMm, unit)} | Margin ${uLen(gridEdgeMarginMm)}`,
+    title: `DRILLING & LED MATRIX (${drillingGrid.actualRows} ROWS × ${drillingGrid.actualCols} COLS)`,
+    subtitle: `${drillingGrid.totalHoles} Holes · ${drillingGrid.totalLeds} LEDs${spec.includeKicker ? ` (incl. ${drillingGrid.kickerHolesCount} kicker)` : ''} | Pitch ${formatDims2D(spec.gridPitchXMm, spec.gridPitchYMm, unit)}`,
     scaleNote: `ORIGIN (0,0) AT BOTTOM-LEFT CLIMBING FACE CORNER`
   });
 
@@ -587,6 +680,29 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
     stroke: '#161616',
     width: 1.8
   });
+
+  if (spec.includeKicker && spec.kickerHeightMm > 0) {
+    scene.rect(0, -spec.kickerHeightMm, widthMm, spec.kickerHeightMm, {
+      fill: '#edf5ff',
+      stroke: '#161616',
+      width: 1.6
+    });
+    for (const kh of drillingGrid.kickerHoles || []) {
+      scene.circle(kh.x, kh.y, 18, {
+        fill: '#0f62fe',
+        stroke: '#002d9c',
+        width: 0.9
+      });
+    }
+    scene.text(widthMm + 80, -spec.kickerHeightMm / 2, `KICKER (${drillingGrid.kickerRows}R, ${drillingGrid.kickerHolesCount}H)`, {
+      color: '#0f62fe',
+      size: 8,
+      align: 'left',
+      baseline: 'middle',
+      bold: true,
+      mono: true
+    });
+  }
 
   scene.rect(
     gridEdgeMarginMm,
@@ -635,10 +751,11 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
   const xStep = sortedX.length > 16 ? 2 : 1;
   const yStep = sortedY.length > 16 ? 2 : 1;
 
+  const xTickY = spec.includeKicker ? -spec.kickerHeightMm : 0;
   sortedX.forEach((x, idx) => {
     if (idx % xStep === 0 || idx === sortedX.length - 1) {
-      scene.line(x, 0, x, -90, { stroke: '#525252', width: 0.7 });
-      scene.text(x, -145, uNum(x), {
+      scene.line(x, xTickY, x, xTickY - 90, { stroke: '#525252', width: 0.7 });
+      scene.text(x, xTickY - 145, uNum(x), {
         color: '#525252',
         size: 7.5,
         align: 'center',

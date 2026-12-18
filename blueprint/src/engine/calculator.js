@@ -3,6 +3,8 @@ import {
   DEFAULT_ADVANCED_PARAMS,
   DEFAULT_UNIT_PRICES_INR,
   FRAME_CONFIGS,
+  KICKER_HEIGHT_FT,
+  KICKER_HEIGHT_MM,
   MM_PER_NOMINAL_FT,
   PIPE_PROFILES,
   PLYWOOD_DENSITY_KG_M3,
@@ -55,18 +57,27 @@ export function resolveConfig(rawConfig = {}) {
 
   const angleDeg = clampNumber(rawConfig.angleDeg ?? 20, 0, 55, 20);
   const pipeProfile = PIPE_PROFILES[adv.pipeProfileId] || PIPE_PROFILES['50x50x2.5'];
+  const includeKicker = Boolean(rawConfig.includeKicker);
+  const kickerHeightFt = includeKicker ? KICKER_HEIGHT_FT : 0;
+  const kickerHeightMm = includeKicker ? KICKER_HEIGHT_MM : 0;
+  const hingeHeightMm = includeKicker
+    ? KICKER_HEIGHT_MM
+    : clampNumber(adv.hingeHeightMm, 100, 1000, 300);
 
   return {
     sizePreset: sizeKey,
     preset,
     frameConfig,
     useCustomDimensions,
+    includeKicker,
+    kickerHeightFt,
+    kickerHeightMm,
     widthFt,
     heightFt,
     widthMm,
     heightMm,
-    areaSqFt: roundTo(widthFt * heightFt, 2),
-    areaSqM: roundTo((widthMm * heightMm) / 1e6, 2),
+    areaSqFt: roundTo(widthFt * (heightFt + kickerHeightFt), 2),
+    areaSqM: roundTo((widthMm * (heightMm + kickerHeightMm)) / 1e6, 2),
     angleDeg,
     pipeProfile,
     pipeKgPerM: computePipeLinearMassKgPerM(pipeProfile),
@@ -78,7 +89,7 @@ export function resolveConfig(rawConfig = {}) {
     seamClearanceMm: clampNumber(adv.seamClearanceMm, 15, 80, 35),
     gridPattern: adv.gridPattern === 'staggered' ? 'staggered' : 'square',
     ledsPerHole: clampNumber(adv.ledsPerHole, 0, 4, 1),
-    hingeHeightMm: clampNumber(adv.hingeHeightMm, 100, 1000, 300),
+    hingeHeightMm,
     hingeOffsetXMm: clampNumber(adv.hingeOffsetXMm, 120, 800, 250),
     sheaveHeightAboveWallMm: clampNumber(adv.sheaveHeightAboveWallMm, 100, 1200, 250),
     winchHeightMm: clampNumber(adv.winchHeightMm, 600, 1800, 1200),
@@ -103,8 +114,9 @@ function clampNumber(val, min, max, fallback) {
  * and computes exact stock sheet count via 2D shelf packing of partial cuts.
  */
 export function calculatePanelLayout(spec) {
-  const { widthMm, heightMm, plywoodThicknessMm } = spec;
+  const { widthMm, heightMm, plywoodThicknessMm, includeKicker, kickerHeightMm } = spec;
   const panels = [];
+  const kickerPanels = [];
   const xCuts = [];
   const yCuts = [];
 
@@ -137,15 +149,37 @@ export function calculatePanelLayout(spec) {
     row += 1;
   }
 
+  if (includeKicker && kickerHeightMm > 0) {
+    let kx = 0;
+    let kCol = 0;
+    while (kx < widthMm) {
+      const kw = Math.min(SHEET_WIDTH_MM, widthMm - kx);
+      kickerPanels.push({
+        id: `K${kickerPanels.length + 1}`,
+        row: 0,
+        col: kCol,
+        x: kx,
+        y: -kickerHeightMm,
+        widthMm: kw,
+        heightMm: kickerHeightMm,
+        areaMm2: kw * kickerHeightMm,
+        isFullSheet: false,
+        isKicker: true
+      });
+      kx += kw;
+      kCol += 1;
+    }
+  }
+
   xCuts.sort((a, b) => a - b);
   yCuts.sort((a, b) => a - b);
 
   const fullPanels = panels.filter((p) => p.isFullSheet);
-  const partialPanels = panels.filter((p) => !p.isFullSheet);
+  const partialPanels = [...panels.filter((p) => !p.isFullSheet), ...kickerPanels];
   const packedPartialSheets = packPartialPanels(partialPanels, SHEET_WIDTH_MM, SHEET_HEIGHT_MM);
 
   const totalStockSheets = fullPanels.length + packedPartialSheets.length;
-  const totalWallAreaM2 = (widthMm * heightMm) / 1e6;
+  const totalWallAreaM2 = (widthMm * (heightMm + kickerHeightMm)) / 1e6;
   const totalStockAreaM2 = totalStockSheets * ((SHEET_WIDTH_MM * SHEET_HEIGHT_MM) / 1e6);
   const utilizationPct = totalStockAreaM2 > 0 ? roundTo((totalWallAreaM2 / totalStockAreaM2) * 100, 1) : 100;
 
@@ -160,6 +194,7 @@ export function calculatePanelLayout(spec) {
 
   return {
     panels,
+    kickerPanels,
     xSeamsMm: xCuts,
     ySeamsMm: yCuts,
     fullSheetsCount: fullPanels.length,
@@ -335,16 +370,64 @@ export function calculateDrillingGrid(spec, panelLayout) {
 
   const uniqueRows = new Set(holes.map((h) => h.row)).size;
   const uniqueCols = new Set(holes.map((h) => h.col)).size;
-  const totalLeds = holes.length * spec.ledsPerHole;
+
+  // Kicker grid (1 ft / 305 mm high vertical panel from y = -kickerHeightMm to 0)
+  const kickerHoles = [];
+  let kickerRows = 0;
+  let kickerCols = 0;
+  if (spec.includeKicker && spec.kickerHeightMm > 0) {
+    const kMarginY = Math.min(gridEdgeMarginMm, 90);
+    const kUsableH = Math.max(0, spec.kickerHeightMm - 2 * kMarginY);
+    kickerRows = kUsableH >= 0 ? Math.floor(kUsableH / gridPitchYMm) + 1 : 0;
+    const kSpanY = (kickerRows - 1) * gridPitchYMm;
+    const kStartY = -spec.kickerHeightMm + (spec.kickerHeightMm - kSpanY) / 2;
+
+    for (let kr = 0; kr < kickerRows; kr += 1) {
+      const ky = roundTo(kStartY + kr * gridPitchYMm, 1);
+      const isStaggeredRow = gridPattern === 'staggered' && kr % 2 === 1;
+      const xOffset = isStaggeredRow ? gridPitchXMm / 2 : 0;
+
+      for (let c = 0; c < cols; c += 1) {
+        const kx = roundTo(startX + c * gridPitchXMm + xOffset, 1);
+        if (kx < gridEdgeMarginMm - 0.1 || kx > widthMm - gridEdgeMarginMm + 0.1) continue;
+        const nearestXSeam = panelLayout.xSeamsMm.reduce(
+          (minD, sx) => Math.min(minD, Math.abs(kx - sx)),
+          Infinity
+        );
+        if (nearestXSeam < seamClearanceMm) continue;
+        kickerHoles.push({
+          index: kickerHoles.length + 1,
+          row: kr + 1,
+          col: c + 1,
+          x: kx,
+          y: ky,
+          isKicker: true
+        });
+      }
+    }
+    kickerRows = new Set(kickerHoles.map((h) => h.row)).size;
+    kickerCols = new Set(kickerHoles.map((h) => h.col)).size;
+  }
+
+  const totalHoles = holes.length + kickerHoles.length;
+  const totalLeds = totalHoles * spec.ledsPerHole;
 
   return {
     holes,
+    kickerHoles,
     skippedNearSeam,
-    totalHoles: holes.length,
+    wallHolesCount: holes.length,
+    kickerHolesCount: kickerHoles.length,
+    kickerLedsCount: kickerHoles.length * spec.ledsPerHole,
+    wallRows: uniqueRows,
+    wallCols: uniqueCols,
+    kickerRows,
+    kickerCols,
+    totalHoles,
     totalLeds,
     ledsPerHole: spec.ledsPerHole,
-    actualRows: uniqueRows,
-    actualCols: uniqueCols,
+    actualRows: uniqueRows + kickerRows,
+    actualCols: Math.max(uniqueCols, kickerCols),
     nominalRows: rows,
     nominalCols: cols,
     actualStartXMm: roundTo(startX, 1),
@@ -515,11 +598,70 @@ export function calculateModularFrame(spec) {
     cursorY += rSpan.lengthMm;
   });
 
-  // Group fabrication schedule by module type
+  // Optional 1-ft kicker modular sub-frames (y = -kickerHeightMm to 0)
+  const kickerModules = [];
+  const kickerMembers = [];
+  const kickerSeams = [];
+  if (spec.includeKicker && spec.kickerHeightMm > 0) {
+    const kh = spec.kickerHeightMm;
+    const netKickerStile = Math.max(0, kh - 2 * pw);
+    let kx = 0;
+    colSpans.forEach((cSpan, cIdx) => {
+      const mw = cSpan.lengthMm;
+      const kId = `K${cIdx + 1}`;
+      const kMembers = [
+        { role: 'Kicker Top Rail', qty: 1, cutLengthMm: mw, x1: kx, y1: -pw / 2, x2: kx + mw, y2: -pw / 2 },
+        { role: 'Kicker Bottom Rail', qty: 1, cutLengthMm: mw, x1: kx, y1: -kh + pw / 2, x2: kx + mw, y2: -kh + pw / 2 },
+        { role: 'Kicker Left Stile', qty: 1, cutLengthMm: netKickerStile, x1: kx + pw / 2, y1: -kh + pw, x2: kx + pw / 2, y2: -pw },
+        { role: 'Kicker Right Stile', qty: 1, cutLengthMm: netKickerStile, x1: kx + mw - pw / 2, y1: -kh + pw, x2: kx + mw - pw / 2, y2: -pw }
+      ];
+      const nStuds = Math.max(0, Math.ceil(mw / studSpacingMm) - 1);
+      for (let s = 1; s <= nStuds; s += 1) {
+        const sx = roundTo(kx + (s * mw) / (nStuds + 1), 1);
+        kMembers.push({
+          role: 'Kicker Stud',
+          qty: 1,
+          cutLengthMm: netKickerStile,
+          x1: sx,
+          y1: -kh + pw,
+          x2: sx,
+          y2: -pw
+        });
+      }
+      const kPipeMm = kMembers.reduce((sum, m) => sum + m.cutLengthMm * m.qty, 0);
+      kickerModules.push({
+        id: kId,
+        col: cIdx,
+        x: kx,
+        y: -kh,
+        widthMm: mw,
+        heightMm: kh,
+        typeKey: `K_${mw}x${kh}`,
+        typeLabel: `${roundTo(mw / MM_PER_NOMINAL_FT, 1)}×1 ft (Kicker)`,
+        category: 'Kicker Module',
+        members: kMembers,
+        pipeLengthMm: roundTo(kPipeMm, 0),
+        pipeWeightKg: roundTo((kPipeMm / 1000) * pipeKgPerM, 2)
+      });
+      kMembers.forEach((m) => kickerMembers.push({ ...m, moduleId: kId }));
+      if (cIdx < colSpans.length - 1) {
+        kickerSeams.push({
+          orientation: 'vertical',
+          x: kx + mw,
+          y1: -kh,
+          y2: 0,
+          lengthMm: kh,
+          boltCount: 2
+        });
+      }
+      kx += mw;
+    });
+  }
+
+  // Group fabrication schedule by module type (including kicker modules)
   const scheduleMap = new Map();
-  for (const mod of modules) {
+  for (const mod of [...modules, ...kickerModules]) {
     if (!scheduleMap.has(mod.typeKey)) {
-      // Aggregate cut items for this single module type
       const cutMap = new Map();
       for (const m of mod.members) {
         const k = `${m.role}|${m.cutLengthMm}`;
@@ -545,17 +687,25 @@ export function calculateModularFrame(spec) {
     entry.moduleIds.push(mod.id);
   }
 
-  const totalPipeMm = modules.reduce((s, m) => s + m.pipeLengthMm, 0);
-  const joiningBoltsCount = seams.reduce((s, seam) => s + seam.boltCount, 0);
+  const wallPipeMm = modules.reduce((s, m) => s + m.pipeLengthMm, 0);
+  const kickerPipeMm = kickerModules.reduce((s, m) => s + m.pipeLengthMm, 0);
+  const totalPipeMm = wallPipeMm + kickerPipeMm;
+  const joiningBoltsCount =
+    seams.reduce((s, seam) => s + seam.boltCount, 0) +
+    kickerSeams.reduce((s, seam) => s + seam.boltCount, 0);
 
   return {
     type: 'modular',
     modules,
+    kickerModules,
     moduleSchedules: Array.from(scheduleMap.values()),
     seams,
+    kickerSeams,
     members: allMembers,
-    sectionsCount: modules.length,
+    kickerMembers,
+    sectionsCount: modules.length + kickerModules.length,
     joiningBoltsCount,
+    kickerPipeLengthM: roundTo(kickerPipeMm / 1000, 2),
     totalPipeLengthMm: roundTo(totalPipeMm, 0),
     totalPipeLengthM: roundTo(totalPipeMm / 1000, 2),
     stockPipes6m: Math.ceil((totalPipeMm * 1.03) / STANDARD_PIPE_STOCK_MM),
@@ -654,6 +804,37 @@ export function calculateFixedFrame(spec, panelLayout) {
     });
   }
 
+  // Optional continuous 1-ft kicker frame (y = -kickerHeightMm to 0)
+  const kickerMembers = [];
+  const kickerCutMap = new Map();
+  if (spec.includeKicker && spec.kickerHeightMm > 0) {
+    const kh = spec.kickerHeightMm;
+    const netKickerH = Math.max(0, kh - 2 * pw);
+    kickerMembers.push(
+      { role: 'Kicker Top Rail', qty: 1, cutLengthMm: widthMm, x1: 0, y1: -pw / 2, x2: widthMm, y2: -pw / 2 },
+      { role: 'Kicker Bottom Rail', qty: 1, cutLengthMm: widthMm, x1: 0, y1: -kh + pw / 2, x2: widthMm, y2: -kh + pw / 2 },
+      { role: 'Kicker Left Stile', qty: 1, cutLengthMm: netKickerH, x1: pw / 2, y1: -kh + pw, x2: pw / 2, y2: -pw },
+      { role: 'Kicker Right Stile', qty: 1, cutLengthMm: netKickerH, x1: widthMm - pw / 2, y1: -kh + pw, x2: widthMm - pw / 2, y2: -pw }
+    );
+    for (const sx of internalStudXs) {
+      kickerMembers.push({
+        role: 'Kicker Vertical Stud',
+        qty: 1,
+        cutLengthMm: netKickerH,
+        x1: sx,
+        y1: -kh + pw,
+        x2: sx,
+        y2: -pw
+      });
+    }
+    for (const km of kickerMembers) {
+      const kKey = `${km.role}|${km.cutLengthMm}`;
+      const prev = kickerCutMap.get(kKey) || { role: km.role, cutLengthMm: km.cutLengthMm, qty: 0 };
+      prev.qty += km.qty;
+      kickerCutMap.set(kKey, prev);
+    }
+  }
+
   // Aggregate cut list for continuous schedule
   const cutMap = new Map();
   for (const m of members) {
@@ -663,33 +844,60 @@ export function calculateFixedFrame(spec, panelLayout) {
     cutMap.set(key, prev);
   }
 
-  const totalPipeMm = members.reduce((s, m) => s + m.cutLengthMm * m.qty, 0);
+  const wallPipeMm = members.reduce((s, m) => s + m.cutLengthMm * m.qty, 0);
+  const kickerPipeMm = kickerMembers.reduce((s, m) => s + m.cutLengthMm * m.qty, 0);
+  const totalPipeMm = wallPipeMm + kickerPipeMm;
+
+  const moduleSchedules = [
+    {
+      typeKey: `${widthMm}x${heightMm}`,
+      typeLabel: `${roundTo(widthMm / MM_PER_NOMINAL_FT, 1)}×${roundTo(heightMm / MM_PER_NOMINAL_FT, 1)} ft`,
+      category: 'Continuous Welded Perimeter',
+      widthMm,
+      heightMm,
+      moduleCount: 1,
+      moduleIds: ['FRAME-1'],
+      pipeLengthPerModuleM: roundTo(wallPipeMm / 1000, 2),
+      weightPerModuleKg: roundTo((wallPipeMm / 1000) * pipeKgPerM, 1),
+      cutList: Array.from(cutMap.values()).map((c) => ({
+        role: c.role,
+        cutLengthMm: c.cutLengthMm,
+        qtyPerModule: c.qty
+      }))
+    }
+  ];
+
+  if (spec.includeKicker && kickerMembers.length > 0) {
+    moduleSchedules.push({
+      typeKey: `K_${widthMm}x${spec.kickerHeightMm}`,
+      typeLabel: `${roundTo(widthMm / MM_PER_NOMINAL_FT, 1)}×1 ft (Kicker)`,
+      category: 'Continuous Welded Kicker',
+      widthMm,
+      heightMm: spec.kickerHeightMm,
+      moduleCount: 1,
+      moduleIds: ['KICKER-1'],
+      pipeLengthPerModuleM: roundTo(kickerPipeMm / 1000, 2),
+      weightPerModuleKg: roundTo((kickerPipeMm / 1000) * pipeKgPerM, 1),
+      cutList: Array.from(kickerCutMap.values()).map((c) => ({
+        role: c.role,
+        cutLengthMm: c.cutLengthMm,
+        qtyPerModule: c.qty
+      }))
+    });
+  }
 
   return {
     type: 'fixed',
     modules: [],
-    moduleSchedules: [
-      {
-        typeKey: `${widthMm}x${heightMm}`,
-        typeLabel: `${roundTo(widthMm / MM_PER_NOMINAL_FT, 1)}×${roundTo(heightMm / MM_PER_NOMINAL_FT, 1)} ft`,
-        category: 'Continuous Welded Perimeter',
-        widthMm,
-        heightMm,
-        moduleCount: 1,
-        moduleIds: ['FRAME-1'],
-        pipeLengthPerModuleM: roundTo(totalPipeMm / 1000, 2),
-        weightPerModuleKg: roundTo((totalPipeMm / 1000) * pipeKgPerM, 1),
-        cutList: Array.from(cutMap.values()).map((c) => ({
-          role: c.role,
-          cutLengthMm: c.cutLengthMm,
-          qtyPerModule: c.qty
-        }))
-      }
-    ],
+    kickerModules: [],
+    moduleSchedules,
     seams: [],
+    kickerSeams: [],
     members,
-    sectionsCount: 1,
+    kickerMembers,
+    sectionsCount: spec.includeKicker ? 2 : 1,
     joiningBoltsCount: 0,
+    kickerPipeLengthM: roundTo(kickerPipeMm / 1000, 2),
     totalPipeLengthMm: roundTo(totalPipeMm, 0),
     totalPipeLengthM: roundTo(totalPipeMm / 1000, 2),
     stockPipes6m: Math.ceil((totalPipeMm * 1.03) / STANDARD_PIPE_STOCK_MM),

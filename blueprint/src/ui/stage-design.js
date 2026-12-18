@@ -1,0 +1,632 @@
+import {
+  ANGLE_PRESETS,
+  PIPE_PROFILES,
+  WALL_SIZE_PRESETS
+} from '../engine/constants.js';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js';
+import { buildAllViews } from '../drawings/views.js';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js';
+import { buildShareUrl } from '../engine/share.js';
+import { ICONS } from './icons.js';
+
+const VIEW_TABS = [
+  { id: 'front', label: 'Front', icon: 'front' },
+  { id: 'rear', label: 'Rear', icon: 'rear' },
+  { id: 'side', label: 'Side', icon: 'side' },
+  { id: 'panels', label: 'Panel layout', icon: 'panels' },
+  { id: 'drilling', label: 'Drilling grid', icon: 'drilling' }
+];
+
+export function renderDesignStage(container, state, blueprint, validation, handlers) {
+  const { config, unit } = state;
+  const { spec, frame, angleGeometry, panelLayout, drillingGrid } = blueprint;
+  const isCustomAngle = !ANGLE_PRESETS.includes(config.angleDeg);
+  const uLen = (mm) => formatLength(mm, unit);
+
+  const activeTab = VIEW_TABS.some((t) => t.id === state.blueprintTab) ? state.blueprintTab : 'front';
+  const scenes = buildAllViews(blueprint, unit);
+  const activeScene = scenes[activeTab];
+
+  const prevDetails = container.querySelector('#advanced-params-details');
+  const advancedWasOpen = prevDetails ? prevDetails.open : Boolean(state.advancedExpanded);
+
+  container.innerHTML = `
+    <div class="design-workspace">
+      <!-- LEFT: Compact Configure Sidebar -->
+      <aside class="config-sidebar" aria-label="Wall Configuration">
+        <!-- 1. Size -->
+        <div class="cfg-block">
+          <div class="cfg-head">
+            <span class="section-title-row">${ICONS.dimensions()} <strong>1. Size</strong></span>
+            <span class="section-hint mono">${formatDims2D(spec.widthMm, spec.heightMm, unit)}</span>
+          </div>
+          <div class="size-strip">
+            ${Object.values(WALL_SIZE_PRESETS)
+              .map((p) => {
+                const selected = config.sizePreset === p.id && !config.useCustomDimensions;
+                const sheets = p.id === 'S' ? 3 : p.id === 'M' ? 5 : 6;
+                return `
+                  <button type="button" class="size-pill ${selected ? 'is-selected' : ''}" data-size="${p.id}">
+                    <span class="size-pill__id">${p.id}</span>
+                    <span class="size-pill__dim">${p.nominalLabel}</span>
+                    <span class="size-pill__sub">${sheets} sh</span>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <label class="kicker-toggle ${config.includeKicker ? 'is-active' : ''}">
+            <input id="cfg-include-kicker" type="checkbox" ${config.includeKicker ? 'checked' : ''} />
+            <span class="kicker-toggle__label">1 ft Kicker (${formatDims2D(spec.widthMm, 305, unit)})</span>
+            <span class="kicker-badge mono">${
+              config.includeKicker
+                ? `+${drillingGrid.kickerHolesCount}H · +${drillingGrid.kickerLedsCount} LED`
+                : 'Off'
+            }</span>
+          </label>
+        </div>
+
+        <!-- 2. Frame -->
+        <div class="cfg-block">
+          <div class="cfg-head">
+            <span class="section-title-row">${ICONS.modular()} <strong>2. Frame</strong></span>
+            <span class="section-hint mono">${frame.sectionsCount} sec · ${uLen(frame.totalPipeLengthMm)}</span>
+          </div>
+          <div class="frame-stack">
+            <button type="button" class="option-tile option-tile--compact ${config.frameConfig === 'modular' ? 'is-selected' : ''}" data-frame="modular">
+              <div class="option-tile__top">
+                <span class="option-tile__title">${ICONS.modular()} Modular (8/4 ft)</span>
+                <span class="option-tile__badge">${blueprint.comparison.modular.sectionsCount} mod</span>
+              </div>
+              <div class="option-tile__meta">
+                <span class="meta-pill">${blueprint.comparison.modular.joiningHardwareCount} bolts</span>
+                <span class="meta-pill">${uLen(blueprint.comparison.modular.pipeLengthM * 1000)}</span>
+              </div>
+            </button>
+
+            <button type="button" class="option-tile option-tile--compact ${config.frameConfig === 'fixed' ? 'is-selected' : ''}" data-frame="fixed">
+              <div class="option-tile__top">
+                <span class="option-tile__title">${ICONS.fixedFrame()} Fixed Perimeter</span>
+                <span class="option-tile__badge">1 frame</span>
+              </div>
+              <div class="option-tile__meta">
+                <span class="meta-pill">Welded</span>
+                <span class="meta-pill">${uLen(blueprint.comparison.fixed.pipeLengthM * 1000)}</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Angle -->
+        <div class="cfg-block">
+          <div class="cfg-head">
+            <span class="section-title-row">${ICONS.angle()} <strong>3. Angle</strong></span>
+            <span class="section-hint mono">Proj. ${uLen(angleGeometry.overhangProjectionMm)}</span>
+          </div>
+          <div class="angle-grid">
+            ${ANGLE_PRESETS.map(
+              (deg) => `
+                <button type="button" class="angle-btn angle-btn--sm ${config.angleDeg === deg ? 'is-selected' : ''}" data-angle="${deg}">
+                  ${deg}°
+                </button>
+              `
+            ).join('')}
+          </div>
+          <div class="custom-angle-inline">
+            <label for="custom-angle-input" class="section-hint">Custom (°)</label>
+            <input
+              id="custom-angle-input"
+              type="number"
+              class="input input--mono"
+              style="width:74px; height:28px;"
+              min="0"
+              max="55"
+              step="1"
+              value="${config.angleDeg}"
+              aria-label="Custom overhang angle in degrees"
+            />
+            ${isCustomAngle ? '<span class="option-tile__badge">Custom</span>' : ''}
+          </div>
+        </div>
+
+        <!-- 4. Collapsed Advanced Parameters -->
+        <details id="advanced-params-details" class="advanced-details advanced-details--sidebar" ${advancedWasOpen ? 'open' : ''}>
+          <summary>
+            <span class="section-title-row">${ICONS.sliders()} <span>Advanced</span></span>
+            <span class="section-hint mono">${spec.pipeProfile.id}</span>
+          </summary>
+          <div class="advanced-body advanced-body--sidebar">
+            <label class="checkbox-field checkbox-field--sidebar">
+              <input id="adv-custom-dims" type="checkbox" ${config.useCustomDimensions ? 'checked' : ''} />
+              <span>Custom W / H (ft)</span>
+            </label>
+
+            <div class="field">
+              <label for="adv-width-ft">Width (ft)</label>
+              <input id="adv-width-ft" class="input input--mono" type="number" min="4" max="32" step="1"
+                value="${spec.widthFt}" ${config.useCustomDimensions ? '' : 'disabled'} />
+            </div>
+
+            <div class="field">
+              <label for="adv-height-ft">Height (ft)</label>
+              <input id="adv-height-ft" class="input input--mono" type="number" min="6" max="20" step="1"
+                value="${spec.heightFt}" ${config.useCustomDimensions ? '' : 'disabled'} />
+            </div>
+
+            <div class="field" style="grid-column: span 2;">
+              <label for="adv-pipe-profile">Steel Pipe</label>
+              <select id="adv-pipe-profile" class="select">
+                ${Object.values(PIPE_PROFILES)
+                  .map(
+                    (p) => `<option value="${p.id}" ${spec.pipeProfile.id === p.id ? 'selected' : ''}>${p.label}</option>`
+                  )
+                  .join('')}
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="adv-ply-thickness">Ply (mm)</label>
+              <input id="adv-ply-thickness" class="input input--mono" type="number" min="12" max="25" step="1"
+                value="${spec.plywoodThicknessMm}" />
+            </div>
+
+            <div class="field">
+              <label for="adv-stud-spacing">Stud (mm)</label>
+              <input id="adv-stud-spacing" class="input input--mono" type="number" min="300" max="1220" step="10"
+                value="${spec.studSpacingMm}" />
+            </div>
+
+            <div class="field">
+              <label for="adv-grid-pitch">Pitch (mm)</label>
+              <input id="adv-grid-pitch" class="input input--mono" type="number" min="100" max="400" step="10"
+                value="${spec.gridPitchXMm}" />
+            </div>
+
+            <div class="field">
+              <label for="adv-leds-per-hole">LEDs/Hole</label>
+              <input id="adv-leds-per-hole" class="input input--mono" type="number" min="0" max="4" step="1"
+                value="${spec.ledsPerHole}" />
+            </div>
+
+            <div class="field">
+              <label for="adv-grid-pattern">Pattern</label>
+              <select id="adv-grid-pattern" class="select">
+                <option value="square" ${spec.gridPattern === 'square' ? 'selected' : ''}>Square</option>
+                <option value="staggered" ${spec.gridPattern === 'staggered' ? 'selected' : ''}>Staggered</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="adv-edge-margin">Margin (mm)</label>
+              <input id="adv-edge-margin" class="input input--mono" type="number" min="50" max="300" step="10"
+                value="${spec.gridEdgeMarginMm}" />
+            </div>
+
+            <div class="field">
+              <label for="adv-hinge-height">Hinge (mm)</label>
+              <input id="adv-hinge-height" class="input input--mono" type="number" min="100" max="1000" step="25"
+                value="${spec.hingeHeightMm}" ${config.includeKicker ? 'disabled' : ''} />
+            </div>
+
+            <div class="field">
+              <label for="adv-winch-height">Winch (mm)</label>
+              <input id="adv-winch-height" class="input input--mono" type="number" min="600" max="1800" step="50"
+                value="${spec.winchHeightMm}" />
+            </div>
+
+            <div class="field" style="grid-column: span 2;">
+              <label for="adv-wastage">Wastage / Labour / GST (%)</label>
+              <div style="display:flex; gap:4px;">
+                <input id="adv-wastage" title="Wastage %" class="input input--mono" style="width:33%" type="number" min="0" max="30" value="${spec.wastagePct}" />
+                <input id="adv-labour" title="Labour %" class="input input--mono" style="width:33%" type="number" min="0" max="100" value="${spec.labourPct}" />
+                <input id="adv-gst" title="GST %" class="input input--mono" style="width:34%" type="number" min="0" max="28" value="${spec.gstPct}" />
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Key Matrix Summary + Materials CTA -->
+        <div class="cfg-footer">
+          <div class="rail-kpi-grid">
+            <div class="rail-kpi rail-kpi--accent">
+              <div class="rail-kpi__label">Rows × Cols</div>
+              <div class="rail-kpi__value">${drillingGrid.actualRows} × ${drillingGrid.actualCols}</div>
+            </div>
+            <div class="rail-kpi">
+              <div class="rail-kpi__label">Holes / LEDs</div>
+              <div class="rail-kpi__value">${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}</div>
+            </div>
+          </div>
+
+          <button id="btn-to-materials" type="button" class="btn btn--primary" style="width:100%; justify-content:center;">
+            <span>Materials &amp; BOM</span>
+            ${ICONS.arrowRight()}
+          </button>
+        </div>
+      </aside>
+
+      <!-- RIGHT: Live Blueprint Workspace -->
+      <div class="blueprint-main">
+        <div class="drawing-toolbar">
+          <div class="view-tabs" role="tablist" aria-label="Blueprint views">
+            ${VIEW_TABS.map(
+              (t) => `
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="${t.id === activeTab}"
+                  class="view-tab ${t.id === activeTab ? 'is-active' : ''}"
+                  data-view-tab="${t.id}"
+                >${ICONS[t.icon]()}<span>${t.label}</span></button>
+              `
+            ).join('')}
+          </div>
+
+          <div class="toolbar-right-group">
+            <div class="zoom-controls">
+              <button id="btn-zoom-out" type="button" class="btn btn--ghost btn--sm" title="Zoom out" aria-label="Zoom out">${ICONS.zoomOut()}</button>
+              <span id="zoom-readout" class="zoom-readout">100%</span>
+              <button id="btn-zoom-in" type="button" class="btn btn--ghost btn--sm" title="Zoom in" aria-label="Zoom in">${ICONS.zoomIn()}</button>
+              <button id="btn-zoom-fit" type="button" class="btn btn--ghost btn--sm" title="Fit to screen">${ICONS.fit()}<span>Fit</span></button>
+            </div>
+
+            <div class="export-controls">
+              <button id="btn-export-png" type="button" class="btn btn--ghost btn--sm" title="Download high-res PNG of current view">
+                ${ICONS.image()}<span>PNG</span>
+              </button>
+              <button id="btn-export-pdf-bp" type="button" class="btn btn--ghost btn--sm" title="Download multi-page vector PDF">
+                ${ICONS.pdf()}<span>PDF</span>
+              </button>
+              <button id="btn-share-link" type="button" class="btn btn--primary btn--sm" title="Copy shareable link with current settings">
+                ${ICONS.share()}<span>Share</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="svg-viewport" class="svg-viewport">
+          <svg id="blueprint-svg" class="svg-canvas" role="img" aria-label="${activeScene.meta.title}"></svg>
+        </div>
+
+        <!-- Bottom Highlight Telemetry & Validation Strip -->
+        <div class="blueprint-bottom-bar">
+          <div class="bp-kpis">
+            ${renderBottomKpis(activeTab, blueprint, unit)}
+          </div>
+
+          <div class="bp-actions-right">
+            <span id="bp-export-status" class="mono bp-status-msg"></span>
+            ${renderDetailPopover(activeTab, blueprint, unit)}
+            <details class="validation-details validation-details--up">
+              <summary class="status-pill ${validation.valid ? 'status-pill--ok' : 'status-pill--err'}">
+                <span style="display:inline-flex;align-items:center;gap:5px;">${ICONS.check()} ${validation.passedCount}/${validation.totalCount} PASS</span>
+              </summary>
+              <div class="validation-popover">
+                <div class="check-list">
+                  ${validation.checks
+                    .map(
+                      (c) => `
+                        <div class="check-item" title="${c.detail}">
+                          <span>${c.label}</span>
+                          <span class="mono" style="color:${c.passed ? 'var(--success)' : 'var(--danger)'}">${
+                            c.passed ? 'PASS' : 'FAIL'
+                          }</span>
+                        </div>
+                      `
+                    )
+                    .join('')}
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Render SVG
+  const svgEl = container.querySelector('#blueprint-svg');
+  renderSceneToSvg(svgEl, activeScene, {
+    theme: state.theme,
+    unit,
+    configSummary: `${spec.sizePreset} ${formatDims2D(spec.widthMm, spec.heightMm, unit)} | ${
+      frame.type === 'modular' ? 'Modular' : 'Fixed'
+    } | ${spec.angleDeg}°`
+  });
+
+  // Wire Configure controls (live updates!)
+  container.querySelectorAll('[data-size]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      handlers.updateConfig({ sizePreset: btn.dataset.size, useCustomDimensions: false });
+    });
+  });
+
+  container.querySelector('#cfg-include-kicker').addEventListener('change', (e) => {
+    handlers.updateConfig({ includeKicker: e.target.checked });
+  });
+
+  container.querySelectorAll('[data-frame]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      handlers.updateConfig({ frameConfig: btn.dataset.frame });
+    });
+  });
+
+  container.querySelectorAll('[data-angle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      handlers.updateConfig({ angleDeg: Number(btn.dataset.angle) });
+    });
+  });
+
+  container.querySelector('#custom-angle-input').addEventListener('change', (e) => {
+    handlers.updateConfig({ angleDeg: Number(e.target.value) });
+  });
+
+  const detailsEl = container.querySelector('#advanced-params-details');
+  detailsEl.addEventListener('toggle', () => {
+    state.advancedExpanded = detailsEl.open;
+  });
+
+  container.querySelector('#adv-custom-dims').addEventListener('change', (e) => {
+    handlers.updateConfig({ useCustomDimensions: e.target.checked });
+  });
+
+  const bindAdvNum = (id, key) => {
+    const el = container.querySelector(`#${id}`);
+    el.addEventListener('change', () => {
+      handlers.updateAdvanced({ [key]: Number(el.value) });
+    });
+  };
+
+  bindAdvNum('adv-width-ft', 'widthFt');
+  bindAdvNum('adv-height-ft', 'heightFt');
+  bindAdvNum('adv-ply-thickness', 'plywoodThicknessMm');
+  bindAdvNum('adv-stud-spacing', 'studSpacingMm');
+  bindAdvNum('adv-leds-per-hole', 'ledsPerHole');
+  bindAdvNum('adv-edge-margin', 'gridEdgeMarginMm');
+  bindAdvNum('adv-hinge-height', 'hingeHeightMm');
+  bindAdvNum('adv-winch-height', 'winchHeightMm');
+  bindAdvNum('adv-wastage', 'wastagePct');
+  bindAdvNum('adv-labour', 'labourPct');
+  bindAdvNum('adv-gst', 'gstPct');
+
+  container.querySelector('#adv-grid-pitch').addEventListener('change', (e) => {
+    const v = Number(e.target.value);
+    handlers.updateAdvanced({ gridPitchXMm: v, gridPitchYMm: v });
+  });
+
+  container.querySelector('#adv-pipe-profile').addEventListener('change', (e) => {
+    handlers.updateAdvanced({ pipeProfileId: e.target.value });
+  });
+
+  container.querySelector('#adv-grid-pattern').addEventListener('change', (e) => {
+    handlers.updateAdvanced({ gridPattern: e.target.value });
+  });
+
+  // Pan & Zoom
+  const viewportEl = container.querySelector('#svg-viewport');
+  const zoomReadout = container.querySelector('#zoom-readout');
+  const panZoom = state.panZoom || { zoom: 1, panX: 0, panY: 0 };
+  state.panZoom = panZoom;
+
+  const applyViewBox = () => {
+    const vbW = BASE_SVG_W / panZoom.zoom;
+    const vbH = BASE_SVG_H / panZoom.zoom;
+    const vbX = (BASE_SVG_W - vbW) / 2 + panZoom.panX;
+    const vbY = (BASE_SVG_H - vbH) / 2 + panZoom.panY;
+    svgEl.setAttribute('viewBox', `${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}`);
+    zoomReadout.textContent = `${Math.round(panZoom.zoom * 100)}%`;
+  };
+
+  const resetFit = () => {
+    panZoom.zoom = 1;
+    panZoom.panX = 0;
+    panZoom.panY = 0;
+    applyViewBox();
+  };
+
+  const zoomBy = (factor) => {
+    panZoom.zoom = Math.min(4.5, Math.max(0.45, panZoom.zoom * factor));
+    applyViewBox();
+  };
+
+  applyViewBox();
+
+  container.querySelector('#btn-zoom-in').addEventListener('click', () => zoomBy(1.25));
+  container.querySelector('#btn-zoom-out').addEventListener('click', () => zoomBy(0.8));
+  container.querySelector('#btn-zoom-fit').addEventListener('click', resetFit);
+
+  viewportEl.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      zoomBy(e.deltaY < 0 ? 1.12 : 0.89);
+    },
+    { passive: false }
+  );
+
+  let isDragging = false;
+  let dragStart = { x: 0, y: 0, panX: 0, panY: 0 };
+  viewportEl.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    dragStart = { x: e.clientX, y: e.clientY, panX: panZoom.panX, panY: panZoom.panY };
+    viewportEl.setPointerCapture(e.pointerId);
+  });
+  viewportEl.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    const rect = svgEl.getBoundingClientRect();
+    const scaleX = BASE_SVG_W / panZoom.zoom / Math.max(1, rect.width);
+    const scaleY = BASE_SVG_H / panZoom.zoom / Math.max(1, rect.height);
+    panZoom.panX = dragStart.panX - (e.clientX - dragStart.x) * scaleX;
+    panZoom.panY = dragStart.panY - (e.clientY - dragStart.y) * scaleY;
+    applyViewBox();
+  });
+  viewportEl.addEventListener('pointerup', () => {
+    isDragging = false;
+  });
+
+  // View tabs
+  container.querySelectorAll('[data-view-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      panZoom.zoom = 1;
+      panZoom.panX = 0;
+      panZoom.panY = 0;
+      handlers.setBlueprintTab(btn.dataset.viewTab);
+    });
+  });
+
+  // Export PNG / PDF / Shareable Link
+  const statusEl = container.querySelector('#bp-export-status');
+  const showStatus = (msg) => {
+    if (!statusEl) return;
+    statusEl.textContent = msg;
+    setTimeout(() => {
+      if (statusEl.textContent === msg) statusEl.textContent = '';
+    }, 3500);
+  };
+
+  container.querySelector('#btn-export-png').addEventListener('click', async () => {
+    const filename = `climbing-wall-${spec.sizePreset}-${spec.frameConfig}-${activeTab}.png`;
+    try {
+      await exportSvgToPng(svgEl, filename);
+      showStatus(`Saved ${filename}`);
+    } catch {
+      showStatus('PNG export failed');
+    }
+  });
+
+  container.querySelector('#btn-export-pdf-bp').addEventListener('click', () => {
+    const filename = downloadBlueprintPdf(blueprint, validation, unit);
+    showStatus(`Saved ${filename}`);
+  });
+
+  container.querySelector('#btn-share-link').addEventListener('click', async () => {
+    const shareUrl = buildShareUrl(state);
+    try {
+      window.history.replaceState(null, '', shareUrl);
+    } catch {
+      // Ignore history error on restricted origins
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showStatus('Share link copied');
+    } catch {
+      window.prompt('Copy shareable blueprint link:', shareUrl);
+      showStatus('Link ready');
+    }
+  });
+
+  container.querySelector('#btn-to-materials').addEventListener('click', () => {
+    handlers.goToStage('materials');
+  });
+}
+
+function renderBottomKpis(tabId, blueprint, unit) {
+  const { spec, frame, angleGeometry, panelLayout, drillingGrid } = blueprint;
+  const uLen = (mm) => formatLength(mm, unit);
+
+  let items;
+  if (tabId === 'rear') {
+    items = [
+      ['Pipe Length', uLen(frame.totalPipeLengthMm)],
+      ['Steel Weight', `${frame.totalPipeWeightKg} kg`],
+      ['6m Stock', `${frame.stockPipes6m} nos`],
+      ['Seam Bolts', `${frame.joiningBoltsCount}`]
+    ];
+  } else if (tabId === 'side') {
+    items = [
+      ['Overhang', uLen(angleGeometry.overhangProjectionMm)],
+      ['Cable Span', uLen(angleGeometry.cableSpanMm)],
+      ['Total Rope', uLen(angleGeometry.cableTotalMm)],
+      ['Lock Strut', uLen(angleGeometry.lockStrutMm)]
+    ];
+  } else if (tabId === 'panels') {
+    items = [
+      ['Stock Sheets', `${panelLayout.totalStockSheets}`],
+      ['Utilization', `${panelLayout.utilizationPct}%`],
+      ['Full / Cut', `${panelLayout.fullSheetsCount} / ${panelLayout.partialPanelsCount}`],
+      ['Ply Weight', `${panelLayout.grossPlywoodWeightKg} kg`]
+    ];
+  } else if (tabId === 'drilling') {
+    items = [
+      ['Rows × Cols', `${drillingGrid.actualRows} × ${drillingGrid.actualCols}`],
+      ['Holes / LEDs', `${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}`],
+      ['Pitch', formatDims2D(spec.gridPitchXMm, spec.gridPitchYMm, unit)],
+      ['Edge Margin', uLen(spec.gridEdgeMarginMm)]
+    ];
+  } else {
+    items = [
+      ['Rows × Cols', `${drillingGrid.actualRows} × ${drillingGrid.actualCols}`],
+      ['Holes / LEDs', `${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}`],
+      ['Area', formatArea(spec.widthMm * spec.heightMm, unit)],
+      ['Proj. Top H', uLen(angleGeometry.wallTopHeightMm)]
+    ];
+  }
+
+  return items
+    .map(
+      ([label, val]) => `
+        <div class="bp-kpi-item">
+          <span class="bp-kpi-label">${label}</span>
+          <span class="bp-kpi-val mono">${val}</span>
+        </div>
+      `
+    )
+    .join('');
+}
+
+function renderDetailPopover(tabId, blueprint, unit) {
+  const { frame, angleGeometry } = blueprint;
+  const uLen = (mm) => formatLength(mm, unit);
+
+  if (tabId === 'rear') {
+    return `
+      <details class="validation-details validation-details--up">
+        <summary class="btn btn--ghost btn--sm">Cut Schedule ▾</summary>
+        <div class="validation-popover" style="width:300px;">
+          ${frame.moduleSchedules
+            .map(
+              (s) => `
+                <div style="margin-bottom:8px; font-size:11px;">
+                  <div style="font-weight:600; display:flex; justify-content:space-between; margin-bottom:2px;">
+                    <span>${formatDims2D(s.widthMm, s.heightMm, unit)} × ${s.moduleCount}</span>
+                    <span class="mono">${uLen(s.pipeLengthPerModuleM * 1000)} ea</span>
+                  </div>
+                  ${s.cutList
+                    .map(
+                      (c) => `
+                        <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); color:var(--text-secondary);">
+                          <span>${c.role}</span>
+                          <span>${c.qtyPerModule}×${formatLength(c.cutLengthMm, unit, { withUnit: false })}</span>
+                        </div>
+                      `
+                    )
+                    .join('')}
+                </div>
+              `
+            )
+            .join('')}
+        </div>
+      </details>
+    `;
+  }
+
+  if (tabId === 'side') {
+    return `
+      <details class="validation-details validation-details--up">
+        <summary class="btn btn--ghost btn--sm">Coords ▾</summary>
+        <div class="validation-popover" style="width:260px;">
+          <div class="spec-list">
+            <div class="spec-row"><span>Hinge</span><span>${formatCoordPair(angleGeometry.hinge.x, angleGeometry.hinge.y, unit)}</span></div>
+            <div class="spec-row"><span>Sheave</span><span>${formatCoordPair(angleGeometry.sheave.x, angleGeometry.sheave.y, unit)}</span></div>
+            <div class="spec-row"><span>Winch</span><span>${formatCoordPair(angleGeometry.winch.x, angleGeometry.winch.y, unit)}</span></div>
+            <div class="spec-row"><span>Geom. T/W</span><span>${angleGeometry.tensionRatio}</span></div>
+          </div>
+        </div>
+      </details>
+    `;
+  }
+
+  return '';
+}

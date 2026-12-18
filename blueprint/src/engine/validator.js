@@ -55,6 +55,7 @@ export function validateBlueprint(blueprint) {
   );
 
   // 2. Panel Boundaries
+  const allPanels = [...panelLayout.panels, ...(panelLayout.kickerPanels || [])];
   const panelsWithinBounds = panelLayout.panels.every(
     (p) =>
       p.x >= 0 &&
@@ -64,19 +65,26 @@ export function validateBlueprint(blueprint) {
       p.x + p.widthMm <= spec.widthMm + 0.01 &&
       p.y + p.heightMm <= spec.heightMm + 0.01
   );
+  const kickerPanelsWithinBounds = (panelLayout.kickerPanels || []).every(
+    (kp) =>
+      kp.x >= 0 &&
+      kp.y >= -spec.kickerHeightMm - 0.01 &&
+      kp.y + kp.heightMm <= 0.01 &&
+      kp.x + kp.widthMm <= spec.widthMm + 0.01
+  );
   pushCheck(
     'panel-bounds',
     'Panel Boundaries',
     'All plywood panels inside wall boundary',
-    panelsWithinBounds,
-    `${panelLayout.panels.length} panel(s) checked`
+    panelsWithinBounds && kickerPanelsWithinBounds,
+    `${allPanels.length} panel(s) checked`
   );
 
   let panelsOverlap = false;
-  for (let i = 0; i < panelLayout.panels.length; i += 1) {
-    for (let j = i + 1; j < panelLayout.panels.length; j += 1) {
-      const a = panelLayout.panels[i];
-      const b = panelLayout.panels[j];
+  for (let i = 0; i < allPanels.length; i += 1) {
+    for (let j = i + 1; j < allPanels.length; j += 1) {
+      const a = allPanels[i];
+      const b = allPanels[j];
       const overlapX = a.x < b.x + b.widthMm - 0.01 && a.x + a.widthMm > b.x + 0.01;
       const overlapY = a.y < b.y + b.heightMm - 0.01 && a.y + a.heightMm > b.y + 0.01;
       if (overlapX && overlapY) {
@@ -86,8 +94,8 @@ export function validateBlueprint(blueprint) {
     }
     if (panelsOverlap) break;
   }
-  const panelTotalArea = panelLayout.panels.reduce((sum, p) => sum + p.areaMm2, 0);
-  const wallTotalArea = spec.widthMm * spec.heightMm;
+  const panelTotalArea = allPanels.reduce((sum, p) => sum + p.areaMm2, 0);
+  const wallTotalArea = spec.widthMm * (spec.heightMm + spec.kickerHeightMm);
   pushCheck(
     'panel-coverage',
     'Panel Boundaries',
@@ -113,17 +121,26 @@ export function validateBlueprint(blueprint) {
       h.y >= spec.gridEdgeMarginMm - 0.5 &&
       h.y <= spec.heightMm - spec.gridEdgeMarginMm + 0.5
   );
+  const kickerHolesOk = (drillingGrid.kickerHoles || []).every(
+    (h) =>
+      h.x >= spec.gridEdgeMarginMm - 0.5 &&
+      h.x <= spec.widthMm - spec.gridEdgeMarginMm + 0.5 &&
+      h.y >= -spec.kickerHeightMm &&
+      h.y <= 0
+  );
   pushCheck(
     'drill-margins',
     'Drilling Coordinates',
     'All T-nut holes satisfy outer edge margins',
-    holesWithinMargin && drillingGrid.totalHoles > 0,
+    holesWithinMargin && kickerHolesOk && drillingGrid.totalHoles > 0,
     `${drillingGrid.totalHoles} holes within ${spec.gridEdgeMarginMm} mm margin`
   );
 
-  const holesClearSeams = drillingGrid.holes.every((h) => {
+  const holesClearSeams = [...drillingGrid.holes, ...(drillingGrid.kickerHoles || [])].every((h) => {
     const dx = panelLayout.xSeamsMm.reduce((m, sx) => Math.min(m, Math.abs(h.x - sx)), Infinity);
-    const dy = panelLayout.ySeamsMm.reduce((m, sy) => Math.min(m, Math.abs(h.y - sy)), Infinity);
+    const dy = h.isKicker
+      ? Infinity
+      : panelLayout.ySeamsMm.reduce((m, sy) => Math.min(m, Math.abs(h.y - sy)), Infinity);
     return dx >= spec.seamClearanceMm - 0.1 && dy >= spec.seamClearanceMm - 0.1;
   });
   pushCheck(

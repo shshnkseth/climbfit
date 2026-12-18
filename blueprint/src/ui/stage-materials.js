@@ -31,7 +31,7 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
         <div class="kpi-card">
           <div class="kpi-card__label">${ICONS.drilling()} Holes &amp; LEDs</div>
           <div class="kpi-card__value">${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}</div>
-          <div class="kpi-card__sub">${drillingGrid.actualRows} rows × ${drillingGrid.actualCols} cols</div>
+          <div class="kpi-card__sub">${drillingGrid.actualRows}R × ${drillingGrid.actualCols}C${spec.includeKicker ? ` (+${drillingGrid.kickerHolesCount} kicker)` : ''}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-card__label">${ICONS.panels()} Total Est. Weight</div>
@@ -51,7 +51,7 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
           <div class="section-title-row">
             ${ICONS.bom()}
             <h2 class="section-title">Bill of Materials</h2>
-            <span class="section-hint mono">· ${spec.sizePreset} (${formatDims2D(spec.widthMm, spec.heightMm, unit)})</span>
+            <span class="section-hint mono">· ${spec.sizePreset} (${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ' + 1ft Kicker' : ''})</span>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button id="btn-reset-prices" type="button" class="btn btn--ghost btn--sm">${ICONS.reset()}<span>Reset Rates</span></button>
@@ -240,7 +240,7 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
   });
 
   container.querySelector('#btn-back-blueprint').addEventListener('click', () => {
-    handlers.goToStage('blueprint');
+    handlers.goToStage('design');
   });
 
   container.querySelector('#btn-export-pdf').addEventListener('click', () => {

@@ -364,3 +364,54 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
     )
   );
 }
+
+/**
+ * Rasterize the SVG drawing at 2x resolution (2240 x 1480) and download as PNG.
+ */
+export function exportSvgToPng(svgElement, filename = 'climbing-wall-blueprint.png') {
+  return new Promise((resolve, reject) => {
+    const clone = svgElement.cloneNode(true);
+    const outW = BASE_SVG_W * 2;
+    const outH = BASE_SVG_H * 2;
+    clone.setAttribute('xmlns', SVG_NS);
+    clone.setAttribute('viewBox', `0 0 ${BASE_SVG_W} ${BASE_SVG_H}`);
+    clone.setAttribute('width', String(outW));
+    clone.setAttribute('height', String(outH));
+
+    const serializer = new XMLSerializer();
+    const svgStr = serializer.serializeToString(clone);
+    const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, outW, outH);
+      URL.revokeObjectURL(url);
+
+      canvas.toBlob((pngBlob) => {
+        if (!pngBlob) {
+          reject(new Error('PNG export failed'));
+          return;
+        }
+        const dlUrl = URL.createObjectURL(pngBlob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 10000);
+        resolve(filename);
+      }, 'image/png');
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(url);
+      reject(err);
+    };
+    img.src = url;
+  });
+}

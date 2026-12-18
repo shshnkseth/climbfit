@@ -81,6 +81,10 @@ export const ICONS = {
     svgIcon('<line x1="6" y1="5" x2="17" y2="5"/><line x1="6" y1="10" x2="17" y2="10"/><line x1="6" y1="15" x2="17" y2="15"/><rect x="2.5" y="4" width="2" height="2" fill="currentColor"/><rect x="2.5" y="9" width="2" height="2" fill="currentColor"/><rect x="2.5" y="14" width="2" height="2" fill="currentColor"/>', 16),
   pdf: () =>
     svgIcon('<path d="M5 2.5h7l4 4v11H5z"/><polyline points="12 2.5 12 6.5 16 6.5"/><line x1="8" y1="11" x2="13" y2="11"/><line x1="8" y1="14" x2="13" y2="14"/>', 15),
+  image: () =>
+    svgIcon('<rect x="2.5" y="3.5" width="15" height="13"/><circle cx="7" cy="8" r="1.3"/><polyline points="3.5 15 8.5 10.5 12 13.5 14.5 11.5 16.5 14"/>', 15),
+  share: () =>
+    svgIcon('<circle cx="14.5" cy="5" r="2"/><circle cx="5.5" cy="10" r="2"/><circle cx="14.5" cy="15" r="2"/><line x1="7.3" y1="9" x2="12.7" y2="6"/><line x1="7.3" y1="11" x2="12.7" y2="14"/>', 15),
   compare: () =>
     svgIcon('<rect x="2.5" y="4" width="6" height="12"/><rect x="11.5" y="4" width="6" height="12"/>', 16),
   arrowRight: () =>

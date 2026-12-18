@@ -80,12 +80,13 @@
         modBp.frame.totalPipeLengthM > fixBp.frame.totalPipeLengthM
     );
 
-    // 4. Custom dimensions + staggered drilling grid + custom unit price
+    // 4. Custom dimensions + staggered drilling grid + custom unit price + 1ft kicker
     const customBp = calculateBlueprint(
       {
         sizePreset: 'S',
         frameConfig: 'modular',
         angleDeg: 25,
+        includeKicker: true,
         useCustomDimensions: true,
         advanced: { widthFt: 10, heightFt: 10, gridPattern: 'staggered', gridPitchXMm: 180, gridPitchYMm: 180 }
       },
@@ -93,9 +94,12 @@
     );
     const customVal = validateBlueprint(customBp);
     assert(
-      'Custom 10x10ft staggered grid validation',
-      customVal.valid,
-      `${customVal.passedCount}/${customVal.totalCount}`
+      'Custom 10x10ft staggered grid + 1ft kicker validation',
+      customVal.valid &&
+        customBp.drillingGrid.kickerHolesCount > 0 &&
+        customBp.panelLayout.kickerPanels.length > 0 &&
+        customBp.frame.kickerPipeLengthM > 0,
+      `${customVal.passedCount}/${customVal.totalCount} (kicker holes: ${customBp.drillingGrid.kickerHolesCount})`
     );
     assert(
       'Custom unit price applied in BOM',

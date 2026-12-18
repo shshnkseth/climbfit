@@ -1,10 +1,10 @@
 import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR, FRAME_CONFIGS } from './engine/constants.js';
 import { calculateBlueprint } from './engine/calculator.js';
+import { parseShareSearch } from './engine/share.js';
 import { formatDims2D } from './engine/units.js';
 import { validateBlueprint } from './engine/validator.js';
 import { ICONS } from './ui/icons.js';
-import { renderConfigureStage } from './ui/stage-configure.js';
-import { renderBlueprintStage } from './ui/stage-blueprint.js';
+import { renderDesignStage } from './ui/stage-design.js';
 import { renderMaterialsStage } from './ui/stage-materials.js';
 
 const STORAGE_KEYS = {
@@ -53,24 +53,33 @@ function loadUnit() {
 
 const savedConfig = loadJson(STORAGE_KEYS.config, {});
 const savedPrices = loadJson(STORAGE_KEYS.unitPrices, {});
+const sharedFromUrl = parseShareSearch(window.location.search);
+
+const baseConfig = {
+  sizePreset: savedConfig.sizePreset || 'M',
+  frameConfig: savedConfig.frameConfig || 'modular',
+  angleDeg: savedConfig.angleDeg ?? 20,
+  includeKicker: Boolean(savedConfig.includeKicker),
+  useCustomDimensions: Boolean(savedConfig.useCustomDimensions),
+  advanced: {
+    ...DEFAULT_ADVANCED_PARAMS,
+    ...(savedConfig.advanced || {})
+  }
+};
+
+if (sharedFromUrl.hasParams) {
+  Object.assign(baseConfig, sharedFromUrl.configPatch);
+  baseConfig.advanced = { ...baseConfig.advanced, ...sharedFromUrl.advPatch };
+}
 
 const state = {
-  stage: 'configure',
-  blueprintTab: 'front',
+  stage: 'design',
+  blueprintTab: sharedFromUrl.blueprintTab || 'front',
   advancedExpanded: false,
   theme: loadTheme(),
-  unit: loadUnit(),
+  unit: sharedFromUrl.unit || loadUnit(),
   panZoom: { zoom: 1, panX: 0, panY: 0 },
-  config: {
-    sizePreset: savedConfig.sizePreset || 'M',
-    frameConfig: savedConfig.frameConfig || 'modular',
-    angleDeg: savedConfig.angleDeg ?? 20,
-    useCustomDimensions: Boolean(savedConfig.useCustomDimensions),
-    advanced: {
-      ...DEFAULT_ADVANCED_PARAMS,
-      ...(savedConfig.advanced || {})
-    }
-  },
+  config: baseConfig,
   unitPrices: {
     ...DEFAULT_UNIT_PRICES_INR,
     ...savedPrices
@@ -78,8 +87,7 @@ const state = {
 };
 
 const stageContainers = {
-  configure: document.getElementById('stage-configure'),
-  blueprint: document.getElementById('stage-blueprint'),
+  design: document.getElementById('stage-design'),
   materials: document.getElementById('stage-materials')
 };
 
@@ -113,7 +121,7 @@ function updateContextBar(blueprint, validation) {
   const { spec, drillingGrid } = blueprint;
   const frameLabel = FRAME_CONFIGS[spec.frameConfig]?.shortLabel || spec.frameConfig;
   contextBarEl.innerHTML = `
-    <span class="context-chip"><strong>${spec.sizePreset}</strong> ${formatDims2D(spec.widthMm, spec.heightMm, state.unit)}</span>
+    <span class="context-chip"><strong>${spec.sizePreset}</strong> ${formatDims2D(spec.widthMm, spec.heightMm, state.unit)}${spec.includeKicker ? ' + Kicker' : ''}</span>
     <span class="context-chip"><strong>${drillingGrid.actualRows}R×${drillingGrid.actualCols}C</strong> ${drillingGrid.totalHoles}H / ${drillingGrid.totalLeds} LED</span>
     <span class="context-chip"><strong>${frameLabel}</strong> · ${spec.angleDeg}°</span>
   `;
@@ -126,7 +134,7 @@ function updateContextBar(blueprint, validation) {
 
 const handlers = {
   goToStage(stageName) {
-    state.stage = stageName;
+    state.stage = stageName === 'materials' ? 'materials' : 'design';
     render();
   },
   setBlueprintTab(tabId) {
@@ -177,11 +185,9 @@ function render() {
     el.hidden = key !== state.stage;
   });
 
-  if (state.stage === 'configure') {
-    renderConfigureStage(stageContainers.configure, state, blueprint, handlers);
-  } else if (state.stage === 'blueprint') {
-    renderBlueprintStage(stageContainers.blueprint, state, blueprint, validation, handlers);
-  } else if (state.stage === 'materials') {
+  if (state.stage === 'design') {
+    renderDesignStage(stageContainers.design, state, blueprint, validation, handlers);
+  } else {
     renderMaterialsStage(stageContainers.materials, state, blueprint, validation, handlers);
   }
 }

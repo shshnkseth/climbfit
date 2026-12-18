@@ -6,6 +6,8 @@
 export const MM_PER_NOMINAL_FT = 305;
 export const SHEET_WIDTH_MM = 2440;  // 8 ft nominal
 export const SHEET_HEIGHT_MM = 1220; // 4 ft nominal
+export const KICKER_HEIGHT_FT = 1;
+export const KICKER_HEIGHT_MM = MM_PER_NOMINAL_FT; // 1 ft = 305 mm
 export const STANDARD_PIPE_STOCK_MM = 6000; // 6 m standard MS pipe length
 export const STEEL_DENSITY_KG_M3 = 7850;
 export const PLYWOOD_DENSITY_KG_M3 = 680;   // Structural / BWP hardwood plywood ~680 kg/m3
@@ -109,6 +111,7 @@ export const DEFAULT_ADVANCED_PARAMS = {
   seamClearanceMm: 35,
   gridPattern: 'square',      // 'square' | 'staggered'
   ledsPerHole: 1,
+  includeKicker: false,
   hingeHeightMm: 300,         // 300 mm kickboard/base clearance
   hingeOffsetXMm: 250,        // distance from rear support post face
   sheaveHeightAboveWallMm: 250,
