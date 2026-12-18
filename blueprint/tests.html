@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>WallSpec Automated Verification Suite</title>
+  <style>
+    body { font-family: Consolas, monospace; padding: 24px; background: #f4f4f4; color: #161616; }
+    .pass { color: #198038; }
+    .fail { color: #da1e28; font-weight: bold; }
+    pre { background: #ffffff; border: 1px solid #e0e0e0; padding: 16px; }
+  </style>
+</head>
+<body>
+  <h1>WallSpec Automated Engineering &amp; PDF Verification</h1>
+  <div id="summary">Running...</div>
+  <pre id="log"></pre>
+
+  <script type="module">
+    import { calculateBlueprint } from './src/engine/calculator.js';
+    import { validateBlueprint } from './src/engine/validator.js';
+    import { buildAllViews } from './src/drawings/views.js';
+    import { generateBlueprintPdfBytes } from './src/drawings/pdf-exporter.js';
+
+    const logEl = document.getElementById('log');
+    const summaryEl = document.getElementById('summary');
+    const lines = [];
+    let total = 0;
+    let passed = 0;
+
+    function assert(name, condition, detail = '') {
+      total += 1;
+      if (condition) {
+        passed += 1;
+        lines.push(`[PASS] ${name}${detail ? ' — ' + detail : ''}`);
+      } else {
+        lines.push(`[FAIL] ${name}${detail ? ' — ' + detail : ''}`);
+      }
+    }
+
+    // 1. Matrix sweep across S, M, L x Modular, Fixed x Angles (0, 5, 15, 30, 42)
+    for (const sizePreset of ['S', 'M', 'L']) {
+      for (const frameConfig of ['modular', 'fixed']) {
+        for (const angleDeg of [0, 5, 15, 30, 42]) {
+          const bp = calculateBlueprint({ sizePreset, frameConfig, angleDeg });
+          const val = validateBlueprint(bp);
+          assert(
+            `Matrix ${sizePreset}/${frameConfig}/${angleDeg}° validation`,
+            val.valid && val.passedCount === val.totalCount,
+            `${val.passedCount}/${val.totalCount}`
+          );
+
+          const views = buildAllViews(bp);
+          assert(
+            `Matrix ${sizePreset}/${frameConfig}/${angleDeg}° 5 drawing scenes`,
+            Object.keys(views).length === 5 &&
+              Object.values(views).every((sc) => sc.items.length > 5 && Number.isFinite(sc.bounds.minX))
+          );
+        }
+      }
+    }
+
+    // 2. Shared engine invariant: Modular vs Fixed share identical plywood & drilling outputs
+    const modBp = calculateBlueprint({ sizePreset: 'M', frameConfig: 'modular', angleDeg: 20 });
+    const fixBp = calculateBlueprint({ sizePreset: 'M', frameConfig: 'fixed', angleDeg: 20 });
+    assert(
+      'Shared plywood & drilling engine identical across frame configs',
+      modBp.panelLayout.totalStockSheets === fixBp.panelLayout.totalStockSheets &&
+        modBp.drillingGrid.totalHoles === fixBp.drillingGrid.totalHoles &&
+        modBp.angleGeometry.cableSpanMm === fixBp.angleGeometry.cableSpanMm
+    );
+
+    // 3. Modular uses 8-ft + 4-ft modules & >0 joining bolts; Fixed uses 1 section & 0 joining bolts
+    assert(
+      'Modular vs Fixed structural distinction',
+      modBp.frame.sectionsCount === 4 &&
+        modBp.frame.joiningBoltsCount > 0 &&
+        fixBp.frame.sectionsCount === 1 &&
+        fixBp.frame.joiningBoltsCount === 0 &&
+        modBp.frame.totalPipeLengthM > fixBp.frame.totalPipeLengthM
+    );
+
+    // 4. Custom dimensions + staggered drilling grid + custom unit price
+    const customBp = calculateBlueprint(
+      {
+        sizePreset: 'S',
+        frameConfig: 'modular',
+        angleDeg: 25,
+        useCustomDimensions: true,
+        advanced: { widthFt: 10, heightFt: 10, gridPattern: 'staggered', gridPitchXMm: 180, gridPitchYMm: 180 }
+      },
+      { steel_pipe_m: 500 }
+    );
+    const customVal = validateBlueprint(customBp);
+    assert(
+      'Custom 10x10ft staggered grid validation',
+      customVal.valid,
+      `${customVal.passedCount}/${customVal.totalCount}`
+    );
+    assert(
+      'Custom unit price applied in BOM',
+      customBp.bom.items.find((i) => i.key === 'steel_pipe_m').unitPriceInr === 500
+    );
+
+    // 5. Vector PDF 1.4 generation check (header, 5 pages, xref, EOF)
+    const pdfBytes = generateBlueprintPdfBytes(modBp, validateBlueprint(modBp));
+    const pdfText = new TextDecoder('latin1').decode(pdfBytes);
+    assert(
+      'Vector PDF 1.4 header, 5 pages, xref & EOF intact',
+      pdfText.startsWith('%PDF-1.4') &&
+        pdfText.includes('/Count 5') &&
+        pdfText.includes('xref') &&
+        pdfText.trim().endsWith('%%EOF'),
+      `${pdfBytes.length} bytes`
+    );
+
+    summaryEl.innerHTML = `<span class="${passed === total ? 'pass' : 'fail'}">${passed} / ${total} checks passed</span>`;
+    summaryEl.dataset.passed = String(passed);
+    summaryEl.dataset.total = String(total);
+    logEl.textContent = lines.join('\n');
+  </script>
+</body>
+</html>

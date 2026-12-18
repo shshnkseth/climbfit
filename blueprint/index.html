@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>WallSpec — Climbing Wall Blueprint &amp; BOM</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Carbon-style Technical Header -->
+    <header class="top-bar">
+      <div class="top-bar__brand">
+        <svg class="icon" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="15" height="15" />
+          <line x1="2.5" y1="7.5" x2="17.5" y2="7.5" />
+          <line x1="9.5" y1="2.5" x2="9.5" y2="17.5" />
+        </svg>
+        <span class="brand-name">WallSpec</span>
+      </div>
+
+      <nav class="stage-nav" aria-label="Workflow stages">
+        <button type="button" class="stage-tab" data-stage="configure">
+          <span class="stage-num">1</span>
+          <span>Configure</span>
+        </button>
+        <button type="button" class="stage-tab" data-stage="blueprint">
+          <span class="stage-num">2</span>
+          <span>Blueprint</span>
+        </button>
+        <button type="button" class="stage-tab" data-stage="materials">
+          <span class="stage-num">3</span>
+          <span>Materials</span>
+        </button>
+      </nav>
+
+      <div class="top-bar__right">
+        <div id="context-pill-bar" class="context-bar" aria-live="polite"></div>
+        <button id="btn-theme-toggle" type="button" class="theme-toggle" title="Toggle Light / Dark theme" aria-label="Toggle Light or Dark theme"></button>
+      </div>
+    </header>
+
+    <!-- Main Workspace with subtle drafting grid -->
+    <main class="workspace">
+      <section id="stage-configure" class="stage-panel" hidden></section>
+      <section id="stage-blueprint" class="stage-panel" hidden></section>
+      <section id="stage-materials" class="stage-panel" hidden></section>
+    </main>
+
+    <!-- Compact Status Footer -->
+    <footer class="bottom-bar">
+      <span>Preliminary geometry &amp; material estimates — not structural approval.</span>
+      <span id="validation-footer-status" class="mono"></span>
+    </footer>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
