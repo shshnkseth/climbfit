@@ -2,12 +2,12 @@
  * Intractive Studio — Entrypoint.
  */
 
-import { StudioTransport } from './engine/transport.js?v=5';
-import { SharedPlaybackEngine } from './engine/playback.js?v=5';
-import { createStudioStore } from './state/store.js?v=5';
-import { renderExplorer } from './ui/explorer.js?v=5';
-import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=5';
-import { renderInspector } from './ui/inspector.js?v=5';
+import { StudioTransport } from './engine/transport.js?v=6';
+import { SharedPlaybackEngine } from './engine/playback.js?v=6';
+import { createStudioStore } from './state/store.js?v=6';
+import { renderExplorer } from './ui/explorer.js?v=6';
+import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=6';
+import { renderInspector } from './ui/inspector.js?v=6';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);
@@ -40,14 +40,19 @@ function updateHeaderAndStatus(state) {
   const l = state.activeLayout;
   const totalLeds = l.totalLeds || l.holds.length * (l.ledsPerHold || 1);
   if (hdrGridBadgeEl) {
-    hdrGridBadgeEl.textContent = `${l.presetKey} · ${l.rows}×${l.columns} · ${totalLeds} LEDs`;
+    hdrGridBadgeEl.textContent = `${l.presetKey} · ${totalLeds} LEDs`;
   }
 
   if (footerLeftEl) {
-    footerLeftEl.textContent = `${l.name} · ${l.holds.length} holds · ${totalLeds} LEDs · ${l.wiringMode === 'parallel' ? 'Parallel Rows' : 'Series Col ↑↓'}`;
+    footerLeftEl.textContent = `Wall: ${l.presetKey} (${l.rows}×${l.columns}) · ${l.holds.length} holds · ${totalLeds} LEDs`;
   }
   if (footerRightEl) {
-    footerRightEl.textContent = state.viewMode === 'simulate' ? `Game: ${state.activeGame?.name || 'Ready'}` : `Route: ${state.activeRoute?.name || 'None'}`;
+    footerRightEl.textContent =
+      state.viewMode === 'simulate'
+        ? `Game: ${state.activeGame?.name || ''}`
+        : state.viewMode === 'animations'
+          ? `Animation: ${state.activeAnimation?.name || ''}`
+          : `Route: ${state.activeRoute?.name || ''}`;
   }
 }
 
@@ -82,10 +87,15 @@ transport.subscribe(() => {
     updateHeaderAndStatus(state);
     const svgEl = canvasWrapEl.querySelector('#studio-wall-svg');
     updateCanvasLedStatesInPlace(svgEl, state, transport);
-    const simCell = canvasWrapEl.querySelector('#tel-sim-status');
-    if (simCell) {
-      const vSnap = transport.virtualEsp.getStatusSnapshot();
-      simCell.textContent = `TX ${vSnap.commandCount} · Lit ${vSnap.activeLedCount}`;
+    const statusChip = canvasWrapEl.querySelector('#tel-sim-status');
+    if (statusChip) {
+      const pSt = playback.getState();
+      statusChip.textContent =
+        pSt.status === 'playing'
+          ? `Playing ${pSt.targetName}`
+          : pSt.status === 'paused'
+            ? `Paused`
+            : 'Ready';
     }
   });
 });
@@ -148,7 +158,9 @@ document.addEventListener('keydown', (e) => {
     const st = actions.getState();
     if (ps.status === 'playing') playback.pause();
     else if (ps.status === 'paused') playback.resume();
-    else if (st.activeGame) playback.startGame(st.activeGame, st.activeLayout);
+    else if (st.viewMode === 'animations' && st.activeAnimation) playback.startAnimation(st.activeAnimation, st.activeLayout);
+    else if (st.viewMode === 'simulate' && st.activeGame) playback.startGame(st.activeGame, st.activeLayout);
+    else if (st.activeRoute) playback.previewRoute(st.activeRoute, st.activeLayout);
   }
 });
 

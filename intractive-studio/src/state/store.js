@@ -1,18 +1,18 @@
 /**
- * Intractive Studio — Focused Store with Global Grid (S/M/L/Custom), LED Wiring Config,
- * Routes, Patterns, Games, AI Assistant, Undo/Redo & Persistence.
+ * Intractive Studio — Simple Store with Full CRUD for Routes, Animations & Games,
+ * Role Presets (Start, Mid, Foot, End), 16-Color Palette, Global Grid & LED Order.
  */
 
-import { CONTROLLER_PROFILES, DEFAULT_GAMES } from '../engine/constants.js?v=5';
+import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=6';
 import {
   buildLayoutForGrid,
   importFromPurplePrintStorage,
   remapLayoutLedAddresses
-} from '../engine/layouts.js?v=5';
-import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=5';
-import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=5';
+} from '../engine/layouts.js?v=6';
+import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=6';
+import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=6';
 
-const STORAGE_KEY = 'climbfit_intractive_studio_v3';
+const STORAGE_KEY = 'climbfit_intractive_studio_v4';
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -31,30 +31,18 @@ export function createStudioStore(transport) {
     presetKey: 'M',
     widthFt: 12,
     heightFt: 12,
-    gridMode: 'auto', // 'auto' | 'custom'
+    gridMode: 'auto',
     customGridCols: 12,
     customGridRows: 19,
-    wiringMode: 'series', // 'series' | 'parallel'
+    wiringMode: 'series',
     ledsPerHold: 1,
     ...(saved?.gridConfig || {})
   };
 
   const buildInitialLayouts = () => [
-    buildLayoutForGrid({
-      presetKey: 'S',
-      wiringMode: initialGridConfig.wiringMode,
-      ledsPerHold: initialGridConfig.ledsPerHold
-    }),
-    buildLayoutForGrid({
-      presetKey: 'M',
-      wiringMode: initialGridConfig.wiringMode,
-      ledsPerHold: initialGridConfig.ledsPerHold
-    }),
-    buildLayoutForGrid({
-      presetKey: 'L',
-      wiringMode: initialGridConfig.wiringMode,
-      ledsPerHold: initialGridConfig.ledsPerHold
-    }),
+    buildLayoutForGrid({ presetKey: 'S', wiringMode: initialGridConfig.wiringMode, ledsPerHold: initialGridConfig.ledsPerHold }),
+    buildLayoutForGrid({ presetKey: 'M', wiringMode: initialGridConfig.wiringMode, ledsPerHold: initialGridConfig.ledsPerHold }),
+    buildLayoutForGrid({ presetKey: 'L', wiringMode: initialGridConfig.wiringMode, ledsPerHold: initialGridConfig.ledsPerHold }),
     buildLayoutForGrid({
       presetKey: 'CUSTOM',
       widthFt: initialGridConfig.widthFt,
@@ -74,25 +62,32 @@ export function createStudioStore(transport) {
 
   const defaultRoute = instantiateRouteTemplate(ROUTE_TEMPLATES[0], initialLayoutObj);
   defaultRoute.id = 'route_starter_01';
-  defaultRoute.name = 'Starter Route 01';
+  defaultRoute.name = 'Starter Route';
+  defaultRoute.color = '#3b82f6';
+  defaultRoute.footHoldIds = [];
+  defaultRoute.footColor = '#eab308';
   const initialRoutes = Array.isArray(saved?.routes) && saved.routes.length ? saved.routes : [defaultRoute];
 
-  const mergeGames = () => {
-    const defaults = deepClone(DEFAULT_GAMES);
-    if (!Array.isArray(saved?.games) || !saved.games.length) return defaults;
-    const savedCustom = saved.games.filter((g) => !g.isPreloaded);
-    return [...defaults, ...savedCustom];
+  const mergeByPreload = (defaults, savedList) => {
+    const base = deepClone(defaults);
+    if (!Array.isArray(savedList) || !savedList.length) return base;
+    const custom = savedList.filter((x) => !x.isPreloaded);
+    return [...base, ...custom];
   };
-  const initialGames = mergeGames();
+
+  const initialGames = mergeByPreload(DEFAULT_GAMES, saved?.games);
+  const initialAnimations = mergeByPreload(DEFAULT_ANIMATIONS, saved?.animations);
 
   const state = {
     docTitle: saved?.docTitle || 'intractive-studio',
     theme: saved?.theme === 'light' ? 'light' : 'dark',
-    viewMode: saved?.viewMode || 'edit', // 'edit' | 'simulate' | 'export'
-    activeStudioSection: saved?.activeStudioSection || 'route_editor', // 'route_editor' | 'route_library' | 'games' | 'export'
+    viewMode: saved?.viewMode || 'edit', // 'edit' | 'simulate' | 'animations' | 'export'
+    activeStudioSection: saved?.activeStudioSection || 'route_editor', // 'route_editor' | 'route_library' | 'games' | 'animations' | 'export'
     expandedFolders: {
+      wallSetup: false,
       routes: true,
       games: true,
+      animations: true,
       ...(saved?.expandedFolders || {})
     },
 
@@ -106,8 +101,14 @@ export function createStudioStore(transport) {
     games: initialGames,
     activeGameId: initialGames.some((g) => g.id === saved?.activeGameId) ? saved.activeGameId : initialGames[0].id,
     stagedGame: null,
+    animations: initialAnimations,
+    activeAnimationId: initialAnimations.some((a) => a.id === saved?.activeAnimationId) ? saved.activeAnimationId : initialAnimations[0].id,
 
-    activeColor: saved?.activeColor || '#8b5cf6',
+    // Hold paint & role interaction ('start' | 'mid' | 'foot' | 'finish' | 'erase' | 'custom' | 'select')
+    paintRole: saved?.paintRole || 'mid',
+    interactionGesture: saved?.interactionGesture || 'tap', // 'tap' | 'drag'
+    activeColor: saved?.activeColor || '#3b82f6',
+    show16Palette: Boolean(saved?.show16Palette),
 
     hardware: {
       controller: 'esp32_s3',
@@ -120,14 +121,13 @@ export function createStudioStore(transport) {
     },
 
     selectedHoldIds: [],
-    selectionTool: saved?.selectionTool === 'brush' ? 'brush' : 'click',
 
-    aiDockOpen: saved?.aiDockOpen !== false,
+    aiDockOpen: Boolean(saved?.aiDockOpen),
     aiMessages: [
       {
         id: 'ai_welcome',
         role: 'assistant',
-        text: 'Ask me to set up Lava, Memory Trail, Snake, or a Pattern route.'
+        text: 'Tell me what game to build (e.g. "Lava 30% safe holds").'
       }
     ],
 
@@ -160,6 +160,8 @@ export function createStudioStore(transport) {
       activeRouteId: state.activeRouteId,
       games: state.games,
       activeGameId: state.activeGameId,
+      animations: state.animations,
+      activeAnimationId: state.activeAnimationId,
       selectedHoldIds: state.selectedHoldIds
     });
   }
@@ -186,9 +188,13 @@ export function createStudioStore(transport) {
           patternCategory: state.patternCategory,
           games: state.games,
           activeGameId: state.activeGameId,
+          animations: state.animations,
+          activeAnimationId: state.activeAnimationId,
+          paintRole: state.paintRole,
+          interactionGesture: state.interactionGesture,
           activeColor: state.activeColor,
+          show16Palette: state.show16Palette,
           hardware: state.hardware,
-          selectionTool: state.selectionTool,
           aiDockOpen: state.aiDockOpen,
           canvas: {
             showGrid: state.canvas.showGrid,
@@ -211,12 +217,14 @@ export function createStudioStore(transport) {
   function getPublicState() {
     const activeRoute = state.routes.find((r) => r.id === state.activeRouteId) || state.routes[0] || null;
     const savedActiveGame = state.games.find((g) => g.id === state.activeGameId) || state.games[0];
+    const activeAnimation = state.animations.find((a) => a.id === state.activeAnimationId) || state.animations[0];
     return {
       ...state,
       activeLayout: getActiveLayout(),
       activeRoute,
       activeGame: state.stagedGame || savedActiveGame,
       savedActiveGame,
+      activeAnimation,
       canUndo: state.history.length > 0,
       canRedo: state.future.length > 0
     };
@@ -260,6 +268,8 @@ export function createStudioStore(transport) {
         if (state.activeStudioSection !== 'route_library') state.activeStudioSection = 'route_editor';
       } else if (mode === 'simulate') {
         state.activeStudioSection = 'games';
+      } else if (mode === 'animations') {
+        state.activeStudioSection = 'animations';
       } else if (mode === 'export') {
         state.activeStudioSection = 'export';
         state.selectedHoldIds = [];
@@ -270,6 +280,7 @@ export function createStudioStore(transport) {
     openSection(sectionId) {
       state.activeStudioSection = sectionId;
       if (sectionId === 'games') state.viewMode = 'simulate';
+      else if (sectionId === 'animations') state.viewMode = 'animations';
       else if (sectionId === 'export') state.viewMode = 'export';
       else state.viewMode = 'edit';
       notify();
@@ -285,8 +296,21 @@ export function createStudioStore(transport) {
       notify();
     },
 
-    setSelectionTool(tool) {
-      state.selectionTool = tool === 'brush' ? 'brush' : 'click';
+    setPaintRole(role, color = null) {
+      state.paintRole = role;
+      if (color) state.activeColor = color;
+      if (role !== 'custom') state.show16Palette = false;
+      notify();
+    },
+
+    toggle16Palette(open = null) {
+      state.show16Palette = open !== null ? open : !state.show16Palette;
+      if (state.show16Palette) state.paintRole = 'custom';
+      notify();
+    },
+
+    setInteractionGesture(gesture) {
+      state.interactionGesture = gesture === 'drag' ? 'drag' : 'tap';
       notify();
     },
 
@@ -327,13 +351,56 @@ export function createStudioStore(transport) {
       await syncSelectedHoldsToTransport(changed);
     },
 
+    /**
+     * Apply the active role/color directly when tapping or drag-painting holds.
+     */
+    async applyPaintToHolds(holdIds, roleOverride = null, colorOverride = null) {
+      if (!holdIds?.length) return;
+      const role = roleOverride || state.paintRole || 'mid';
+      const customColor = colorOverride || state.activeColor || '#8b5cf6';
+
+      if (role === 'select') {
+        this.selectHolds(holdIds, { toggle: holdIds.length === 1 });
+        return;
+      }
+
+      if (state.viewMode === 'edit' && ['start', 'mid', 'foot', 'finish', 'erase'].includes(role)) {
+        if (role === 'erase') {
+          this.removeHoldsFromRoute(holdIds);
+        } else {
+          this.addHoldsToRoute(holdIds, role);
+        }
+        return;
+      }
+
+      // Custom 16-color paint on selected holds
+      pushUndo();
+      const idSet = new Set(holdIds);
+      const layout = getActiveLayout();
+      const changed = [];
+      layout.holds = layout.holds.map((h) => {
+        if (!idSet.has(h.id)) return h;
+        const updated = {
+          ...h,
+          color: role === 'erase' ? '#27272e' : customColor,
+          enabled: role === 'erase' ? true : h.enabled
+        };
+        changed.push(updated);
+        return updated;
+      });
+      if (role === 'custom') state.activeColor = customColor;
+      if (state.viewMode === 'edit' && role === 'custom') {
+        this.addHoldsToRoute(holdIds, 'mid');
+      }
+      notify();
+      await syncSelectedHoldsToTransport(changed);
+    },
+
     // ---- Global Grid Selector (S, M, L, CUSTOM) & LED Config ----
     async setGlobalGridConfig(patch) {
       pushUndo();
       const next = { ...state.gridConfig, ...patch };
       state.gridConfig = next;
-
-      // Rebuild target layout cleanly from Purple-Print blueprint calculator
       const rebuilt = buildLayoutForGrid({
         presetKey: next.presetKey,
         widthFt: next.widthFt,
@@ -344,7 +411,6 @@ export function createStudioStore(transport) {
         wiringMode: next.wiringMode,
         ledsPerHold: next.ledsPerHold
       });
-
       const idx = state.layouts.findIndex((l) => l.id === rebuilt.id);
       if (idx >= 0) state.layouts[idx] = rebuilt;
       else state.layouts.push(rebuilt);
@@ -362,11 +428,7 @@ export function createStudioStore(transport) {
       pushUndo();
       const nextWiring = wiringMode || state.gridConfig.wiringMode || 'series';
       const nextChannels = Math.max(1, Math.min(6, Number(ledsPerHold ?? state.gridConfig.ledsPerHold ?? 1) || 1));
-      state.gridConfig = {
-        ...state.gridConfig,
-        wiringMode: nextWiring,
-        ledsPerHold: nextChannels
-      };
+      state.gridConfig = { ...state.gridConfig, wiringMode: nextWiring, ledsPerHold: nextChannels };
       state.layouts = state.layouts.map((l) => remapLayoutLedAddresses(l, nextWiring, nextChannels));
       notify();
       await transport.syncLayoutToController(getActiveLayout(), state.hardware);
@@ -397,13 +459,7 @@ export function createStudioStore(transport) {
       return true;
     },
 
-    async switchLayout(layoutId) {
-      const target = state.layouts.find((l) => l.id === layoutId);
-      if (!target) return;
-      await this.setGlobalGridConfig({ presetKey: target.presetKey });
-    },
-
-    // ---- Routes ----
+    // ---- Routes CRUD ----
     selectRoute(routeId) {
       state.activeRouteId = routeId;
       state.activeStudioSection = 'route_editor';
@@ -418,11 +474,13 @@ export function createStudioStore(transport) {
       const created = {
         id: custom.id || `route_${Date.now()}`,
         name: custom.name || `Route ${state.routes.length + 1}`,
-        selectedHoldIds: custom.selectedHoldIds || [...state.selectedHoldIds],
+        selectedHoldIds: custom.selectedHoldIds || [],
         startHoldIds: custom.startHoldIds || [],
+        footHoldIds: custom.footHoldIds || [],
         finishHoldIds: custom.finishHoldIds || [],
-        color: custom.color || state.activeColor || '#8b5cf6',
+        color: custom.color || '#3b82f6',
         startColor: custom.startColor || '#22c55e',
+        footColor: custom.footColor || '#eab308',
         finishColor: custom.finishColor || '#ef4444',
         difficulty: custom.difficulty || 'Medium',
         createdAt: now,
@@ -440,54 +498,38 @@ export function createStudioStore(transport) {
       const idx = state.routes.findIndex((r) => r.id === state.activeRouteId);
       if (idx < 0) return;
       pushUndo();
-      state.routes[idx] = {
-        ...state.routes[idx],
-        ...patch,
-        updatedAt: new Date().toISOString()
-      };
+      state.routes[idx] = { ...state.routes[idx], ...patch, updatedAt: new Date().toISOString() };
       notify();
     },
 
-    toggleHoldInRoute(holdId) {
-      const route = state.routes.find((r) => r.id === state.activeRouteId);
-      if (!route) return;
+    renameRoute(routeId, name) {
+      const clean = String(name || '').trim();
+      if (!clean) return;
       pushUndo();
-      const sel = new Set(route.selectedHoldIds || []);
-      const starts = new Set(route.startHoldIds || []);
-      const finishes = new Set(route.finishHoldIds || []);
-      if (sel.has(holdId)) {
-        sel.delete(holdId);
-        starts.delete(holdId);
-        finishes.delete(holdId);
-      } else {
-        sel.add(holdId);
-      }
-      route.selectedHoldIds = Array.from(sel);
-      route.startHoldIds = Array.from(starts);
-      route.finishHoldIds = Array.from(finishes);
-      route.updatedAt = new Date().toISOString();
+      state.routes = state.routes.map((r) => (r.id === routeId ? { ...r, name: clean, updatedAt: new Date().toISOString() } : r));
       notify();
     },
 
-    addHoldsToRoute(holdIds, role = 'route') {
+    addHoldsToRoute(holdIds, role = 'mid') {
       const route = state.routes.find((r) => r.id === state.activeRouteId);
       if (!route || !holdIds?.length) return;
       pushUndo();
       const sel = new Set(route.selectedHoldIds || []);
       const starts = new Set(route.startHoldIds || []);
+      const feet = new Set(route.footHoldIds || []);
       const finishes = new Set(route.finishHoldIds || []);
       for (const id of holdIds) {
         sel.add(id);
-        if (role === 'start') {
-          finishes.delete(id);
-          starts.add(id);
-        } else if (role === 'finish') {
-          starts.delete(id);
-          finishes.add(id);
-        }
+        starts.delete(id);
+        feet.delete(id);
+        finishes.delete(id);
+        if (role === 'start') starts.add(id);
+        else if (role === 'foot') feet.add(id);
+        else if (role === 'finish') finishes.add(id);
       }
       route.selectedHoldIds = Array.from(sel);
       route.startHoldIds = Array.from(starts);
+      route.footHoldIds = Array.from(feet);
       route.finishHoldIds = Array.from(finishes);
       route.updatedAt = new Date().toISOString();
       notify();
@@ -500,13 +542,14 @@ export function createStudioStore(transport) {
       const rem = new Set(holdIds);
       route.selectedHoldIds = (route.selectedHoldIds || []).filter((id) => !rem.has(id));
       route.startHoldIds = (route.startHoldIds || []).filter((id) => !rem.has(id));
+      route.footHoldIds = (route.footHoldIds || []).filter((id) => !rem.has(id));
       route.finishHoldIds = (route.finishHoldIds || []).filter((id) => !rem.has(id));
       route.updatedAt = new Date().toISOString();
       notify();
     },
 
     clearActiveRoute() {
-      this.updateActiveRoute({ selectedHoldIds: [], startHoldIds: [], finishHoldIds: [] });
+      this.updateActiveRoute({ selectedHoldIds: [], startHoldIds: [], footHoldIds: [], finishHoldIds: [] });
     },
 
     duplicateRoute(routeId) {
@@ -543,7 +586,7 @@ export function createStudioStore(transport) {
       const holdIds = mapPatternToLayoutHoldIds(pattern, layout);
       state.activePatternId = pattern.id;
       state.selectedHoldIds = holdIds;
-      state.activeColor = pattern.color || '#8b5cf6';
+      state.activeColor = pattern.color || '#3b82f6';
       notify();
       return holdIds;
     },
@@ -556,13 +599,15 @@ export function createStudioStore(transport) {
         selectedHoldIds: holdIds,
         startHoldIds: holdIds.slice(0, 1),
         finishHoldIds: holdIds.slice(-1),
-        color: pattern.color || state.activeColor || '#8b5cf6'
+        color: pattern.color || '#3b82f6'
       });
     },
 
     openRouteTemplate(template) {
       const layout = getActiveLayout();
       const created = instantiateRouteTemplate(template, layout);
+      created.footHoldIds = [];
+      created.footColor = '#eab308';
       pushUndo();
       state.routes.push(created);
       state.activeRouteId = created.id;
@@ -572,7 +617,71 @@ export function createStudioStore(transport) {
       return created;
     },
 
-    // ---- Games ----
+    // ---- Animations CRUD ----
+    selectAnimation(animId) {
+      state.activeAnimationId = animId;
+      state.activeStudioSection = 'animations';
+      state.viewMode = 'animations';
+      state.selectedHoldIds = [];
+      notify();
+    },
+
+    createAnimation(custom = {}) {
+      pushUndo();
+      const created = {
+        id: `anim_${Date.now()}`,
+        name: custom.name || `Light Show ${state.animations.length + 1}`,
+        type: custom.type || 'pulse',
+        color: custom.color || state.activeColor || '#8b5cf6',
+        speed: custom.speed || 'normal',
+        isPreloaded: false
+      };
+      state.animations.push(created);
+      state.activeAnimationId = created.id;
+      state.activeStudioSection = 'animations';
+      state.viewMode = 'animations';
+      notify();
+      return created;
+    },
+
+    updateAnimation(animId, patch) {
+      pushUndo();
+      state.animations = state.animations.map((a) => (a.id === animId ? { ...a, ...patch } : a));
+      notify();
+    },
+
+    duplicateAnimation(animId) {
+      const src = state.animations.find((a) => a.id === animId);
+      if (!src) return null;
+      pushUndo();
+      const copy = deepClone(src);
+      copy.id = `anim_${Date.now()}`;
+      copy.name = `${src.name} (Copy)`;
+      copy.isPreloaded = false;
+      state.animations.push(copy);
+      state.activeAnimationId = copy.id;
+      notify();
+      return copy;
+    },
+
+    renameAnimation(animId, newName) {
+      const clean = String(newName || '').trim();
+      if (!clean) return;
+      pushUndo();
+      state.animations = state.animations.map((a) => (a.id === animId ? { ...a, name: clean } : a));
+      notify();
+    },
+
+    deleteAnimation(animId) {
+      const target = state.animations.find((a) => a.id === animId);
+      if (!target || target.isPreloaded || state.animations.length <= 1) return;
+      pushUndo();
+      state.animations = state.animations.filter((a) => a.id !== animId);
+      if (state.activeAnimationId === animId) state.activeAnimationId = state.animations[0].id;
+      notify();
+    },
+
+    // ---- Games CRUD ----
     selectGame(gameId) {
       state.stagedGame = null;
       state.activeGameId = gameId;
@@ -580,6 +689,22 @@ export function createStudioStore(transport) {
       state.viewMode = 'simulate';
       state.selectedHoldIds = [];
       notify();
+    },
+
+    createGame(gameType = 'lava') {
+      pushUndo();
+      const base = deepClone(DEFAULT_GAMES.find((g) => g.gameType === gameType) || DEFAULT_GAMES[0]);
+      base.id = `game_${Date.now()}`;
+      base.name = `My ${base.name} ${state.games.length + 1}`;
+      base.libraryGroup = 'my_games';
+      base.isPreloaded = false;
+      state.stagedGame = null;
+      state.games.push(base);
+      state.activeGameId = base.id;
+      state.activeStudioSection = 'games';
+      state.viewMode = 'simulate';
+      notify();
+      return base;
     },
 
     updateGame(gameId, patch) {
@@ -676,7 +801,7 @@ export function createStudioStore(transport) {
         {
           id: 'ai_welcome',
           role: 'assistant',
-          text: 'Ask me to set up Lava, Memory Trail, Snake, or a Pattern route.'
+          text: 'Tell me what game to build (e.g. "Lava 30% safe holds").'
         }
       ];
       notify();

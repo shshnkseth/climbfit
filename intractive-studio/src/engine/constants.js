@@ -1,10 +1,88 @@
 /**
- * Intractive Studio — Minimal Core Constants.
+ * Intractive Studio — Simple Core Constants.
+ * Hold role presets (Start, Mid, Foot, End), 16 preset colors, simple animations,
+ * 3 preloaded games (Lava, Memory Trail, Snake), and controller profiles.
  */
 
 export const PROTOCOL_VERSION = '1.0';
 
-export const BASIC_SWATCHES = ['#8b5cf6', '#22c55e', '#3b82f6', '#ef4444', '#eab308', '#ffffff'];
+export const HOLD_ROLE_PRESETS = [
+  { id: 'start', label: 'Start', color: '#22c55e', badge: 'S' },
+  { id: 'mid', label: 'Mid', color: '#3b82f6', badge: 'M' },
+  { id: 'foot', label: 'Foot', color: '#eab308', badge: 'Ft' },
+  { id: 'finish', label: 'End', color: '#ef4444', badge: 'E' }
+];
+
+// 16 distinct high-contrast LED colors (replaces advanced OS color picker)
+export const PALETTE_16 = [
+  '#22c55e', // Green (Start)
+  '#3b82f6', // Blue (Mid)
+  '#eab308', // Yellow (Foot)
+  '#ef4444', // Red (End)
+  '#8b5cf6', // Purple
+  '#ec4899', // Pink
+  '#f97316', // Orange
+  '#06b6d4', // Cyan
+  '#10b981', // Emerald
+  '#38bdf8', // Sky
+  '#a855f7', // Violet
+  '#f43f5e', // Rose
+  '#84cc16', // Lime
+  '#f59e0b', // Amber
+  '#ffffff', // White
+  '#71717a'  // Dim Grey
+];
+
+export const DEFAULT_ANIMATIONS = [
+  {
+    id: 'anim_rainbow',
+    name: 'Rainbow',
+    type: 'rainbow',
+    color: '#8b5cf6',
+    speed: 'normal', // 'slow' | 'normal' | 'fast'
+    isPreloaded: true
+  },
+  {
+    id: 'anim_wave',
+    name: 'Color Wave',
+    type: 'wave',
+    color: '#3b82f6',
+    speed: 'normal',
+    isPreloaded: true
+  },
+  {
+    id: 'anim_pulse',
+    name: 'Pulse Glow',
+    type: 'pulse',
+    color: '#22c55e',
+    speed: 'normal',
+    isPreloaded: true
+  },
+  {
+    id: 'anim_chase',
+    name: 'Chase',
+    type: 'chase',
+    color: '#eab308',
+    speed: 'fast',
+    isPreloaded: true
+  },
+  {
+    id: 'anim_blink',
+    name: 'Flash',
+    type: 'blink',
+    color: '#ef4444',
+    speed: 'normal',
+    isPreloaded: true
+  }
+];
+
+export const ANIMATION_TYPES = [
+  { id: 'rainbow', label: 'Rainbow' },
+  { id: 'wave', label: 'Color Wave' },
+  { id: 'pulse', label: 'Pulse Glow' },
+  { id: 'chase', label: 'Chase' },
+  { id: 'blink', label: 'Flash' }
+];
 
 export const DEFAULT_GAMES = [
   {
@@ -13,7 +91,7 @@ export const DEFAULT_GAMES = [
     gameType: 'lava',
     libraryGroup: 'preloaded',
     isPreloaded: true,
-    description: 'Move between safe holds from start to finish while avoiding lava holds.',
+    description: 'Climb on safe green holds and stay off the red lava!',
     difficulty: 'Medium',
     selectedHolds: [],
     linkedRouteId: null,
@@ -34,7 +112,7 @@ export const DEFAULT_GAMES = [
     gameType: 'memory_trail',
     libraryGroup: 'preloaded',
     isPreloaded: true,
-    description: 'A sequence of holds lights up in order. Remember and repeat the trail.',
+    description: 'Watch the flashing holds in order, then remember the trail!',
     difficulty: 'Medium',
     selectedHolds: [],
     linkedRouteId: null,
@@ -52,7 +130,7 @@ export const DEFAULT_GAMES = [
     gameType: 'snake',
     libraryGroup: 'preloaded',
     isPreloaded: true,
-    description: 'A moving chain of lit holds travels across the wall chasing target holds.',
+    description: 'Watch the glowing snake chase yellow targets across the wall!',
     difficulty: 'Medium',
     selectedHolds: [],
     linkedRouteId: null,
@@ -64,7 +142,7 @@ export const DEFAULT_GAMES = [
     boundaryRule: 'wrap',
     selfCollision: true,
     snakeColor: '#22c55e',
-    headColor: '#a78bfa',
+    headColor: '#38bdf8',
     targetColor: '#eab308',
     collisionColor: '#ef4444',
     stepMs: 320,

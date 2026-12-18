@@ -4,8 +4,8 @@
  * mapped strictly to the active S/M/L/Custom grid and Series/Parallel LED order.
  */
 
-import { CONTROLLER_PROFILES, LED_CHIPSETS, PROTOCOL_VERSION } from './constants.js?v=5';
-import { hexToRgb } from './protocol.js?v=5';
+import { CONTROLLER_PROFILES, LED_CHIPSETS, PROTOCOL_VERSION } from './constants.js?v=6';
+import { hexToRgb } from './protocol.js?v=6';
 
 export function validateAndComputeStats(layout, hardware) {
   const holds = layout?.holds || [];
@@ -69,9 +69,11 @@ export function generateArduinoCode(state, validationReport) {
 
   const routeIds = activeRoute?.selectedHoldIds || [];
   const startIds = activeRoute?.startHoldIds || [];
+  const footIds = activeRoute?.footHoldIds || [];
   const finishIds = activeRoute?.finishHoldIds || [];
-  const cRoute = hexToRgb(activeRoute?.color || '#8b5cf6');
+  const cRoute = hexToRgb(activeRoute?.color || '#3b82f6');
   const cStart = hexToRgb(activeRoute?.startColor || '#22c55e');
+  const cFoot = hexToRgb(activeRoute?.footColor || '#eab308');
   const cFinish = hexToRgb(activeRoute?.finishColor || '#ef4444');
 
   return `${warnBanner}// ClimbFit Intractive Studio — ${docTitle || 'intractive-studio'}
@@ -105,6 +107,7 @@ const uint16_t CHAIN_HOLD_ORDER[HOLD_COUNT] = {
 // Active Route: ${activeRoute?.name || 'None'}
 const uint16_t ROUTE_HOLDS[${Math.max(1, routeIds.length)}] = {${routeIds.length ? routeIds.join(', ') : '0'}};
 const uint16_t START_HOLDS[${Math.max(1, startIds.length)}] = {${startIds.length ? startIds.join(', ') : '0'}};
+const uint16_t FOOT_HOLDS[${Math.max(1, footIds.length)}] = {${footIds.length ? footIds.join(', ') : '0'}};
 const uint16_t FINISH_HOLDS[${Math.max(1, finishIds.length)}] = {${finishIds.length ? finishIds.join(', ') : '0'}};
 
 void setHoldColor(uint16_t holdId, CRGB color) {
@@ -118,6 +121,7 @@ void setHoldColor(uint16_t holdId, CRGB color) {
 void showActiveRoute() {
   FastLED.clear();
   for (int i = 0; i < ${routeIds.length}; i++) setHoldColor(ROUTE_HOLDS[i], CRGB(${cRoute.r}, ${cRoute.g}, ${cRoute.b}));
+  for (int i = 0; i < ${footIds.length}; i++) setHoldColor(FOOT_HOLDS[i], CRGB(${cFoot.r}, ${cFoot.g}, ${cFoot.b}));
   for (int i = 0; i < ${startIds.length}; i++) setHoldColor(START_HOLDS[i], CRGB(${cStart.r}, ${cStart.g}, ${cStart.b}));
   for (int i = 0; i < ${finishIds.length}; i++) setHoldColor(FINISH_HOLDS[i], CRGB(${cFinish.r}, ${cFinish.g}, ${cFinish.b}));
   FastLED.show();

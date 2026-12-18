@@ -5,7 +5,7 @@
  * StudioTransport -> Virtual ESP or Physical Hardware.
  */
 
-import { createProtocolCommand, hexToRgb } from './protocol.js?v=5';
+import { createProtocolCommand, hexToRgb } from './protocol.js?v=6';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -108,17 +108,16 @@ export class SharedPlaybackEngine {
     this.kind = 'animation';
     this.activeTarget = animation;
     this.currentLayout = layout;
-    this.speedMultiplier = speedMultiplier;
-    this.loop = loop ?? animation.loop ?? true;
+    const spMap = { slow: 0.65, normal: 1, fast: 1.75 };
+    const animMult = typeof animation.speed === 'string' ? (spMap[animation.speed] || 1) : 1;
+    this.speedMultiplier = speedMultiplier * animMult;
+    this.loop = loop ?? true;
     this.stepIndex = 0;
     this.elapsedMs = 0;
-    this.gameStatusLabel = 'Animation';
-    this.stepIntervalMs = Math.max(60, Math.round((320 - (animation.speed || 50) * 2.4) / this.speedMultiplier));
-    const stepsLen =
-      animation.type === 'custom_sequence' && animation.steps?.length
-        ? animation.steps.length
-        : Math.max(12, Math.round((animation.durationMs || 3000) / this.stepIntervalMs));
-    this.totalSteps = Math.max(1, stepsLen);
+    this.gameStatusLabel = animation.name || 'Animation';
+    const numSpeed = typeof animation.speed === 'number' ? animation.speed : 55;
+    this.stepIntervalMs = Math.max(70, Math.round((300 - numSpeed * 2.2) / this.speedMultiplier));
+    this.totalSteps = 24;
     this.status = 'playing';
 
     await this.transport.sendCommand(
@@ -143,9 +142,11 @@ export class SharedPlaybackEngine {
     await this.stop(true);
     const selSet = new Set(route.selectedHoldIds || []);
     const startSet = new Set(route.startHoldIds || []);
+    const footSet = new Set(route.footHoldIds || []);
     const finishSet = new Set(route.finishHoldIds || []);
-    const cRoute = hexToRgb(route.color || '#8b5cf6');
+    const cRoute = hexToRgb(route.color || '#3b82f6');
     const cStart = hexToRgb(route.startColor || '#22c55e');
+    const cFoot = hexToRgb(route.footColor || '#eab308');
     const cFinish = hexToRgb(route.finishColor || '#ef4444');
     const cOff = { r: 24, g: 24, b: 28 };
 
@@ -156,6 +157,8 @@ export class SharedPlaybackEngine {
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cStart, brightness: 100 });
       } else if (finishSet.has(h.id)) {
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cFinish, brightness: 100 });
+      } else if (footSet.has(h.id)) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cFoot, brightness: 92 });
       } else if (selSet.has(h.id)) {
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cRoute, brightness: 92 });
       } else {
@@ -694,7 +697,9 @@ export class SharedPlaybackEngine {
     const holds = layout.holds.filter((h) => h.enabled);
     const targetSet = anim.targetHolds && anim.targetHolds.length ? new Set(anim.targetHolds) : null;
     const activeHolds = targetSet ? holds.filter((h) => targetSet.has(h.id)) : holds;
-    const palette = (anim.colors && anim.colors.length ? anim.colors : ['#8b5cf6']).map(hexToRgb);
+    const palette = (
+      anim.colors && anim.colors.length ? anim.colors : [anim.color || '#8b5cf6', '#22c55e', '#3b82f6']
+    ).map(hexToRgb);
     const baseBright = anim.brightness ?? 85;
     const t = totalSteps > 1 ? step / totalSteps : 0;
     const rev = anim.direction === 'reverse';

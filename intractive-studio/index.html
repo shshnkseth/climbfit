@@ -12,15 +12,14 @@
     href="https://fonts.googleapis.com/css2?family=Geist+Pixel&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body>
   <div id="studio-app" class="app-shell">
-    <!-- Header -->
     <header class="top-bar">
       <div class="top-bar__brand">
-        <button id="btn-toggle-left" type="button" class="btn btn--header btn--xs" title="Toggle sidebar" aria-label="Toggle sidebar">
-          <svg class="icon" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+        <button id="btn-toggle-left" type="button" class="btn btn--header btn--xs" title="Hide/show menu" aria-label="Toggle sidebar">
+          <svg class="icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
             <rect x="2.5" y="3" width="15" height="14"/><line x1="7.5" y1="3" x2="7.5" y2="17"/>
           </svg>
         </button>
@@ -39,42 +38,42 @@
           maxlength="48"
           spellcheck="false"
           autocomplete="off"
-          aria-label="Project title"
+          aria-label="Project name"
         />
       </div>
 
-      <nav id="view-mode-nav" class="top-view-modes" aria-label="Workspace tabs">
+      <nav id="view-mode-nav" class="top-view-modes" aria-label="Main sections">
         <button type="button" class="mode-tab is-active" data-view-mode="edit">Routes</button>
         <button type="button" class="mode-tab" data-view-mode="simulate">Games</button>
+        <button type="button" class="mode-tab" data-view-mode="animations">Animations</button>
         <button type="button" class="mode-tab" data-view-mode="export">Export</button>
       </nav>
 
       <div class="top-bar__right">
-        <span id="hdr-grid-badge" class="ctrl-pill mono">M · 19×12 · 228 LEDs</span>
-        <button id="hdr-btn-export" type="button" class="btn btn--primary btn--sm">Export Code</button>
-        <button id="hdr-btn-theme" type="button" class="btn btn--header btn--sm" title="Switch dark / light theme">Light</button>
+        <span id="hdr-grid-badge" class="ctrl-pill mono">M · 228 LEDs</span>
+        <button id="hdr-btn-export" type="button" class="btn btn--primary btn--sm">Export</button>
+        <button id="hdr-btn-theme" type="button" class="btn btn--header btn--sm">Light</button>
       </div>
     </header>
 
-    <!-- 3-Panel Workspace: Left Navigation | Center Telemetry & Grid Preview | Right Selection & Contextual Controls -->
     <main class="studio-main">
       <div id="studio-grid" class="studio-grid">
-        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Navigation & Global Grid"></aside>
+        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Library & Wall Grid"></aside>
 
-        <section class="center-column" aria-label="Telemetry, Grid Preview & Hold Selection">
+        <section class="center-column" aria-label="Climbing Wall Preview">
           <div id="center-canvas-wrap" class="center-canvas-wrap"></div>
         </section>
 
-        <aside id="inspector-sidebar" class="inspector-sidebar" aria-label="Selection & Contextual Controls"></aside>
+        <aside id="inspector-sidebar" class="inspector-sidebar" aria-label="Controls"></aside>
       </div>
     </main>
 
     <footer class="bottom-bar">
       <span id="footer-left-status" class="mono">Intractive Studio</span>
-      <span id="footer-right-status" class="mono">Virtual Wall Ready</span>
+      <span id="footer-right-status" class="mono">Ready</span>
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=5"></script>
+  <script type="module" src="./src/main.js?v=6"></script>
 </body>
 </html>

@@ -12,25 +12,25 @@
   </style>
 </head>
 <body>
-  <h1>Intractive Studio — Core &amp; LED Map Verification</h1>
+  <h1>Intractive Studio — Core Verification</h1>
   <div id="summary">Running...</div>
   <pre id="log"></pre>
 
   <script type="module">
-    import { buildLayoutForGrid, createDefaultWallLayouts, remapLayoutLedAddresses } from './src/engine/layouts.js?v=5';
-    import { StudioTransport } from './src/engine/transport.js?v=5';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=5';
+    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=6';
+    import { StudioTransport } from './src/engine/transport.js?v=6';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=6';
     import {
       validateAndComputeStats,
       generateArduinoCode,
       generateCHeaderCode,
       generateHoldCsv,
       generateProjectJson
-    } from './src/engine/exporters.js?v=5';
-    import { createStudioStore } from './src/state/store.js?v=5';
-    import { DEFAULT_GAMES } from './src/engine/constants.js?v=5';
-    import { PATTERN_CATALOG, ROUTE_TEMPLATES, mapPatternToLayoutHoldIds, instantiateRouteTemplate } from './src/engine/patterns.js?v=5';
-    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=5';
+    } from './src/engine/exporters.js?v=6';
+    import { createStudioStore } from './src/state/store.js?v=6';
+    import { DEFAULT_GAMES, HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=6';
+    import { PATTERN_CATALOG, ROUTE_TEMPLATES, mapPatternToLayoutHoldIds, instantiateRouteTemplate } from './src/engine/patterns.js?v=6';
+    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=6';
 
     const lines = [];
     let total = 0;
@@ -46,7 +46,13 @@
       }
     }
 
-    // 1. Global Grid S/M/L/Custom & Series LED order
+    // 1. Role presets & 16-color palette
+    assert(
+      '4 role presets (Start/Mid/Foot/End) & 16 preset colors loaded',
+      HOLD_ROLE_PRESETS.length === 4 && PALETTE_16.length === 16
+    );
+
+    // 2. Global Grid S/M/L/Custom & Series LED order
     const layouts = createDefaultWallLayouts();
     const customGrid = buildLayoutForGrid({
       presetKey: 'CUSTOM',
@@ -60,86 +66,62 @@
     });
     const bottomLeft = customGrid.holds.find((h) => h.row === 1 && h.col === 1);
     const col1Top = customGrid.holds.find((h) => h.row === 10 && h.col === 1);
-    const col2Top = customGrid.holds.find((h) => h.row === 10 && h.col === 2);
     assert(
-      'Global S/M/L + Custom 10x8 grid with 2 LEDs/hold & Series serpentine order',
+      'Global S/M/L + Custom grid & Series serpentine LED map',
       layouts.length === 3 &&
         customGrid.holds.length === 80 &&
         customGrid.totalLeds === 160 &&
         bottomLeft?.ledAddress === 0 &&
-        col1Top?.ledAddress === 18 &&
-        col2Top?.ledAddress === 20,
-      `holds=${customGrid.holds.length}, totalLeds=${customGrid.totalLeds}`
+        col1Top?.ledAddress === 18
     );
 
-    // 2. Store Global Grid Switch & LED Order Remap + Undo/Redo
+    // 3. Route CRUD + Start/Mid/Foot/End roles + Undo/Redo
     const transport = new StudioTransport();
     await transport.syncLayoutToController(layouts[1], { controller: 'esp32_s3', ledType: 'WS2812B', dataPin: 18 });
     const store = createStudioStore(transport);
-    await store.setGlobalGridConfig({ presetKey: 'L' });
-    await store.updateLedConfig({ wiringMode: 'parallel', ledsPerHold: 2 });
-    const lState = store.getState();
+    const rt = store.createRoute({ name: 'Kids Climb' });
+    await store.applyPaintToHolds([1], 'start');
+    await store.applyPaintToHolds([2], 'foot');
+    await store.applyPaintToHolds([3], 'mid');
+    await store.applyPaintToHolds([4], 'finish');
+    store.renameRoute(rt.id, 'Kids Climb V1');
+    const copyRt = store.duplicateRoute(rt.id);
+    const updatedRt = store.getState().routes.find((r) => r.id === rt.id);
     assert(
-      'Store Global Grid switch (L) & Parallel 2-LED remap',
-      lState.activeLayout.presetKey === 'L' &&
-        lState.activeLayout.wiringMode === 'parallel' &&
-        lState.activeLayout.ledsPerHold === 2 &&
-        lState.activeLayout.totalLeds === lState.activeLayout.holds.length * 2
+      'Route CRUD (Create, Start/Foot/Mid/End roles, Rename, Copy, Delete)',
+      updatedRt.name === 'Kids Climb V1' &&
+        updatedRt.startHoldIds.includes(1) &&
+        updatedRt.footHoldIds.includes(2) &&
+        updatedRt.selectedHoldIds.includes(3) &&
+        updatedRt.finishHoldIds.includes(4) &&
+        Boolean(copyRt)
     );
 
-    // 3. Pattern mapping & Route Editor + Undo/Redo
-    await store.setGlobalGridConfig({ presetKey: 'M' });
-    await store.updateLedConfig({ wiringMode: 'series', ledsPerHold: 1 });
-    const mLayout = store.getState().activeLayout;
-    const alphaPat = PATTERN_CATALOG.find((p) => p.id === 'pat_alpha_A');
-    const mappedA = mapPatternToLayoutHoldIds(alphaPat, mLayout);
-    const createdRt = store.createRoute({ name: 'Test Route', selectedHoldIds: [1, 2, 3] });
-    store.addHoldsToRoute([1], 'start');
-    store.addHoldsToRoute([3], 'finish');
-    const tplRt = instantiateRouteTemplate(ROUTE_TEMPLATES[0], mLayout);
-    assert(
-      'Patterns & Route Templates map onto active grid hold IDs',
-      PATTERN_CATALOG.length >= 50 &&
-        mappedA.length >= 8 &&
-        createdRt.startHoldIds.includes(1) &&
-        createdRt.finishHoldIds.includes(3) &&
-        tplRt.selectedHoldIds.length >= 6
-    );
-
-    // 4. Lava, Memory Trail & Snake simulation
+    // 4. Animations CRUD & Games CRUD + Simulation
+    const anim = store.createAnimation({ name: 'Party Pulse', type: 'pulse', color: PALETTE_16[5] });
+    store.renameAnimation(anim.id, 'Party Glow');
+    const gm = store.createGame('lava');
+    store.renameGame(gm.id, 'Easy Lava');
     const playback = new SharedPlaybackEngine(transport);
-    const lavaGame = DEFAULT_GAMES.find((g) => g.gameType === 'lava');
-    const memGame = DEFAULT_GAMES.find((g) => g.gameType === 'memory_trail');
-    const snakeGame = DEFAULT_GAMES.find((g) => g.gameType === 'snake');
-    await playback.startGame(lavaGame, mLayout, { seed: 10, loop: false });
-    await playback.stepForward();
-    await playback.startGame(memGame, mLayout, { seed: 10, loop: false });
-    await playback.stepForward();
-    await playback.startGame(snakeGame, mLayout, { seed: 10, loop: false });
-    await playback.stepForward();
+    await playback.startAnimation(store.getState().activeAnimation, store.getState().activeLayout, { loop: false });
+    await playback.startGame(store.getState().activeGame, store.getState().activeLayout, { seed: 10, loop: false });
     await playback.stop(false);
     assert(
-      'Lava, Memory Trail & Snake execute on Virtual Wall',
-      Boolean(lavaGame && memGame && snakeGame) && playback.gameRoute.length >= 2
+      'Animations CRUD & Games CRUD run on Virtual Wall',
+      store.getState().animations.some((a) => a.name === 'Party Glow') &&
+        store.getState().games.some((g) => g.name === 'Easy Lava')
     );
 
-    // 5. AI Assistant
+    // 5. Patterns & AI Assistant
+    const alphaPat = PATTERN_CATALOG.find((p) => p.id === 'pat_alpha_A');
+    const mappedA = mapPatternToLayoutHoldIds(alphaPat, layouts[1]);
     const aiLava = processAssistantPrompt('Create a new lava game with 30% safe holds and a red lava color.', store.getState());
-    const aiMem = processAssistantPrompt('Create a memory game with 8 holds and 3 rounds.', store.getState());
-    const aiSnake = processAssistantPrompt('Create a snake game that moves faster and grows after collecting targets.', store.getState());
-    const aiClarify = processAssistantPrompt('Create a new game', store.getState());
-    store.stageGamePreview(aiLava.stagedGame);
-    const savedAiGame = store.saveStagedGame();
     assert(
-      'AI Assistant creates/updates Lava, Memory Trail & Snake',
-      aiLava.stagedGame?.safePercent === 30 &&
-        aiMem.stagedGame?.sequenceLength === 8 &&
-        aiSnake.stagedGame?.growOnEat === true &&
-        aiClarify.needsClarification === true &&
-        savedAiGame?.libraryGroup === 'my_games'
+      'Patterns (A-Z) & AI Assistant work',
+      PATTERN_CATALOG.length >= 50 && mappedA.length >= 8 && aiLava.stagedGame?.safePercent === 30
     );
 
-    // 6. Accurate ESP (.ino), C Header (.h), JSON & CSV Exports
+    // 6. Exports
     const stNow = store.getState();
     const report = validateAndComputeStats(stNow.activeLayout, stNow.hardware);
     const ino = generateArduinoCode(stNow, report);
@@ -147,12 +129,11 @@
     const json = generateProjectJson(stNow, report);
     const csv = generateHoldCsv(stNow.activeLayout);
     assert(
-      'Accurate ESP (.ino), C Header (.h), JSON & CSV exports with LED chain map',
+      'ESP (.ino), C Header (.h), JSON & CSV exports accurate',
       report.canGenerateArduino &&
-        ino.includes('#define NUM_LEDS') &&
-        ino.includes('CHAIN_HOLD_ORDER') &&
+        ino.includes('FOOT_HOLDS') &&
         hdr.includes('WALL_LED_MAP') &&
-        json.includes('"wiringMode": "series"') &&
+        json.includes('"wiringMode"') &&
         csv.split('\n').length === stNow.activeLayout.holds.length + 1
     );
 

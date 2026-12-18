@@ -1366,3 +1366,115 @@ html, body {
   gap: 5px;
   color: var(--text-primary);
 }
+
+/* Touch-Friendly iPad & Role Pills + 16-Color Preset Grid */
+.studio-wall-svg {
+  touch-action: none;
+}
+
+.role-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.role-pill {
+  appearance: none;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 10px;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.role-pill:hover {
+  background: var(--bg-hover);
+}
+
+.role-pill.is-active {
+  background: var(--bg-active-pill);
+  border-color: var(--accent);
+  color: var(--text-active-pill);
+  font-weight: 600;
+}
+
+.role-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.palette-16-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.palette-16-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 28px);
+  gap: 6px;
+}
+
+.palette-16-grid--panel {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.swatch-16 {
+  height: 28px;
+  min-width: 28px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong);
+  cursor: pointer;
+  padding: 0;
+}
+
+.swatch-16.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: #ffffff;
+}
+
+.touch-btn {
+  min-height: 34px;
+}
+
+.touch-item {
+  min-height: 34px;
+}
+
+@media (max-width: 1120px) {
+  .touch-btn,
+  .touch-item,
+  .role-pill,
+  .btn,
+  .input,
+  .select {
+    min-height: 40px;
+  }
+
+  .studio-grid {
+    grid-template-columns: 224px minmax(0, 1fr) 268px;
+  }
+
+  .studio-grid.is-left-collapsed {
+    grid-template-columns: 0px minmax(0, 1fr) 268px;
+  }
+}

@@ -1,8 +1,15 @@
 /**
- * Right Sidebar — Selection, Contextual Controls & Global Code Export.
+ * Right Control Panel — Simple Touch-Friendly CRUD & Play for Routes, Games, Animations & Export.
+ * Zero advanced OS color pickers: uses Start/Mid/Foot/End role presets + 16 preset color swatches.
  */
 
-import { BASIC_SWATCHES, CONTROLLER_PROFILES, LED_CHIPSETS } from '../engine/constants.js?v=5';
+import {
+  ANIMATION_TYPES,
+  CONTROLLER_PROFILES,
+  HOLD_ROLE_PRESETS,
+  LED_CHIPSETS,
+  PALETTE_16
+} from '../engine/constants.js?v=6';
 import {
   downloadTextFile,
   generateArduinoCode,
@@ -10,9 +17,27 @@ import {
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from '../engine/exporters.js?v=5';
-import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=5';
-import { ICONS } from './icons.js?v=5';
+} from '../engine/exporters.js?v=6';
+import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=6';
+import { ICONS } from './icons.js?v=6';
+
+function render16SwatchPicker(attrName, activeHex) {
+  return `
+    <div class="palette-16-grid palette-16-grid--panel">
+      ${PALETTE_16.map(
+        (hex) => `
+          <button
+            type="button"
+            class="swatch-16 ${(activeHex || '').toLowerCase() === hex.toLowerCase() ? 'is-selected' : ''}"
+            style="background:${hex};"
+            data-${attrName}="${hex}"
+            aria-label="${hex}"
+          ></button>
+        `
+      ).join('')}
+    </div>
+  `;
+}
 
 export function renderInspector(container, state, actions, transport, playback) {
   const { activeLayout, selectedHoldIds, hardware } = state;
@@ -33,53 +58,51 @@ export function renderInspector(container, state, actions, transport, playback) 
 function renderSelectionInspector(holds, state) {
   const single = holds.length === 1;
   const h = holds[0];
-  const ledRange =
-    (h.ledChannels || 1) > 1 ? `LED #${h.ledAddress}..#${h.ledAddress + h.ledChannels - 1}` : `LED #${h.ledAddress}`;
   return `
     <div class="insp-header">
       <div>
-        <div class="insp-title">${single ? `Hold #${h.id}` : `${holds.length} Holds Selected`}</div>
-        <div class="insp-sub mono">${single ? `R${h.row} · C${h.col} · ${ledRange}` : 'Bulk Selection'}</div>
+        <div class="insp-title">${single ? `Hold #${h.id}` : `${holds.length} Holds`}</div>
+        <div class="insp-sub mono">${single ? `Row ${h.row} · Col ${h.col} · LED #${h.ledAddress}` : 'Picked Holds'}</div>
       </div>
-      <button type="button" class="btn btn--ghost btn--xs" id="insp-clear-sel">Clear</button>
-    </div>
-
-    <div class="insp-section">
-      <div class="cfg-head"><span class="cfg-title">Color</span></div>
-      <div class="color-row">
-        <input id="insp-sel-color" type="color" class="qa-color-input" value="${h.color || '#8b5cf6'}" />
-        <button type="button" id="insp-apply-color" class="btn btn--primary btn--xs" style="flex:1;justify-content:center;">Apply</button>
-      </div>
-      <div class="swatch-strip">
-        ${BASIC_SWATCHES.map((c) => `<button type="button" class="swatch-dot" style="background:${c};" data-quick-color="${c}"></button>`).join('')}
-      </div>
-      <label class="switch-row ${h.enabled !== false ? 'is-active' : ''}">
-        <span class="switch-row__label">Hold Active</span>
-        <span class="toggle-wrap"><input id="insp-hold-enabled" class="toggle-input" type="checkbox" ${h.enabled !== false ? 'checked' : ''} /><span class="toggle-track"></span></span>
-      </label>
+      <button type="button" class="btn btn--ghost btn--sm" id="insp-clear-sel">Done</button>
     </div>
 
     ${
       state.activeRoute
         ? `
           <div class="insp-section">
-            <div class="cfg-head"><span class="cfg-title">Route: ${state.activeRoute.name}</span></div>
+            <div class="cfg-head"><span class="cfg-title">Set Hold Role</span></div>
             <div class="field-grid-2">
-              <button type="button" class="btn btn--primary btn--xs" id="insp-rt-add">+ Add to Route</button>
-              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-rem">Remove</button>
-              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-start">Set Start</button>
-              <button type="button" class="btn btn--ghost btn--xs" id="insp-rt-finish">Set Finish</button>
+              ${HOLD_ROLE_PRESETS.map(
+                (rp) => `
+                  <button type="button" class="btn btn--ghost btn--sm touch-btn" data-sel-role="${rp.id}">
+                    <span class="role-dot" style="background:${rp.color};"></span>
+                    <span>${rp.label}</span>
+                  </button>
+                `
+              ).join('')}
             </div>
+            <button type="button" class="btn btn--ghost btn--sm touch-btn" id="insp-rt-rem" style="width:100%;justify-content:center;">Remove from Route</button>
           </div>
         `
         : ''
     }
+
+    <div class="insp-section">
+      <div class="cfg-head"><span class="cfg-title">Or Pick 16 Colors</span></div>
+      ${render16SwatchPicker('sel-color-16', h.color)}
+      <label class="switch-row ${h.enabled !== false ? 'is-active' : ''}">
+        <span class="switch-row__label">Hold Active</span>
+        <span class="toggle-wrap"><input id="insp-hold-enabled" class="toggle-input" type="checkbox" ${h.enabled !== false ? 'checked' : ''} /><span class="toggle-track"></span></span>
+      </label>
+    </div>
   `;
 }
 
 function renderSectionInspector(state, validationReport, playback) {
   const sec = state.activeStudioSection;
-  const { activeLayout, activeRoute, activeGame, hardware } = state;
+  const { activeLayout, activeRoute, activeGame, activeAnimation, hardware } = state;
+  const playSt = playback.getState();
 
   if (sec === 'route_library') {
     const cat = state.patternCategory || 'alphabets';
@@ -88,28 +111,27 @@ function renderSectionInspector(state, validationReport, playback) {
     return `
       <div class="insp-header">
         <div>
-          <div class="insp-title">Patterns &amp; Templates</div>
-          <div class="insp-sub">Mapped to active ${activeLayout.rows}×${activeLayout.columns} holds</div>
+          <div class="insp-title">Shapes &amp; Letters</div>
+          <div class="insp-sub">Tap any item to light the wall</div>
         </div>
       </div>
 
       <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Patterns</span></div>
-        <div class="unit-switch" style="width:100%;justify-content:space-between;">
+        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);">
           ${[
             ['alphabets', 'A–Z'],
             ['numbers', '0–9'],
             ['shapes', 'Shapes'],
-            ['symbols', 'Symbols']
+            ['symbols', 'Icons']
           ]
-            .map(([id, lbl]) => `<button type="button" class="unit-btn ${cat === id ? 'is-active' : ''}" data-pat-cat="${id}">${lbl}</button>`)
+            .map(([id, lbl]) => `<button type="button" class="unit-btn touch-btn ${cat === id ? 'is-active' : ''}" data-pat-cat="${id}">${lbl}</button>`)
             .join('')}
         </div>
         <div class="pattern-grid ${cat === 'alphabets' || cat === 'numbers' ? 'pattern-grid--dense' : ''}">
           ${pats
             .map(
               (p) => `
-                <button type="button" class="btn btn--ghost btn--xs pattern-chip ${state.activePatternId === p.id ? 'is-toggled' : ''}" data-pat-id="${p.id}">
+                <button type="button" class="btn btn--ghost btn--sm pattern-chip touch-btn ${state.activePatternId === p.id ? 'is-toggled' : ''}" data-pat-id="${p.id}">
                   ${p.name}
                 </button>
               `
@@ -118,13 +140,13 @@ function renderSectionInspector(state, validationReport, playback) {
         </div>
         ${
           activePat
-            ? `<button type="button" id="pat-save-route" class="btn btn--primary btn--xs" style="width:100%;justify-content:center;">Save "${activePat.name}" as Route</button>`
+            ? `<button type="button" id="pat-save-route" class="btn btn--primary btn--sm touch-btn" style="width:100%;justify-content:center;">Save "${activePat.name}" as Route</button>`
             : ''
         }
       </div>
 
       <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Route Templates</span></div>
+        <div class="cfg-head"><span class="cfg-title">Starter Routes</span></div>
         <div class="lib-list">
           ${ROUTE_TEMPLATES.map(
             (tpl) => `
@@ -134,7 +156,7 @@ function renderSectionInspector(state, validationReport, playback) {
                   <div class="lib-row__title">${tpl.name}</div>
                   <div class="lib-row__sub">${tpl.difficulty}</div>
                 </div>
-                <button type="button" class="btn btn--ghost btn--xs" data-tpl-open="${tpl.id}">Open</button>
+                <button type="button" class="btn btn--ghost btn--sm touch-btn" data-tpl-open="${tpl.id}">Open</button>
               </div>
             `
           ).join('')}
@@ -143,10 +165,65 @@ function renderSectionInspector(state, validationReport, playback) {
     `;
   }
 
+  if (sec === 'animations' || state.viewMode === 'animations') {
+    const a = activeAnimation;
+    const isPlaying = playSt.status === 'playing' && playSt.targetId === a.id;
+    return `
+      <div class="insp-header">
+        <div>
+          <div class="insp-title">${a.name}</div>
+          <div class="insp-sub">Animation</div>
+        </div>
+        <button type="button" class="btn btn--primary btn--sm touch-btn" id="anim-new-btn">+ New</button>
+      </div>
+
+      <div class="insp-section">
+        <button type="button" id="anim-play-btn" class="btn btn--primary btn--sm touch-btn" style="width:100%;justify-content:center;">
+          ${isPlaying ? ICONS.stop() : ICONS.play()} ${isPlaying ? 'Stop Animation' : 'Play Animation'}
+        </button>
+        <div class="field">
+          <label for="anim-name">Name</label>
+          <input id="anim-name" type="text" class="input" value="${a.name}" />
+        </div>
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="anim-type">Style</label>
+            <select id="anim-type" class="select">
+              ${ANIMATION_TYPES.map((t) => `<option value="${t.id}" ${a.type === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="anim-speed">Speed</label>
+            <select id="anim-speed" class="select">
+              ${[
+                ['slow', 'Slow'],
+                ['normal', 'Normal'],
+                ['fast', 'Fast']
+              ]
+                .map(([id, lbl]) => `<option value="${id}" ${(a.speed || 'normal') === id ? 'selected' : ''}>${lbl}</option>`)
+                .join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="cfg-head"><span class="cfg-title">Main Color</span></div>
+        ${render16SwatchPicker('anim-color-16', a.color)}
+      </div>
+
+      <div class="insp-section">
+        <div class="field-grid-2">
+          <button type="button" id="anim-dup-btn" class="btn btn--ghost btn--sm touch-btn">Copy</button>
+          <button type="button" id="anim-del-btn" class="btn btn--ghost btn--sm touch-btn" ${a.isPreloaded ? 'disabled' : ''}>Delete</button>
+        </div>
+      </div>
+    `;
+  }
+
   if (sec === 'games' || state.viewMode === 'simulate') {
     const g = activeGame;
     const gType = g.gameType || 'lava';
-    const playSt = playback.getState();
     const isPlaying = playSt.status === 'playing' && playSt.targetId === g.id;
     const isPaused = playSt.status === 'paused' && playSt.targetId === g.id;
     const isStaged = Boolean(state.stagedGame && state.stagedGame.id === g.id);
@@ -155,8 +232,9 @@ function renderSectionInspector(state, validationReport, playback) {
       <div class="insp-header">
         <div>
           <div class="insp-title">${g.name}</div>
-          <div class="insp-sub">${isStaged ? 'AI Preview' : g.isPreloaded ? 'Preset Game' : 'Saved Game'} · ${g.difficulty}</div>
+          <div class="insp-sub">${isStaged ? 'AI Preview' : g.isPreloaded ? 'Game' : 'My Game'}</div>
         </div>
+        <button type="button" class="btn btn--primary btn--sm touch-btn" id="gm-new-btn">+ New</button>
       </div>
 
       ${
@@ -164,8 +242,8 @@ function renderSectionInspector(state, validationReport, playback) {
           ? `
             <div class="insp-section" style="background:var(--accent-tint);padding:8px;border-radius:6px;border:1px solid var(--accent);">
               <div class="field-grid-2">
-                <button type="button" id="gm-save-staged" class="btn btn--primary btn--xs">Save to My Games</button>
-                <button type="button" id="gm-discard-staged" class="btn btn--ghost btn--xs">Discard</button>
+                <button type="button" id="gm-save-staged" class="btn btn--primary btn--sm touch-btn">Save Game</button>
+                <button type="button" id="gm-discard-staged" class="btn btn--ghost btn--sm touch-btn">Discard</button>
               </div>
             </div>
           `
@@ -173,11 +251,18 @@ function renderSectionInspector(state, validationReport, playback) {
       }
 
       <div class="insp-section">
+        <div class="field-grid-2">
+          <button type="button" id="game-run-btn" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">
+            ${isPlaying ? ICONS.pause() : ICONS.play()} ${isPlaying ? 'Pause' : isPaused ? 'Resume' : 'Play Game'}
+          </button>
+          <button type="button" id="game-restart-btn" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">
+            ${ICONS.restart()} Restart
+          </button>
+        </div>
+
         <div class="field">
-          <label for="gm-select">Game</label>
-          <select id="gm-select" class="select">
-            ${state.games.map((gm) => `<option value="${gm.id}" ${gm.id === g.id ? 'selected' : ''}>${gm.name}</option>`).join('')}
-          </select>
+          <label for="gm-name">Game Name</label>
+          <input id="gm-name" type="text" class="input" value="${g.name}" />
         </div>
         <div class="insp-sub">${g.description}</div>
       </div>
@@ -190,59 +275,52 @@ function renderSectionInspector(state, validationReport, playback) {
                 <label for="gm-lava-pct">Safe Holds (${g.safePercent ?? 45}%)</label>
                 <input id="gm-lava-pct" type="range" class="range-slider" min="15" max="80" step="5" value="${g.safePercent ?? 45}" />
               </div>
-              <div class="field-grid-2">
-                <div class="field"><label>Safe Color</label><input id="gm-c-safe" type="color" class="qa-color-input" style="width:100%;" value="${g.safeColor || '#22c55e'}" /></div>
-                <div class="field"><label>Lava Color</label><input id="gm-c-lava" type="color" class="qa-color-input" style="width:100%;" value="${g.lavaColor || '#ef4444'}" /></div>
-              </div>
               <label class="switch-row ${g.dynamicLava ? 'is-active' : ''}">
                 <span class="switch-row__label">Moving Lava</span>
                 <span class="toggle-wrap"><input id="gm-lava-dyn" class="toggle-input" type="checkbox" ${g.dynamicLava ? 'checked' : ''} /><span class="toggle-track"></span></span>
               </label>
+              <div class="cfg-head"><span class="cfg-title">Safe Color</span></div>
+              ${render16SwatchPicker('gm-safe-16', g.safeColor)}
             </div>
           `
           : gType === 'memory_trail'
             ? `
               <div class="insp-section">
                 <div class="field-grid-2">
-                  <div class="field"><label for="gm-mem-len">Holds</label><input id="gm-mem-len" type="number" class="input input--mono" min="2" max="20" value="${g.sequenceLength || 6}" /></div>
+                  <div class="field"><label for="gm-mem-len">How Many Holds</label><input id="gm-mem-len" type="number" class="input input--mono" min="2" max="20" value="${g.sequenceLength || 6}" /></div>
                   <div class="field"><label for="gm-mem-rounds">Rounds</label><input id="gm-mem-rounds" type="number" class="input input--mono" min="1" max="10" value="${g.rounds || 3}" /></div>
                 </div>
-                <div class="field-grid-2">
-                  <div class="field"><label for="gm-step">Flash Speed (ms)</label><input id="gm-step" type="number" class="input input--mono" min="200" max="3000" step="50" value="${g.stepMs || 650}" /></div>
-                  <div class="field"><label>Highlight</label><input id="gm-c-hi" type="color" class="qa-color-input" style="width:100%;" value="${g.highlightColor || '#a78bfa'}" /></div>
-                </div>
+                <div class="cfg-head"><span class="cfg-title">Flash Color</span></div>
+                ${render16SwatchPicker('gm-hi-16', g.highlightColor)}
               </div>
             `
             : `
               <div class="insp-section">
                 <div class="field-grid-2">
-                  <div class="field"><label for="gm-sn-len">Length</label><input id="gm-sn-len" type="number" class="input input--mono" min="2" max="12" value="${g.snakeLength || 4}" /></div>
-                  <div class="field"><label for="gm-step">Speed (ms)</label><input id="gm-step" type="number" class="input input--mono" min="100" max="1500" step="20" value="${g.stepMs || 320}" /></div>
-                </div>
-                <div class="field-grid-2">
-                  <div class="field"><label>Snake</label><input id="gm-c-snake" type="color" class="qa-color-input" style="width:100%;" value="${g.snakeColor || '#22c55e'}" /></div>
-                  <div class="field"><label>Target</label><input id="gm-c-target" type="color" class="qa-color-input" style="width:100%;" value="${g.targetColor || '#eab308'}" /></div>
+                  <div class="field"><label for="gm-sn-len">Start Length</label><input id="gm-sn-len" type="number" class="input input--mono" min="2" max="12" value="${g.snakeLength || 4}" /></div>
+                  <div class="field">
+                    <label for="gm-sn-speed">Speed</label>
+                    <select id="gm-sn-speed" class="select">
+                      <option value="520" ${(g.stepMs || 320) >= 450 ? 'selected' : ''}>Slow</option>
+                      <option value="320" ${(g.stepMs || 320) > 220 && (g.stepMs || 320) < 450 ? 'selected' : ''}>Normal</option>
+                      <option value="180" ${(g.stepMs || 320) <= 220 ? 'selected' : ''}>Fast</option>
+                    </select>
+                  </div>
                 </div>
                 <label class="switch-row ${g.growOnEat !== false ? 'is-active' : ''}">
-                  <span class="switch-row__label">Grow on Target</span>
+                  <span class="switch-row__label">Grow When Eating</span>
                   <span class="toggle-wrap"><input id="gm-sn-grow" class="toggle-input" type="checkbox" ${g.growOnEat !== false ? 'checked' : ''} /><span class="toggle-track"></span></span>
                 </label>
+                <div class="cfg-head"><span class="cfg-title">Snake Color</span></div>
+                ${render16SwatchPicker('gm-snake-16', g.snakeColor)}
               </div>
             `
       }
 
       <div class="insp-section">
         <div class="field-grid-2">
-          <button type="button" id="game-run-btn" class="btn btn--primary btn--sm" style="justify-content:center;">
-            ${isPlaying ? ICONS.pause() : ICONS.play()} ${isPlaying ? 'Pause' : isPaused ? 'Resume' : 'Play'}
-          </button>
-          <button type="button" id="game-restart-btn" class="btn btn--ghost btn--sm" style="justify-content:center;">
-            ${ICONS.restart()} Restart
-          </button>
-        </div>
-        <div class="field-grid-2">
-          <button type="button" id="gm-dup" class="btn btn--ghost btn--xs">Save Copy</button>
-          <button type="button" id="gm-delete" class="btn btn--ghost btn--xs" ${g.isPreloaded && !isStaged ? 'disabled' : ''}>Delete</button>
+          <button type="button" id="gm-dup" class="btn btn--ghost btn--sm touch-btn">Copy</button>
+          <button type="button" id="gm-delete" class="btn btn--ghost btn--sm touch-btn" ${g.isPreloaded && !isStaged ? 'disabled' : ''}>Delete</button>
         </div>
       </div>
     `;
@@ -255,7 +333,7 @@ function renderSectionInspector(state, validationReport, playback) {
     return `
       <div class="insp-header">
         <div>
-          <div class="insp-title">Global Export</div>
+          <div class="insp-title">Export Code</div>
           <div class="insp-sub mono">${activeLayout.presetKey} · ${stats.rows}×${stats.columns} · ${stats.totalLeds} LEDs</div>
         </div>
       </div>
@@ -264,50 +342,44 @@ function renderSectionInspector(state, validationReport, playback) {
         <div class="spec-list">
           <div class="spec-row"><span>Holds / LEDs</span><span>${stats.totalHolds} / ${stats.totalLeds}</span></div>
           <div class="spec-row"><span>LEDs per Hold</span><span>${stats.ledsPerHold}</span></div>
-          <div class="spec-row"><span>Wiring Order</span><span>${stats.wiringMode === 'parallel' ? 'Parallel Rows' : 'Series Col ↑↓'}</span></div>
+          <div class="spec-row"><span>LED Order</span><span>${stats.wiringMode === 'parallel' ? 'Parallel Rows' : 'Series ↑↓'}</span></div>
         </div>
       </div>
 
       <div class="insp-section">
         <div class="field">
-          <label for="hw-controller">ESP / Controller Board</label>
+          <label for="hw-controller">Board</label>
           <select id="hw-controller" class="select">
-            ${CONTROLLER_PROFILES.map((c) => `<option value="${c.id}" ${hardware.controller === c.id ? 'selected' : ''}>${c.label} (max ${c.maxLeds})</option>`).join('')}
+            ${CONTROLLER_PROFILES.map((c) => `<option value="${c.id}" ${hardware.controller === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
           </select>
         </div>
         <div class="field-grid-2">
           <div class="field">
-            <label for="hw-chipset">LED Chipset</label>
+            <label for="hw-chipset">LED Type</label>
             <select id="hw-chipset" class="select">
               ${LED_CHIPSETS.map((l) => `<option value="${l.id}" ${hardware.ledType === l.id ? 'selected' : ''}>${l.label}</option>`).join('')}
             </select>
           </div>
           <div class="field">
-            <label for="hw-order">Color Order</label>
-            <select id="hw-order" class="select">
-              ${chipset.colorOrders.map((o) => `<option value="${o}" ${hardware.colorOrder === o ? 'selected' : ''}>${o}</option>`).join('')}
-            </select>
+            <label for="hw-pin">Pin</label>
+            <input id="hw-pin" type="number" class="input input--mono" min="0" max="48" value="${hardware.dataPin}" />
           </div>
-        </div>
-        <div class="field-grid-2">
-          <div class="field"><label for="hw-pin">Data Pin</label><input id="hw-pin" type="number" class="input input--mono" min="0" max="48" value="${hardware.dataPin}" /></div>
-          <div class="field"><label for="hw-bright">Max Brightness %</label><input id="hw-bright" type="number" class="input input--mono" min="10" max="100" value="${hardware.brightnessLimit || 85}" /></div>
         </div>
         ${
           !validationReport.canGenerateArduino
-            ? `<div class="insp-err">LED count (${stats.totalLeds}) exceeds ${controller.label} limit (${controller.maxLeds}) or invalid pin.</div>`
+            ? `<div class="insp-err">LEDs (${stats.totalLeds}) exceed ${controller.label} max (${controller.maxLeds}).</div>`
             : ''
         }
       </div>
 
       <div class="insp-section">
         <div class="field-grid-2">
-          <button type="button" id="exp-dl-ino" class="btn btn--primary btn--xs">ESP / Arduino (.ino)</button>
-          <button type="button" id="exp-dl-h" class="btn btn--ghost btn--xs">C Header (.h)</button>
-          <button type="button" id="exp-dl-json" class="btn btn--ghost btn--xs">Project JSON</button>
-          <button type="button" id="exp-dl-csv" class="btn btn--ghost btn--xs">LED Map CSV</button>
+          <button type="button" id="exp-dl-ino" class="btn btn--primary btn--sm touch-btn">ESP (.ino)</button>
+          <button type="button" id="exp-dl-h" class="btn btn--ghost btn--sm touch-btn">C Header (.h)</button>
+          <button type="button" id="exp-dl-json" class="btn btn--ghost btn--sm touch-btn">JSON</button>
+          <button type="button" id="exp-dl-csv" class="btn btn--ghost btn--sm touch-btn">CSV Map</button>
         </div>
-        <button type="button" id="exp-copy-ino" class="btn btn--ghost btn--xs" style="width:100%;justify-content:center;">${ICONS.copy()} Copy Sketch Code</button>
+        <button type="button" id="exp-copy-ino" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">${ICONS.copy()} Copy Code</button>
         <pre class="code-preview mono">${inoCode.replace(/</g, '&lt;')}</pre>
       </div>
     `;
@@ -318,19 +390,22 @@ function renderSectionInspector(state, validationReport, playback) {
   return `
     <div class="insp-header">
       <div>
-        <div class="insp-title">Route Editor</div>
-        <div class="insp-sub">${r ? `${r.selectedHoldIds.length} holds · S:${r.startHoldIds.length} · F:${r.finishHoldIds.length}` : 'Create a route'}</div>
+        <div class="insp-title">${r ? r.name : 'Route Editor'}</div>
+        <div class="insp-sub">Start ${r?.startHoldIds?.length || 0} · Mid ${r?.selectedHoldIds?.length || 0} · Foot ${r?.footHoldIds?.length || 0} · End ${r?.finishHoldIds?.length || 0}</div>
       </div>
-      <button type="button" class="btn btn--ghost btn--xs" id="rt-new-btn">+ New</button>
+      <button type="button" class="btn btn--primary btn--sm touch-btn" id="rt-new-btn">+ New</button>
     </div>
 
     ${
       r
         ? `
           <div class="insp-section">
+            <button type="button" id="rt-play-btn" class="btn btn--primary btn--sm touch-btn" style="width:100%;justify-content:center;">
+              ${ICONS.play()} Play on Wall
+            </button>
             <div class="field-grid-2">
               <div class="field">
-                <label for="rt-name">Name</label>
+                <label for="rt-name">Route Name</label>
                 <input id="rt-name" type="text" class="input" value="${r.name}" />
               </div>
               <div class="field">
@@ -340,20 +415,15 @@ function renderSectionInspector(state, validationReport, playback) {
                 </select>
               </div>
             </div>
-            <div class="field-grid-3">
-              <div class="field"><label>Route</label><input id="rt-c-main" type="color" class="qa-color-input" style="width:100%;" value="${r.color}" /></div>
-              <div class="field"><label>Start</label><input id="rt-c-start" type="color" class="qa-color-input" style="width:100%;" value="${r.startColor || '#22c55e'}" /></div>
-              <div class="field"><label>Finish</label><input id="rt-c-finish" type="color" class="qa-color-input" style="width:100%;" value="${r.finishColor || '#ef4444'}" /></div>
-            </div>
+            <div class="insp-sub">Tap <b>Start</b>, <b>Mid</b>, <b>Foot</b>, or <b>End</b> above the wall, then tap holds!</div>
           </div>
 
           <div class="insp-section">
-            <div class="insp-sub">Click holds or use <b>Brush</b> in center bar to add holds.</div>
-            <button type="button" id="rt-open-lib" class="btn btn--ghost btn--xs">Patterns &amp; Templates</button>
+            <button type="button" id="rt-open-lib" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">Shapes &amp; Letters</button>
             <div class="field-grid-3">
-              <button type="button" id="rt-clear" class="btn btn--ghost btn--xs">Clear</button>
-              <button type="button" id="rt-dup" class="btn btn--ghost btn--xs">Copy</button>
-              <button type="button" id="rt-del" class="btn btn--ghost btn--xs" ${state.routes.length > 1 ? '' : 'disabled'}>Delete</button>
+              <button type="button" id="rt-clear" class="btn btn--ghost btn--sm touch-btn">Clear</button>
+              <button type="button" id="rt-dup" class="btn btn--ghost btn--sm touch-btn">Copy</button>
+              <button type="button" id="rt-del" class="btn btn--ghost btn--sm touch-btn" ${state.routes.length > 1 ? '' : 'disabled'}>Delete</button>
             </div>
           </div>
         `
@@ -365,28 +435,25 @@ function renderSectionInspector(state, validationReport, playback) {
 function wireInspectorEvents(container, state, actions, playback, validationReport, selectedHolds) {
   if (selectedHolds.length > 0 && state.viewMode !== 'export') {
     const ids = selectedHolds.map((h) => h.id);
-    const colInp = container.querySelector('#insp-sel-color');
     container.querySelector('#insp-clear-sel')?.addEventListener('click', () => actions.clearSelection());
-    container.querySelector('#insp-apply-color')?.addEventListener('click', () => actions.updateSelectedHolds({ color: colInp.value }));
-    colInp?.addEventListener('change', (e) => actions.updateSelectedHolds({ color: e.target.value }));
-    container.querySelectorAll('[data-quick-color]').forEach((b) => {
-      b.addEventListener('click', () => actions.updateSelectedHolds({ color: b.dataset.quickColor }));
+    container.querySelectorAll('[data-sel-role]').forEach((b) => {
+      b.addEventListener('click', () => actions.addHoldsToRoute(ids, b.dataset.selRole));
+    });
+    container.querySelector('#insp-rt-rem')?.addEventListener('click', () => actions.removeHoldsFromRoute(ids));
+    container.querySelectorAll('[data-sel-color-16]').forEach((b) => {
+      b.addEventListener('click', () => actions.updateSelectedHolds({ color: b.dataset.selColor16 }));
     });
     container.querySelector('#insp-hold-enabled')?.addEventListener('change', (e) => actions.updateSelectedHolds({ enabled: e.target.checked }));
-    container.querySelector('#insp-rt-add')?.addEventListener('click', () => actions.addHoldsToRoute(ids, 'route'));
-    container.querySelector('#insp-rt-start')?.addEventListener('click', () => actions.addHoldsToRoute(ids, 'start'));
-    container.querySelector('#insp-rt-finish')?.addEventListener('click', () => actions.addHoldsToRoute(ids, 'finish'));
-    container.querySelector('#insp-rt-rem')?.addEventListener('click', () => actions.removeHoldsFromRoute(ids));
     return;
   }
 
   // Route Editor
   container.querySelector('#rt-new-btn')?.addEventListener('click', () => actions.createRoute({}));
+  container.querySelector('#rt-play-btn')?.addEventListener('click', () => {
+    if (state.activeRoute) playback.previewRoute(state.activeRoute, state.activeLayout);
+  });
   container.querySelector('#rt-name')?.addEventListener('change', (e) => actions.updateActiveRoute({ name: e.target.value }));
   container.querySelector('#rt-diff')?.addEventListener('change', (e) => actions.updateActiveRoute({ difficulty: e.target.value }));
-  container.querySelector('#rt-c-main')?.addEventListener('change', (e) => actions.updateActiveRoute({ color: e.target.value }));
-  container.querySelector('#rt-c-start')?.addEventListener('change', (e) => actions.updateActiveRoute({ startColor: e.target.value }));
-  container.querySelector('#rt-c-finish')?.addEventListener('change', (e) => actions.updateActiveRoute({ finishColor: e.target.value }));
   container.querySelector('#rt-open-lib')?.addEventListener('click', () => actions.openSection('route_library'));
   container.querySelector('#rt-clear')?.addEventListener('click', () => actions.clearActiveRoute());
   container.querySelector('#rt-dup')?.addEventListener('click', () => actions.duplicateRoute(state.activeRouteId));
@@ -402,7 +469,7 @@ function wireInspectorEvents(container, state, actions, playback, validationRepo
       if (pat) {
         const ids = actions.applyPatternPreview(pat);
         playback.previewRoute(
-          { id: pat.id, selectedHoldIds: ids, startHoldIds: [], finishHoldIds: [], color: pat.color },
+          { id: pat.id, selectedHoldIds: ids, startHoldIds: [], footHoldIds: [], finishHoldIds: [], color: pat.color },
           state.activeLayout
         );
       }
@@ -422,50 +489,57 @@ function wireInspectorEvents(container, state, actions, playback, validationRepo
     });
   });
 
-  // Games
-  container.querySelector('#gm-select')?.addEventListener('change', (e) => {
-    actions.selectGame(e.target.value);
-    const st = actions.getState();
-    if (st.activeGame) playback.previewGame(st.activeGame, st.activeLayout);
+  // Animations CRUD
+  container.querySelector('#anim-new-btn')?.addEventListener('click', () => actions.createAnimation({}));
+  container.querySelector('#anim-play-btn')?.addEventListener('click', () => {
+    const pSt = playback.getState();
+    if (pSt.status === 'playing' && pSt.targetId === state.activeAnimation.id) playback.stop(false);
+    else playback.startAnimation(state.activeAnimation, state.activeLayout);
   });
+  container.querySelector('#anim-name')?.addEventListener('change', (e) => actions.renameAnimation(state.activeAnimation.id, e.target.value));
+  container.querySelector('#anim-type')?.addEventListener('change', (e) => actions.updateAnimation(state.activeAnimation.id, { type: e.target.value }));
+  container.querySelector('#anim-speed')?.addEventListener('change', (e) => actions.updateAnimation(state.activeAnimation.id, { speed: e.target.value }));
+  container.querySelectorAll('[data-anim-color-16]').forEach((b) => {
+    b.addEventListener('click', () => actions.updateAnimation(state.activeAnimation.id, { color: b.dataset.animColor16 }));
+  });
+  container.querySelector('#anim-dup-btn')?.addEventListener('click', () => actions.duplicateAnimation(state.activeAnimation.id));
+  container.querySelector('#anim-del-btn')?.addEventListener('click', () => actions.deleteAnimation(state.activeAnimation.id));
+
+  // Games CRUD
+  container.querySelector('#gm-new-btn')?.addEventListener('click', () => actions.createGame(state.activeGame?.gameType || 'lava'));
+  container.querySelector('#gm-name')?.addEventListener('change', (e) => actions.renameGame(state.activeGame.id, e.target.value));
   container.querySelector('#gm-save-staged')?.addEventListener('click', () => actions.saveStagedGame());
   container.querySelector('#gm-discard-staged')?.addEventListener('click', () => actions.discardStagedGame());
   container.querySelector('#gm-lava-pct')?.addEventListener('change', (e) =>
     actions.updateGame(state.activeGame.id, { safePercent: Number(e.target.value) })
   );
-  container.querySelector('#gm-c-safe')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { safeColor: e.target.value })
-  );
-  container.querySelector('#gm-c-lava')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { lavaColor: e.target.value })
-  );
   container.querySelector('#gm-lava-dyn')?.addEventListener('change', (e) =>
     actions.updateGame(state.activeGame.id, { dynamicLava: e.target.checked })
   );
+  container.querySelectorAll('[data-gm-safe-16]').forEach((b) => {
+    b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { safeColor: b.dataset.gmSafe16 }));
+  });
   container.querySelector('#gm-mem-len')?.addEventListener('change', (e) =>
     actions.updateGame(state.activeGame.id, { sequenceLength: Number(e.target.value) })
   );
   container.querySelector('#gm-mem-rounds')?.addEventListener('change', (e) =>
     actions.updateGame(state.activeGame.id, { rounds: Number(e.target.value) })
   );
-  container.querySelector('#gm-step')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { stepMs: Number(e.target.value) })
-  );
-  container.querySelector('#gm-c-hi')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { highlightColor: e.target.value })
-  );
+  container.querySelectorAll('[data-gm-hi-16]').forEach((b) => {
+    b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { highlightColor: b.dataset.gmHi16 }));
+  });
   container.querySelector('#gm-sn-len')?.addEventListener('change', (e) =>
     actions.updateGame(state.activeGame.id, { snakeLength: Number(e.target.value) })
   );
-  container.querySelector('#gm-c-snake')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { snakeColor: e.target.value })
-  );
-  container.querySelector('#gm-c-target')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { targetColor: e.target.value })
+  container.querySelector('#gm-sn-speed')?.addEventListener('change', (e) =>
+    actions.updateGame(state.activeGame.id, { stepMs: Number(e.target.value) })
   );
   container.querySelector('#gm-sn-grow')?.addEventListener('change', (e) =>
     actions.updateGame(state.activeGame.id, { growOnEat: e.target.checked, growthRate: e.target.checked ? 1 : 0 })
   );
+  container.querySelectorAll('[data-gm-snake-16]').forEach((b) => {
+    b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { snakeColor: b.dataset.gmSnake16 }));
+  });
   container.querySelector('#game-run-btn')?.addEventListener('click', () => {
     const playSt = playback.getState();
     if (playSt.status === 'playing' && playSt.targetId === state.activeGame.id) playback.pause();
@@ -482,9 +556,7 @@ function wireInspectorEvents(container, state, actions, playback, validationRepo
   // Global Export
   container.querySelector('#hw-controller')?.addEventListener('change', (e) => actions.updateHardware({ controller: e.target.value }));
   container.querySelector('#hw-chipset')?.addEventListener('change', (e) => actions.updateHardware({ ledType: e.target.value }));
-  container.querySelector('#hw-order')?.addEventListener('change', (e) => actions.updateHardware({ colorOrder: e.target.value }));
   container.querySelector('#hw-pin')?.addEventListener('change', (e) => actions.updateHardware({ dataPin: Number(e.target.value) }));
-  container.querySelector('#hw-bright')?.addEventListener('change', (e) => actions.updateHardware({ brightnessLimit: Number(e.target.value) }));
 
   const slug = state.docTitle || 'intractive-studio';
   container.querySelector('#exp-dl-ino')?.addEventListener('click', () => {
@@ -503,7 +575,7 @@ function wireInspectorEvents(container, state, actions, playback, validationRepo
     try {
       await navigator.clipboard.writeText(generateArduinoCode(state, validationReport));
     } catch {
-      // ignore clipboard restrictions
+      // ignore clipboard errors
     }
   });
 }
