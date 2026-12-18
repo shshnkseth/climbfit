@@ -33,7 +33,7 @@
 
   <!-- Security & Privacy Meta -->
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: https://*.clarity.ms; connect-src 'self' https://*.clarity.ms;">
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: https://*.clarity.ms https://www.google-analytics.com; connect-src 'self' https://*.clarity.ms https://script.google.com https://script.googleusercontent.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com;">
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
   <meta name="referrer" content="strict-origin-when-cross-origin">
 
@@ -1607,8 +1607,14 @@
             <form class="inline-composer" id="inline-composer">
               <div class="inline-composer-top">
                 <div class="user-avatar avatar-sm" id="inline-avatar" aria-hidden="true">GC</div>
-                <textarea id="inline-body" class="inline-body-input" rows="2" maxlength="1500"
-                  placeholder="Share a V3 send on Standard Wall M..." aria-label="Write a post, question, or progress log"></textarea>
+                <textarea id="inline-body" class="inline-body-input" rows="1" maxlength="1500"
+                  placeholder="Share something..." aria-label="Write a post, question, or progress log"></textarea>
+                <button type="submit" class="inline-submit-circle" aria-label="Publish post" title="Post">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                </button>
               </div>
 
               <div class="inline-progress-strip" id="inline-progress-strip" hidden>
@@ -1637,52 +1643,42 @@
                   placeholder="Milestone (e.g. Flash)">
               </div>
 
-              <div class="inline-composer-bar">
-                <div class="inline-bar-left">
-                  <select id="inline-circle" class="inline-topic-select" aria-label="Choose topic">
-                    <option value="training">Training &amp; Routes</option>
-                    <option value="progress">Progress &amp; Sends</option>
-                    <option value="hardware">Board &amp; App Q&amp;A</option>
-                    <option value="facilities">Gyms &amp; Schools</option>
-                  </select>
-                  <button type="button" class="inline-toggle-btn" id="inline-progress-toggle">
-                    <span>⚡ Climb stats</span>
-                  </button>
-                </div>
-                <button type="submit" class="btn btn-primary" style="padding:0.4rem 1.15rem;font-size:0.84rem;">
-                  Post
+              <div class="inline-compose-pills" role="group" aria-label="Choose post type">
+                <button type="button" class="compose-type-pill" data-compose-circle="hardware">
+                  <span class="compose-pill-dot" aria-hidden="true">❓</span>
+                  <span>Question</span>
+                </button>
+                <button type="button" class="compose-type-pill" data-compose-circle="progress">
+                  <span class="compose-pill-dot" aria-hidden="true">⚡</span>
+                  <span>Climb Log</span>
+                </button>
+                <button type="button" class="compose-type-pill is-active" data-compose-circle="training">
+                  <span class="compose-pill-dot" aria-hidden="true">🧗</span>
+                  <span>Training</span>
+                </button>
+                <button type="button" class="compose-type-pill" data-compose-circle="facilities">
+                  <span class="compose-pill-dot" aria-hidden="true">🏫</span>
+                  <span>Gyms</span>
                 </button>
               </div>
             </form>
 
-            <!-- Feed Sort & Filter Bar -->
+            <!-- Horizontal Filter Pills & Sort -->
             <div class="feed-controls">
-              <div class="mobile-filter-selects">
-                <select id="mobile-circle-select" class="mobile-select" aria-label="Filter by topic">
-                  <option value="all">All Topics</option>
-                  <option value="progress">Progress &amp; Sends</option>
-                  <option value="training">Training &amp; Routes</option>
-                  <option value="hardware">Board &amp; App Q&amp;A</option>
-                  <option value="blogs">Blogs &amp; Stories</option>
-                  <option value="facilities">Gyms &amp; Schools</option>
-                </select>
-                <select id="mobile-sort-select" class="mobile-select" aria-label="Sort posts">
-                  <option value="latest">Latest</option>
-                  <option value="top">Top Voted</option>
-                  <option value="progress">Progress Only</option>
-                  <option value="saved">Saved</option>
-                </select>
+              <div class="filter-pills-row" role="tablist" aria-label="Filter community posts">
+                <button type="button" class="filter-pill-btn active" data-circle="all" role="tab" aria-selected="true">All</button>
+                <button type="button" class="filter-pill-btn" data-circle="progress" role="tab" aria-selected="false">Climb Logs</button>
+                <button type="button" class="filter-pill-btn" data-circle="training" role="tab" aria-selected="false">Training</button>
+                <button type="button" class="filter-pill-btn" data-circle="hardware" role="tab" aria-selected="false">Questions</button>
+                <button type="button" class="filter-pill-btn" data-circle="blogs" role="tab" aria-selected="false">Blogs</button>
+                <button type="button" class="filter-pill-btn" data-circle="facilities" role="tab" aria-selected="false">Gyms</button>
               </div>
-              <div class="feed-tabs" role="tablist" aria-label="Sort community feed">
-                <button type="button" class="feed-tab-btn active" data-sort="latest" role="tab"
-                  aria-selected="true">Latest</button>
-                <button type="button" class="feed-tab-btn" data-sort="top" role="tab" aria-selected="false">Top
-                  Voted</button>
-                <button type="button" class="feed-tab-btn" data-sort="progress" role="tab"
-                  aria-selected="false">Progress Only</button>
-                <button type="button" class="feed-tab-btn" data-sort="saved" role="tab"
-                  aria-selected="false">Saved</button>
-              </div>
+              <select id="feed-sort-select" class="feed-sort-select" aria-label="Sort posts">
+                <option value="latest">Latest</option>
+                <option value="top">Top Voted</option>
+                <option value="progress">Climb Logs Only</option>
+                <option value="saved">Saved</option>
+              </select>
               <div id="active-filter-indicator"></div>
             </div>
 

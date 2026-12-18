@@ -36,7 +36,7 @@
 
   <!-- Security & Privacy Meta -->
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: https://*.clarity.ms; connect-src 'self' https://*.clarity.ms;">
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: https://*.clarity.ms https://www.google-analytics.com; connect-src 'self' https://*.clarity.ms https://script.google.com https://script.googleusercontent.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com;">
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
   <meta name="referrer" content="strict-origin-when-cross-origin">
 
@@ -1241,7 +1241,7 @@
 
             <!-- 7. Action Buttons -->
             <div class="board-config-actions">
-              <a href="about.html#contact" class="board-config-btn-cyan">
+              <a href="about.html?interest=board&size=Size%20M%20(12x12)#contact" class="board-config-btn-cyan">
                 Get Your Wall <span aria-hidden="true">→</span>
               </a>
               <a href="#specs-details" class="board-config-btn-pill-dark">

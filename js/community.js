@@ -9,11 +9,11 @@
   const STORAGE_KEY = 'cf_community_state_v3';
 
   const CIRCLE_META = {
-    progress: { label: 'Progress & Sends', tagClass: 'tag-cyan' },
-    training: { label: 'Training & Routes', tagClass: 'tag-purple' },
-    hardware: { label: 'Board & App Q&A', tagClass: 'tag-yellow' },
-    blogs: { label: 'Blogs & Stories', tagClass: 'tag-pink' },
-    facilities: { label: 'Gyms & Schools', tagClass: 'tag-cyan' }
+    progress: { label: 'Progress & Sends', shortLabel: 'Climb Log', tagClass: 'tag-cyan' },
+    training: { label: 'Training & Routes', shortLabel: 'Training', tagClass: 'tag-purple' },
+    hardware: { label: 'Board & App Q&A', shortLabel: 'Question', tagClass: 'tag-yellow' },
+    blogs: { label: 'Blogs & Stories', shortLabel: 'Blog', tagClass: 'tag-pink' },
+    facilities: { label: 'Gyms & Schools', shortLabel: 'Gyms', tagClass: 'tag-cyan' }
   };
 
   const DISCOVER_USERS = [
@@ -46,6 +46,7 @@
       id: 'post-welcome-1',
       type: 'thread',
       circle: 'training',
+      pinned: true,
       authorId: 'anind',
       authorName: 'Anind S.',
       authorHandle: '@anind',
@@ -194,14 +195,14 @@
   let pendingInlineSubmit = false;
   let pendingReply = null;
   let includeClimbStats = false;
+  let composeCircle = 'training';
   let toastTimer = null;
 
   const DYNAMIC_PLACEHOLDERS = [
-    'Share a V3 send on Standard Wall M...',
-    'Ask for route beta or finger endurance drills...',
-    'Log a 25° mirror session update...',
-    'Ask about BLE pairing, LED holds, or setup...',
-    'Share how your school or gym runs climbing games...'
+    'Share something...',
+    'Share a V3 send or route beta...',
+    'Ask a question about the board or app...',
+    'Log a 25° mirror session update...'
   ];
 
   // DOM Elements
@@ -213,12 +214,10 @@
 
   const inlineComposer = document.getElementById('inline-composer');
   const inlineBodyInput = document.getElementById('inline-body');
-  const inlineCircleSelect = document.getElementById('inline-circle');
-  const inlineProgressToggle = document.getElementById('inline-progress-toggle');
   const inlineProgressStrip = document.getElementById('inline-progress-strip');
+  const composeTypePills = document.querySelectorAll('.compose-type-pill');
 
-  const mobileCircleSelect = document.getElementById('mobile-circle-select');
-  const mobileSortSelect = document.getElementById('mobile-sort-select');
+  const feedSortSelect = document.getElementById('feed-sort-select');
   const threadModal = document.getElementById('thread-modal');
   const threadModalBody = document.getElementById('thread-modal-body');
 
@@ -448,15 +447,23 @@
     }
 
     feedEl.innerHTML = posts.map(post => {
-      const circleInfo = CIRCLE_META[post.circle] || { label: 'Community', tagClass: 'tag-cyan' };
+      const circleInfo = CIRCLE_META[post.circle] || { label: 'Community', shortLabel: 'Post', tagClass: 'tag-cyan' };
       const isUpvoted = state.upvotedIds.includes(post.id);
       const isSaved = state.savedIds.includes(post.id);
       const upvoteCount = post.upvotes + (isUpvoted ? 1 : 0);
       const replyCount = Array.isArray(post.replies) ? post.replies.length : 0;
       const truncatedBody = post.body.length > 260 ? `${post.body.slice(0, 260).trim()}…` : post.body;
+      const isPinned = Boolean(post.pinned || post.id === 'post-welcome-1');
+      const customTags = post.authorId === 'me' && Array.isArray(post.tags) ? post.tags.slice(0, 2) : [];
 
       return `
         <article class="thread-card" data-post-id="${escapeHtml(post.id)}">
+          <div class="thread-badges-row">
+            ${isPinned ? '<span class="post-badge post-badge-pinned">📌 Pinned</span>' : ''}
+            <span class="post-badge post-badge-topic badge-${escapeHtml(post.circle || 'training')}">${escapeHtml(circleInfo.shortLabel || circleInfo.label)}</span>
+            ${customTags.map(tag => `<button type="button" class="post-badge post-badge-tag" data-filter-tag="${escapeHtml(tag)}">#${escapeHtml(tag)}</button>`).join('')}
+          </div>
+
           <header class="thread-card-head">
             <div class="thread-author">
               <div class="user-avatar avatar-sm ${escapeHtml(post.avatarClass || 'avatar-cyan')}" aria-hidden="true">
@@ -471,7 +478,6 @@
                 <span class="thread-submeta">${escapeHtml(post.authorHandle)} · ${escapeHtml(formatRelativeTime(post.createdAt))}</span>
               </div>
             </div>
-            <span class="thread-circle-label">${escapeHtml(circleInfo.label)}</span>
           </header>
 
           <h3 class="thread-title" data-open-thread="${escapeHtml(post.id)}">${escapeHtml(post.title)}</h3>
@@ -600,21 +606,34 @@
     renderFeed();
   }
 
-  function syncFilterControls() {
-    document.querySelectorAll('.circle-btn').forEach(b => {
-      b.classList.toggle('active', (b.getAttribute('data-circle') || 'all') === activeCircle);
+  function syncComposePills() {
+    composeTypePills.forEach(btn => {
+      const target = btn.getAttribute('data-compose-circle');
+      btn.classList.toggle('is-active', target === composeCircle);
     });
-    document.querySelectorAll('.feed-tab-btn').forEach(b => {
-      const isMatch = (b.getAttribute('data-sort') || 'latest') === activeSort;
-      b.classList.toggle('active', isMatch);
-      b.setAttribute('aria-selected', String(isMatch));
-    });
-    if (mobileCircleSelect) mobileCircleSelect.value = activeCircle;
-    if (mobileSortSelect) mobileSortSelect.value = activeSort;
+    includeClimbStats = composeCircle === 'progress';
+    if (inlineProgressStrip) {
+      if (includeClimbStats) {
+        inlineProgressStrip.removeAttribute('hidden');
+      } else {
+        inlineProgressStrip.setAttribute('hidden', '');
+      }
+    }
   }
 
-  // Circle click handlers (Desktop + Mobile Dropdown)
-  document.querySelectorAll('.circle-btn').forEach(btn => {
+  function syncFilterControls() {
+    document.querySelectorAll('.circle-btn, .filter-pill-btn').forEach(b => {
+      const isMatch = (b.getAttribute('data-circle') || 'all') === activeCircle;
+      b.classList.toggle('active', isMatch);
+      if (b.hasAttribute('aria-selected')) {
+        b.setAttribute('aria-selected', String(isMatch));
+      }
+    });
+    if (feedSortSelect) feedSortSelect.value = activeSort;
+  }
+
+  // Circle click handlers (Left sidebar + Horizontal Filter Pills)
+  document.querySelectorAll('.circle-btn, .filter-pill-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       activeCircle = btn.getAttribute('data-circle') || 'all';
       syncFilterControls();
@@ -622,25 +641,8 @@
     });
   });
 
-  if (mobileCircleSelect) {
-    mobileCircleSelect.addEventListener('change', (e) => {
-      activeCircle = e.target.value || 'all';
-      syncFilterControls();
-      renderFeed();
-    });
-  }
-
-  // Sort tabs handlers (Desktop + Mobile Dropdown)
-  document.querySelectorAll('.feed-tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeSort = btn.getAttribute('data-sort') || 'latest';
-      syncFilterControls();
-      renderFeed();
-    });
-  });
-
-  if (mobileSortSelect) {
-    mobileSortSelect.addEventListener('change', (e) => {
+  if (feedSortSelect) {
+    feedSortSelect.addEventListener('change', (e) => {
       activeSort = e.target.value || 'latest';
       syncFilterControls();
       renderFeed();
@@ -655,7 +657,15 @@
     });
   }
 
-  // Rotating Dynamic Placeholder & Auto-Grow on Inline Composer
+  // Compose quick-type pills & rotating dynamic placeholder
+  composeTypePills.forEach(btn => {
+    btn.addEventListener('click', () => {
+      composeCircle = btn.getAttribute('data-compose-circle') || 'training';
+      syncComposePills();
+      if (inlineBodyInput) inlineBodyInput.focus();
+    });
+  });
+
   if (inlineBodyInput) {
     let phIndex = 0;
     setInterval(() => {
@@ -666,19 +676,13 @@
 
     inlineBodyInput.addEventListener('input', () => {
       inlineBodyInput.style.height = 'auto';
-      inlineBodyInput.style.height = `${Math.min(inlineBodyInput.scrollHeight, 220)}px`;
+      inlineBodyInput.style.height = `${Math.min(inlineBodyInput.scrollHeight, 200)}px`;
     });
-  }
 
-  if (inlineProgressToggle && inlineProgressStrip && inlineComposer) {
-    inlineProgressToggle.addEventListener('click', () => {
-      includeClimbStats = !includeClimbStats;
-      inlineProgressToggle.classList.toggle('is-active', includeClimbStats);
-      if (includeClimbStats) {
-        inlineProgressStrip.removeAttribute('hidden');
-        if (inlineCircleSelect) inlineCircleSelect.value = 'progress';
-      } else {
-        inlineProgressStrip.setAttribute('hidden', '');
+    inlineBodyInput.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && inlineComposer) {
+        e.preventDefault();
+        inlineComposer.requestSubmit();
       }
     });
   }
@@ -701,7 +705,7 @@
       )
     ).slice(0, 4);
 
-    const circle = (inlineCircleSelect && inlineCircleSelect.value) || (includeClimbStats ? 'progress' : 'training');
+    const circle = composeCircle || 'training';
     const mode = includeClimbStats || circle === 'progress' ? 'progress' : 'thread';
 
     const newPost = {
@@ -739,9 +743,8 @@
     if (inlineBodyInput) {
       inlineBodyInput.style.height = '';
     }
-    includeClimbStats = false;
-    if (inlineProgressToggle) inlineProgressToggle.classList.remove('is-active');
-    if (inlineProgressStrip) inlineProgressStrip.setAttribute('hidden', '');
+    composeCircle = 'training';
+    syncComposePills();
 
     activeCircle = 'all';
     activeUserId = null;
@@ -750,6 +753,9 @@
     syncFilterControls();
 
     refreshAll();
+    if (typeof window.cfTrack === 'function') {
+      window.cfTrack('community_post_published', { inquiry_type: circle });
+    }
     showToast(mode === 'progress' ? 'Climb logged to feed!' : 'Post published!');
   }
 
@@ -764,6 +770,9 @@
       }
       if (!state.signedIn) {
         pendingInlineSubmit = true;
+        if (typeof window.cfTrack === 'function') {
+          window.cfTrack('community_join_prompted');
+        }
         openJoinOrProfileModal(false);
         return;
       }
@@ -791,6 +800,9 @@
       saveState();
       refreshAll();
       closeModal(profileModal);
+      if (typeof window.cfTrack === 'function') {
+        window.cfTrack(wasSignedIn ? 'community_profile_updated' : 'community_joined', {}, { upgradeReason: 'community_join' });
+      }
       showToast('Signed out');
     });
   }
@@ -837,6 +849,9 @@
       saveState();
       refreshAll();
       closeModal(profileModal);
+      if (typeof window.cfTrack === 'function') {
+        window.cfTrack(wasSignedIn ? 'community_profile_updated' : 'community_joined', {}, { upgradeReason: 'community_join' });
+      }
 
       if (pendingInlineSubmit) {
         pendingInlineSubmit = false;
@@ -856,8 +871,9 @@
   document.addEventListener('click', (e) => {
     const focusCompBtn = e.target.closest('[data-focus-composer]');
     if (focusCompBtn && inlineComposer && inlineBodyInput) {
-      if (['training', 'progress', 'hardware', 'facilities'].includes(activeCircle) && inlineCircleSelect) {
-        inlineCircleSelect.value = activeCircle;
+      if (['training', 'progress', 'hardware', 'facilities'].includes(activeCircle)) {
+        composeCircle = activeCircle;
+        syncComposePills();
       }
       inlineComposer.scrollIntoView({ behavior: 'smooth', block: 'center' });
       inlineBodyInput.focus();

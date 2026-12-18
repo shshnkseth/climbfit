@@ -36,7 +36,7 @@
 
   <!-- Security & Privacy Meta -->
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: https://*.clarity.ms; connect-src 'self' https://*.clarity.ms;">
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: https://*.clarity.ms https://www.google-analytics.com; connect-src 'self' https://*.clarity.ms https://script.google.com https://script.googleusercontent.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com;">
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
   <meta name="referrer" content="strict-origin-when-cross-origin">
 
@@ -482,6 +482,23 @@
       font-size: 0.9rem;
     }
 
+    .form-status-banner {
+      margin-top: 0.9rem;
+      padding: 0.85rem 1rem;
+      border-radius: var(--r-s);
+      border: 1px solid rgba(255, 79, 154, 0.38);
+      background: rgba(255, 79, 154, 0.08);
+      color: var(--text);
+      font-size: 0.84rem;
+      line-height: 1.55;
+    }
+
+    .form-status-banner a {
+      color: var(--accent-cyan);
+      font-weight: 600;
+      text-decoration: underline;
+    }
+
     @media (max-width: 860px) {
       .mission-split {
         grid-template-columns: 1fr;
@@ -723,12 +740,11 @@
                 and track sends.
               </p>
             </div>
-            <button type="button" class="btn btn-outline coming-soon-btn"
-              style="font-size:0.85rem;padding:0.6rem 1.2rem;justify-content:center;cursor:default;"
-              aria-disabled="true">
-              <span>Download App</span>
+            <a href="#contact" data-prefill-interest="app" class="btn btn-outline coming-soon-btn"
+              style="font-size:0.85rem;padding:0.6rem 1.2rem;justify-content:center;">
+              <span>Request App Early Access</span>
               <span class="badge-coming-soon">Coming Soon</span>
-            </button>
+            </a>
           </div>
 
           <div
@@ -875,6 +891,7 @@
                   <option value="board">ClimbFit Training Board (S, M, L)</option>
                   <option value="pilot">1-Term Campus Pilot Program</option>
                   <option value="demo">Virtual or In-Person Demo</option>
+                  <option value="app">ClimbFit Mobile App Early Access</option>
                   <option value="other">Something Else / General Question</option>
                 </select>
               </div>
@@ -889,12 +906,14 @@
               <button type="submit" class="form-submit" id="contact-submit">
                 Send My Details <span aria-hidden="true">→</span>
               </button>
+              <div id="form-submit-status" class="form-status-banner" role="alert" hidden></div>
             </form>
 
             <div class="form-success" id="form-success" role="status" aria-live="polite" aria-atomic="true">
               <div class="form-success-icon" aria-hidden="true">✅</div>
               <h3>Got It — We'll Be in Touch</h3>
-              <p>Thanks for reaching out! We'll look over your details and get back to you within 24 hours.</p>
+              <p id="form-success-note">Thanks for reaching out! We've sent a confirmation email to your inbox and will get back to you within 24 hours.</p>
+              <p id="form-success-ref" style="margin-top:0.6rem;font-size:0.78rem;color:var(--accent-cyan);font-weight:600;"></p>
             </div>
           </div>
         </div>

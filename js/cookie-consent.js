@@ -20,6 +20,9 @@
     try {
       localStorage.setItem(STORAGE_KEY, value);
     } catch (e) {}
+    if (typeof window.cfTrack === 'function') {
+      window.cfTrack('cookie_consent_updated', { consent_choice: value });
+    }
     hideBanner();
   }
 

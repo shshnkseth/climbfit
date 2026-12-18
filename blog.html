@@ -36,7 +36,7 @@
 
   <!-- Security & Privacy Meta -->
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: https://*.clarity.ms; connect-src 'self' https://*.clarity.ms;">
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: https://*.clarity.ms https://www.google-analytics.com; connect-src 'self' https://*.clarity.ms https://script.google.com https://script.googleusercontent.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com;">
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
   <meta name="referrer" content="strict-origin-when-cross-origin">
 
@@ -626,6 +626,8 @@
               Subscribe
             </button>
           </form>
+          <p id="blog-newsletter-status" role="status" aria-live="polite"
+            style="margin-top:0.65rem;font-size:0.82rem;color:var(--text-muted);min-height:1.1em;"></p>
         </div>
 
         <!-- ── Facility Consultation CTA Strip ───────────────── -->
