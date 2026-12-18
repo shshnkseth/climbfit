@@ -800,9 +800,6 @@
       saveState();
       refreshAll();
       closeModal(profileModal);
-      if (typeof window.cfTrack === 'function') {
-        window.cfTrack(wasSignedIn ? 'community_profile_updated' : 'community_joined', {}, { upgradeReason: 'community_join' });
-      }
       showToast('Signed out');
     });
   }
@@ -851,6 +848,26 @@
       closeModal(profileModal);
       if (typeof window.cfTrack === 'function') {
         window.cfTrack(wasSignedIn ? 'community_profile_updated' : 'community_joined', {}, { upgradeReason: 'community_join' });
+      }
+
+      // Sync community login/signup to shared Google Sheet (Community_Logins tab)
+      const loginEndpoint = (window.CLIMBFIT_CONFIG && window.CLIMBFIT_CONFIG.formEndpoint || '').trim();
+      if (loginEndpoint) {
+        const ctx = typeof window.cfGetVisitorContext === 'function' ? window.cfGetVisitorContext() : {};
+        fetch(loginEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            formType: 'community_login',
+            eventType: wasSignedIn ? 'profile_update' : 'signup',
+            submissionRef: 'CFC-' + Date.now().toString(36).toUpperCase().slice(-6),
+            name,
+            email,
+            handle,
+            board: state.profile.board,
+            ...ctx
+          })
+        }).catch(() => {});
       }
 
       if (pendingInlineSubmit) {

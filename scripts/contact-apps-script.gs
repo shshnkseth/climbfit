@@ -71,9 +71,57 @@ function doPost(e) {
     const now = new Date();
     const istTime = formatIST_(now);
     const refId = data.submissionRef || ('CF-' + now.getTime().toString(36).toUpperCase().slice(-6));
-    const formType = data.formType === 'newsletter' ? 'newsletter' : 'contact';
+    const formType = data.formType === 'newsletter'
+      ? 'newsletter'
+      : data.formType === 'community_login'
+        ? 'community_login'
+        : 'contact';
     const ss = getOrCreateSpreadsheet_();
     const recipients = getNotificationRecipients_();
+
+    if (formType === 'community_login') {
+      const name = String(data.name || '').trim();
+      const email = String(data.email || '').trim();
+      if (!name || !email) throw new Error('Missing community member details');
+
+      const memberSheet = getOrCreateTab_(ss, 'Community_Logins', [
+        'Timestamp (IST)', 'Ref ID', 'Event', 'Name', 'Email', 'Handle', 'Home Wall',
+        'Visitor ID', 'Source URL', 'Timezone', 'Language', 'Screen Size'
+      ]);
+      memberSheet.appendRow([
+        istTime,
+        refId,
+        data.eventType || 'signup',
+        name,
+        email,
+        data.handle || '',
+        data.board || '',
+        data.visitorId || '',
+        data.pageUrl || '',
+        data.timezone || '',
+        data.language || '',
+        data.screenSize || ''
+      ]);
+
+      if (data.eventType !== 'profile_update') {
+        MailApp.sendEmail({
+          to: recipients,
+          subject: `[ClimbFit Community] New member: ${name} (${data.handle || ''})`,
+          body:
+            `New community signup/login on climbfit.in/community.html\n` +
+            `Google Sheet: ${ss.getUrl()}\n\n` +
+            `Name: ${name}\n` +
+            `Email: ${email}\n` +
+            `Handle: ${data.handle || '-'}\n` +
+            `Home Wall: ${data.board || '-'}\n` +
+            `Time: ${istTime}\n` +
+            `Timezone: ${data.timezone || '-'}`
+        });
+      }
+
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, ref: refId }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
 
     if (formType === 'newsletter') {
       const email = String(data.email || '').trim();

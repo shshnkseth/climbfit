@@ -254,6 +254,7 @@ window.CLIMBFIT_CONFIG = Object.assign({
   }
 
   const initialVisitorCtx = getVisitorContext();
+  window.cfGetVisitorContext = getVisitorContext;
   initGA4();
   initClaritySessionTags(initialVisitorCtx);
 
@@ -362,20 +363,29 @@ window.CLIMBFIT_CONFIG = Object.assign({
     /* ── Mobile menu toggle ─────────────────────────────────────── */
     const menuBtn = document.querySelector('.nav-menu-btn');
     const navLinks = document.querySelector('.nav-links');
+    function closeMobileMenu() {
+      if (!menuBtn || !navLinks) return;
+      navLinks.classList.remove('open');
+      menuBtn.classList.remove('is-open');
+      menuBtn.setAttribute('aria-expanded', 'false');
+    }
     if (menuBtn && navLinks) {
-      menuBtn.addEventListener('click', () => {
+      menuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const open = navLinks.classList.toggle('open');
+        menuBtn.classList.toggle('is-open', open);
         menuBtn.setAttribute('aria-expanded', String(open));
-        if (open) {
-          navLinks.style.cssText = `
-            display: flex; flex-direction: column;
-            position: fixed; top: var(--nav-h); left: 0; right: 0;
-            background: var(--surface); border-bottom: 1px solid var(--border);
-            padding: 1.5rem; gap: 1.25rem; z-index: 99;
-          `;
-        } else {
-          navLinks.style.cssText = '';
+      });
+      navLinks.querySelectorAll('a').forEach(link => {
+        link.addEventListener('click', closeMobileMenu);
+      });
+      document.addEventListener('click', (e) => {
+        if (navLinks.classList.contains('open') && !e.target.closest('.site-nav')) {
+          closeMobileMenu();
         }
+      });
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > 768) closeMobileMenu();
       });
     }
 
@@ -470,17 +480,12 @@ window.CLIMBFIT_CONFIG = Object.assign({
     const contactForm = document.querySelector('#contact-form');
     if (contactForm) {
       let formStarted = false;
-      const interestSelect = document.getElementById('contact-type');
       const statusBanner = document.getElementById('form-submit-status');
 
-      // Pre-fill interest & optional board size from URL query (?interest=board&size=Size%20M)
+      // Capture optional interest / board size metadata from URL query (?interest=board&size=Size%20M)
       const urlParams = new URLSearchParams(window.location.search);
-      const qInterest = urlParams.get('interest');
+      let inferredInterest = urlParams.get('interest') || '';
       const qSize = urlParams.get('size');
-      if (qInterest && interestSelect) {
-        const hasOption = Array.from(interestSelect.options).some(opt => opt.value === qInterest);
-        if (hasOption) interestSelect.value = qInterest;
-      }
       if (qSize) {
         const msgBox = document.getElementById('contact-message');
         if (msgBox && !msgBox.value.trim()) {
@@ -493,8 +498,12 @@ window.CLIMBFIT_CONFIG = Object.assign({
       document.querySelectorAll('[data-prefill-interest]').forEach(trigger => {
         trigger.addEventListener('click', (e) => {
           const val = trigger.getAttribute('data-prefill-interest');
-          if (interestSelect && val) {
-            interestSelect.value = val;
+          if (val) inferredInterest = val;
+          if (val === 'app') {
+            const msgBox = document.getElementById('contact-message');
+            if (msgBox && !msgBox.value.trim()) {
+              msgBox.value = 'Interested in ClimbFit Mobile App early access. ';
+            }
           }
           window.cfTrack('app_early_access_click', { inquiry_type: val || 'app', cta_name: trigger.textContent.trim().slice(0, 40) });
           const target = document.getElementById('contact');
@@ -605,10 +614,16 @@ window.CLIMBFIT_CONFIG = Object.assign({
 
         const submissionRef = 'CF-' + now.toString(36).toUpperCase().slice(-6);
         const ctx = getVisitorContext();
-        const typeVal = interestSelect ? interestSelect.value : '';
-        const interestLabel = interestSelect && interestSelect.selectedIndex >= 0
-          ? interestSelect.options[interestSelect.selectedIndex].text
-          : '';
+        const typeVal = inferredInterest || 'general';
+        const interestMap = {
+          board: 'Standard Wall / Training Board',
+          app: 'Mobile App Early Access',
+          school: 'School / University PE Program',
+          gym: 'Commercial Gym',
+          demo: 'Demo Request',
+          other: 'Spares / General'
+        };
+        const interestLabel = interestMap[typeVal] || 'General Inquiry';
 
         const payload = {
           formType: 'contact',
@@ -616,8 +631,8 @@ window.CLIMBFIT_CONFIG = Object.assign({
           name: document.getElementById('contact-name').value.trim(),
           email: document.getElementById('contact-email').value.trim(),
           organization: (document.getElementById('contact-org')?.value || '').trim(),
-          type: typeVal || 'general',
-          interestLabel: typeVal ? interestLabel : 'General Inquiry',
+          type: typeVal,
+          interestLabel,
           message: document.getElementById('contact-message').value.trim(),
           _gotcha: '',
           ...ctx
