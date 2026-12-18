@@ -1,6 +1,6 @@
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=24';
-import { formatDims2D, formatLength } from '../engine/units.js?v=24';
-import { ICONS } from './icons.js?v=24';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=25';
+import { formatDims2D, formatLength } from '../engine/units.js?v=25';
+import { ICONS } from './icons.js?v=25';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {

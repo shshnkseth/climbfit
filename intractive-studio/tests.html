@@ -17,16 +17,16 @@
   <pre id="log"></pre>
 
   <script type="module">
-    import { createDefaultWallLayouts, createCustomLayout, remapLayoutLedAddresses } from './src/engine/layouts.js?v=2';
-    import { createProtocolCommand, validateCommandSchema } from './src/engine/protocol.js?v=2';
-    import { VirtualEspController } from './src/engine/virtual-esp.js?v=2';
-    import { StudioTransport } from './src/engine/transport.js?v=2';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=2';
-    import { validateAndComputeStats, generateArduinoCode, generateHoldCsv } from './src/engine/exporters.js?v=2';
-    import { createStudioStore } from './src/state/store.js?v=2';
-    import { DEFAULT_ANIMATIONS, DEFAULT_GAMES } from './src/engine/constants.js?v=2';
-    import { PATTERN_CATALOG, ROUTE_TEMPLATES, mapPatternToLayoutHoldIds, instantiateRouteTemplate } from './src/engine/patterns.js?v=2';
-    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=2';
+    import { createDefaultWallLayouts, createCustomLayout, remapLayoutLedAddresses } from './src/engine/layouts.js?v=3';
+    import { createProtocolCommand, validateCommandSchema } from './src/engine/protocol.js?v=3';
+    import { VirtualEspController } from './src/engine/virtual-esp.js?v=3';
+    import { StudioTransport } from './src/engine/transport.js?v=3';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=3';
+    import { validateAndComputeStats, generateArduinoCode, generateHoldCsv } from './src/engine/exporters.js?v=3';
+    import { createStudioStore } from './src/state/store.js?v=3';
+    import { DEFAULT_ANIMATIONS, DEFAULT_GAMES } from './src/engine/constants.js?v=3';
+    import { PATTERN_CATALOG, ROUTE_TEMPLATES, mapPatternToLayoutHoldIds, instantiateRouteTemplate } from './src/engine/patterns.js?v=3';
+    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=3';
 
     const lines = [];
     let total = 0;

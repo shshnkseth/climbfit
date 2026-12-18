@@ -2,14 +2,14 @@
  * Intractive Studio — Entrypoint wiring Transport, Shared Playback, State Store & 3-Panel UI.
  */
 
-import { StudioTransport } from './engine/transport.js?v=2';
-import { SharedPlaybackEngine } from './engine/playback.js?v=2';
-import { validateAndComputeStats } from './engine/exporters.js?v=2';
-import { createStudioStore } from './state/store.js?v=2';
-import { renderExplorer } from './ui/explorer.js?v=2';
-import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=2';
-import { renderInspector } from './ui/inspector.js?v=2';
-import { renderDeviceMonitor } from './ui/monitor.js?v=2';
+import { StudioTransport } from './engine/transport.js?v=3';
+import { SharedPlaybackEngine } from './engine/playback.js?v=3';
+import { validateAndComputeStats } from './engine/exporters.js?v=3';
+import { createStudioStore } from './state/store.js?v=3';
+import { renderExplorer } from './ui/explorer.js?v=3';
+import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=3';
+import { renderInspector } from './ui/inspector.js?v=3';
+import { renderDeviceMonitor } from './ui/monitor.js?v=3';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);
@@ -29,7 +29,7 @@ const themeBtnEl = document.getElementById('hdr-btn-theme');
 
 function updateHeaderAndStatus(state) {
   document.documentElement.setAttribute('data-theme', state.theme);
-  document.title = `${state.docTitle} — ClimbFit`;
+  document.title = state.docTitle === 'intractive-studio' ? 'internal/intractive-studio' : `internal/${state.docTitle}`;
   if (themeBtnEl) themeBtnEl.textContent = state.theme === 'dark' ? 'Light' : 'Dark';
 
   if (titleInputEl) {

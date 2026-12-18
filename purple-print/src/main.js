@@ -1,12 +1,12 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=24';
-import { calculateBlueprint, convertBomUnitPrice } from './engine/calculator.js?v=24';
-import { parseShareSearch, buildShareUrl } from './engine/share.js?v=24';
-import { validateBlueprint } from './engine/validator.js?v=24';
-import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=24';
-import { ICONS } from './ui/icons.js?v=24';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=24';
-import { DEFAULT_BG_PRINT } from './ui/stage-background.js?v=24';
-import { renderDesignStage } from './ui/stage-design.js?v=24';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=25';
+import { calculateBlueprint, convertBomUnitPrice } from './engine/calculator.js?v=25';
+import { parseShareSearch, buildShareUrl } from './engine/share.js?v=25';
+import { validateBlueprint } from './engine/validator.js?v=25';
+import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=25';
+import { ICONS } from './ui/icons.js?v=25';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=25';
+import { DEFAULT_BG_PRINT } from './ui/stage-background.js?v=25';
+import { renderDesignStage } from './ui/stage-design.js?v=25';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
@@ -121,7 +121,7 @@ const docTitleInputEl = document.getElementById('doc-title-input');
 
 function syncDocTitleUI(title) {
   const clean = title && title.trim() ? title.trim().slice(0, 48) : 'purple-print';
-  document.title = `${clean} — ClimbFit`;
+  document.title = clean === 'purple-print' ? 'internal/purple-print' : `internal/${clean}`;
   if (docTitleInputEl) {
     if (document.activeElement !== docTitleInputEl) {
       docTitleInputEl.value = clean;
@@ -138,7 +138,7 @@ if (docTitleInputEl) {
     const raw = docTitleInputEl.value.slice(0, 48);
     state.docTitle = raw.trim() || 'purple-print';
     docTitleInputEl.style.width = `${Math.max(9, Math.min(28, raw.length + 2))}ch`;
-    document.title = `${state.docTitle} — ClimbFit`;
+    document.title = state.docTitle === 'purple-print' ? 'internal/purple-print' : `internal/${state.docTitle}`;
     try {
       window.localStorage.setItem(STORAGE_KEYS.docTitle, state.docTitle);
     } catch {

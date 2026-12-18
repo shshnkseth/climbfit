@@ -11,20 +11,20 @@ import {
   HOLD_TYPES,
   LED_CHIPSETS,
   NAMED_PALETTES
-} from '../engine/constants.js?v=2';
+} from '../engine/constants.js?v=3';
 import {
   PATTERN_CATALOG,
   ROUTE_TEMPLATES
-} from '../engine/patterns.js?v=2';
+} from '../engine/patterns.js?v=3';
 import {
   downloadTextFile,
   generateArduinoCode,
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from '../engine/exporters.js?v=2';
-import { hexToRgb, rgbToHex } from '../engine/protocol.js?v=2';
-import { ICONS } from './icons.js?v=2';
+} from '../engine/exporters.js?v=3';
+import { hexToRgb, rgbToHex } from '../engine/protocol.js?v=3';
+import { ICONS } from './icons.js?v=3';
 
 function rgbToHsv(r, g, b) {
   const rn = r / 255;

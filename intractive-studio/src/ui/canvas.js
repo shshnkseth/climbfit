@@ -2,9 +2,9 @@
  * Center Interactive SVG Climbing Wall Canvas + Quick Action Toolbar + Live LED State Engine.
  */
 
-import { HOLD_SHAPES } from '../engine/constants.js?v=2';
-import { rgbToHex } from '../engine/protocol.js?v=2';
-import { buildHoldShapeSvgTag, ICONS } from './icons.js?v=2';
+import { HOLD_SHAPES } from '../engine/constants.js?v=3';
+import { rgbToHex } from '../engine/protocol.js?v=3';
+import { buildHoldShapeSvgTag, ICONS } from './icons.js?v=3';
 
 const SVG_W = 1080;
 const SVG_H = 720;

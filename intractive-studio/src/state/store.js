@@ -9,19 +9,19 @@ import {
   DEFAULT_GAMES,
   FLOATING_TIPS,
   NAMED_PALETTES
-} from '../engine/constants.js?v=2';
+} from '../engine/constants.js?v=3';
 import {
   createCustomLayout,
   createDefaultWallLayouts,
   importFromPurplePrintStorage,
   remapLayoutLedAddresses
-} from '../engine/layouts.js?v=2';
+} from '../engine/layouts.js?v=3';
 import {
   ROUTE_TEMPLATES,
   instantiateRouteTemplate,
   mapPatternToLayoutHoldIds
-} from '../engine/patterns.js?v=2';
-import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=2';
+} from '../engine/patterns.js?v=3';
+import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=3';
 
 const STORAGE_KEY = 'climbfit_intractive_studio_v1';
 

@@ -3,8 +3,8 @@
  * Enforces hardware & protocol compatibility checks before emitting firmware code.
  */
 
-import { ANIMATION_TYPES, CONTROLLER_PROFILES, LED_CHIPSETS, PROTOCOL_VERSION } from './constants.js?v=2';
-import { hexToRgb } from './protocol.js?v=2';
+import { ANIMATION_TYPES, CONTROLLER_PROFILES, LED_CHIPSETS, PROTOCOL_VERSION } from './constants.js?v=3';
+import { hexToRgb } from './protocol.js?v=3';
 
 /**
  * Compute comprehensive wall & LED statistics + hardware compatibility validation.

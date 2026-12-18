@@ -4,8 +4,8 @@
  * preserve exact wall dimensions, coordinates, and LED serpentine/parallel addressing.
  */
 
-import { calculateBlueprint } from '../../../purple-print/src/engine/calculator.js?v=21';
-import { WALL_SIZE_PRESETS } from '../../../purple-print/src/engine/constants.js?v=21';
+import { calculateBlueprint } from '../../../purple-print/src/engine/calculator.js?v=25';
+import { WALL_SIZE_PRESETS } from '../../../purple-print/src/engine/constants.js?v=25';
 
 const DEFAULT_HOLD_COLOR = '#27272e';
 

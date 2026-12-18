@@ -5,7 +5,7 @@
  * StudioTransport -> Virtual ESP or Physical Hardware.
  */
 
-import { createProtocolCommand, hexToRgb } from './protocol.js?v=2';
+import { createProtocolCommand, hexToRgb } from './protocol.js?v=3';
 
 function mulberry32(seed) {
   let a = seed >>> 0;

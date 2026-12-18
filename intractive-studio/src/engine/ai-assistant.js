@@ -4,8 +4,8 @@
  * and applies live previews directly to the studio state.
  */
 
-import { DEFAULT_GAMES } from './constants.js?v=2';
-import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './patterns.js?v=2';
+import { DEFAULT_GAMES } from './constants.js?v=3';
+import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './patterns.js?v=3';
 
 const COLOR_WORDS = {
   red: '#ef4444',

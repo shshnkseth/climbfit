@@ -2,8 +2,8 @@
  * Left Sidebar — Collapsible Project Explorer Tree + Integrated AI Game Assistant Dock.
  */
 
-import { processAssistantPrompt } from '../engine/ai-assistant.js?v=2';
-import { ICONS } from './icons.js?v=2';
+import { processAssistantPrompt } from '../engine/ai-assistant.js?v=3';
+import { ICONS } from './icons.js?v=3';
 
 const STUDIO_ITEMS = [
   { id: 'route_editor', label: 'Route Editor', icon: 'route' },
