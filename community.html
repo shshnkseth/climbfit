@@ -878,11 +878,37 @@
       display: none;
     }
 
-    /* Inline Social Compose Box (First item in feed) */
+    /* Inline Social Compose Box (Distinct interactive section at top of feed) */
     .inline-composer {
-      padding: 0.25rem 0 1.25rem;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 0.85rem;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--r-m);
+      padding: 1rem 1.1rem;
+      margin-bottom: 1.35rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .inline-composer:hover {
+      border-color: rgba(0, 229, 255, 0.32);
+    }
+
+    .inline-composer:focus-within {
+      border-color: rgba(0, 229, 255, 0.55);
+      background: rgba(255, 255, 255, 0.045);
+      box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.1), 0 12px 28px rgba(0, 0, 0, 0.24);
+    }
+
+    .inline-composer-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      margin-bottom: 0.65rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
     }
 
     .inline-composer-top {
@@ -896,20 +922,25 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 0.35rem;
+      gap: 0.45rem;
     }
 
     .inline-title-input {
       width: 100%;
-      background: transparent;
-      border: none;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: var(--r-s);
       color: var(--text);
       font-family: var(--font-display);
-      font-size: 0.96rem;
+      font-size: 0.94rem;
       font-weight: 700;
-      padding: 0.2rem 0;
+      padding: 0.48rem 0.75rem;
       outline: none;
       display: none;
+    }
+
+    .inline-title-input:focus {
+      border-color: var(--accent-cyan);
     }
 
     .inline-composer.is-expanded .inline-title-input {
@@ -923,31 +954,35 @@
 
     .inline-body-input {
       width: 100%;
-      background: transparent;
-      border: none;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-active);
+      border-radius: var(--r-s);
       color: var(--text);
       font-family: var(--font-body);
-      font-size: 0.96rem;
-      line-height: 1.55;
-      padding: 0.25rem 0;
-      resize: none;
+      font-size: 0.94rem;
+      line-height: 1.5;
+      padding: 0.62rem 0.8rem;
+      resize: vertical;
       outline: none;
-      min-height: 48px;
-      transition: opacity 0.2s ease;
+      min-height: 58px;
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .inline-body-input:focus {
+      border-color: var(--accent-cyan);
+      background: rgba(255, 255, 255, 0.05);
     }
 
     .inline-body-input::placeholder {
       color: var(--text-muted);
-      transition: opacity 0.2s ease;
+      opacity: 0.88;
     }
 
     .inline-meta-row {
       display: none;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 0.55rem;
-      margin-top: 0.45rem;
-      padding-top: 0.55rem;
-      border-top: 1px solid var(--border);
+      margin-top: 0.6rem;
     }
 
     .inline-composer.is-expanded .inline-meta-row {
@@ -957,7 +992,7 @@
     .inline-mini-input,
     .inline-mini-select {
       width: 100%;
-      padding: 0.42rem 0.7rem;
+      padding: 0.45rem 0.7rem;
       border-radius: var(--r-s);
       border: 1px solid var(--border-active);
       background: rgba(255, 255, 255, 0.03);
@@ -981,7 +1016,7 @@
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0.45rem;
-      margin-top: 0.5rem;
+      margin-top: 0.55rem;
       padding-left: 0.7rem;
       border-left: 2px solid var(--accent-cyan);
     }
@@ -995,8 +1030,9 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.65rem;
-      margin-top: 0.6rem;
-      padding-left: calc(36px + 0.75rem);
+      margin-top: 0.75rem;
+      padding-top: 0.7rem;
+      border-top: 1px solid var(--border);
       flex-wrap: wrap;
     }
 
@@ -1149,6 +1185,28 @@
     }
 
     [data-theme="light"] .community-search-box input,
+    [data-theme="light"] .inline-composer,
+    body.light-theme .inline-composer {
+      background: #ffffff;
+      border-color: rgba(0, 0, 0, 0.12);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+    }
+
+    [data-theme="light"] .inline-composer:focus-within,
+    body.light-theme .inline-composer:focus-within {
+      border-color: #0072b2;
+      box-shadow: 0 0 0 3px rgba(0, 114, 178, 0.12), 0 6px 22px rgba(0, 0, 0, 0.07);
+    }
+
+    [data-theme="light"] .inline-body-input,
+    [data-theme="light"] .inline-title-input,
+    body.light-theme .inline-body-input,
+    body.light-theme .inline-title-input {
+      background: #f4f6fa;
+      border-color: rgba(0, 0, 0, 0.1);
+      color: #0e1017;
+    }
+
     [data-theme="light"] .cf-field input,
     [data-theme="light"] .cf-field select,
     [data-theme="light"] .cf-field textarea,
@@ -1569,8 +1627,11 @@
           <!-- Center Column: Inline Compose Box + Feed Controls + Feed -->
           <div class="community-main-col">
 
-            <!-- Inline Social Compose Box (First post slot) -->
+            <!-- Inline Social Compose Box (Distinct first section) -->
             <form class="inline-composer" id="inline-composer">
+              <div class="inline-composer-label">
+                <span>Create a Post</span>
+              </div>
               <div class="inline-composer-top">
                 <div class="user-avatar avatar-sm" id="inline-avatar" aria-hidden="true">GC</div>
                 <div class="inline-composer-fields">
