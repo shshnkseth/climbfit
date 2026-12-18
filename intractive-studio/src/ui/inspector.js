@@ -1,21 +1,18 @@
 /**
- * Right Contextual Inspector — Controls strictly matched to what is currently selected:
- *  - Selected Hold(s): Role in Route, Game Play Area assignment, or Hold LED Color
- *  - Route: Hold Builder (Start/Mid/Foot/End/Erase/Select + Tap/Brush), Route Details, Advanced (Sample Starters, Duplicate, Clear, Delete)
- *  - Shapes & Alphabets: Category tabs, Symbol grid, Pattern Color, Save as Route
- *  - Game: Game-specific rules, explicitly labeled Game Colors, Advanced
- *  - Animation: Effect Style/Speed/Duration, Effect Color, Advanced
- *  - Lighting: Full-wall 16-color presets & Turn Off
- *  - Hardware & Export: Board/Pin, Export (.ino/.h/.json/.csv), Advanced WebSocket & Sketch
+ * Right Contextual Inspector:
+ *  - Embedded Play / Pause / Resume / Restart / Stop controls (moved out of global header)
+ *  - Logitech LIGHTSYNC-inspired RGB Controls (Dynamic Presets, Rate/Brightness sliders, Flow Direction, Dual Color Nodes, Freestyle Hold Painting)
+ *  - Hardware & Wiring Setup + Multi-format Export
  */
 
 import {
+  ANIMATION_DIRECTIONS,
   ANIMATION_TYPES,
   CONTROLLER_PROFILES,
   HOLD_ROLE_PRESETS,
   LED_CHIPSETS,
   PALETTE_16
-} from '../engine/constants.js?v=9';
+} from '../engine/constants.js?v=10';
 import {
   downloadTextFile,
   generateArduinoCode,
@@ -23,9 +20,9 @@ import {
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from '../engine/exporters.js?v=9';
-import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=9';
-import { ICONS } from './icons.js?v=9';
+} from '../engine/exporters.js?v=10';
+import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=10';
+import { ICONS } from './icons.js?v=10';
 
 function render16SwatchPicker(attrName, activeHex) {
   return `
@@ -44,6 +41,70 @@ function render16SwatchPicker(attrName, activeHex) {
       ).join('')}
     </div>
   `;
+}
+
+function buildPlaybackButtonsHtml(playback) {
+  const pSt = playback.getState();
+  const s = pSt.status;
+  if (s === 'playing') {
+    return `
+      <div class="field-grid-2">
+        <button type="button" id="insp-pb-pause" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">${ICONS.pause()} <span>Pause</span></button>
+        <button type="button" id="insp-pb-stop" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Stop</span></button>
+      </div>
+    `;
+  }
+  if (s === 'paused') {
+    return `
+      <div class="field-grid-3">
+        <button type="button" id="insp-pb-resume" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">${ICONS.play()} <span>Resume</span></button>
+        <button type="button" id="insp-pb-restart" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">${ICONS.restart()} <span>Restart</span></button>
+        <button type="button" id="insp-pb-stop" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Stop</span></button>
+      </div>
+    `;
+  }
+  if (s === 'completed') {
+    return `
+      <div class="field-grid-2">
+        <button type="button" id="insp-pb-restart" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">${ICONS.restart()} <span>Play Again</span></button>
+        <button type="button" id="insp-pb-stop" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Reset</span></button>
+      </div>
+    `;
+  }
+  if (s === 'error') {
+    return `
+      <button type="button" id="insp-pb-restart" class="btn btn--primary btn--sm touch-btn" style="width:100%;justify-content:center;" title="${pSt.errorMessage || 'Retry'}">Retry Playback</button>
+    `;
+  }
+  return `
+    <div class="field-grid-2">
+      <button type="button" id="insp-pb-play" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">${ICONS.play()} <span>Play</span></button>
+      <button type="button" id="insp-pb-stop" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">${ICONS.stop()} <span>Reset Wall</span></button>
+    </div>
+  `;
+}
+
+function wirePlaybackBarEvents(root, actions, playback, startContextualFn) {
+  const bar = root.querySelector('#insp-playback-bar');
+  if (!bar) return;
+  const triggerPlay = () => {
+    if (startContextualFn) startContextualFn(actions.getState());
+  };
+  bar.querySelector('#insp-pb-play')?.addEventListener('click', triggerPlay);
+  bar.querySelector('#insp-pb-pause')?.addEventListener('click', () => playback.pause());
+  bar.querySelector('#insp-pb-resume')?.addEventListener('click', () => playback.resume());
+  bar.querySelector('#insp-pb-restart')?.addEventListener('click', () => {
+    if (playback.getState().activeTarget) playback.restart();
+    else triggerPlay();
+  });
+  bar.querySelector('#insp-pb-stop')?.addEventListener('click', () => playback.stop(false));
+}
+
+export function updateInspectorPlaybackBar(container, state, actions, playback, startContextualFn) {
+  const bar = container?.querySelector('#insp-playback-bar');
+  if (!bar) return;
+  bar.innerHTML = buildPlaybackButtonsHtml(playback);
+  wirePlaybackBarEvents(container, actions, playback, startContextualFn);
 }
 
 function renderPaintControls(state) {
@@ -86,7 +147,7 @@ function renderPaintControls(state) {
   `;
 }
 
-export function renderInspector(container, state, actions, transport, playback) {
+export function renderInspector(container, state, actions, transport, playback, startContextualFn = null) {
   const { activeLayout, selectedHoldIds, hardware } = state;
   const validationReport = validateAndComputeStats(activeLayout, hardware);
   const selectedHolds = activeLayout.holds.filter((h) => selectedHoldIds.includes(h.id));
@@ -96,11 +157,11 @@ export function renderInspector(container, state, actions, transport, playback) 
   if (selectedHolds.length > 0 && sec !== 'export' && sec !== 'hardware' && sec !== 'route_library') {
     bodyHtml = renderSelectionInspector(selectedHolds, state);
   } else {
-    bodyHtml = renderSectionInspector(state, validationReport, transport);
+    bodyHtml = renderSectionInspector(state, validationReport, transport, playback);
   }
 
   container.innerHTML = `<div class="inspector-scroll">${bodyHtml}</div>`;
-  wireInspectorEvents(container, state, actions, transport, playback, validationReport, selectedHolds);
+  wireInspectorEvents(container, state, actions, transport, playback, validationReport, selectedHolds, startContextualFn);
 }
 
 function renderSelectionInspector(holds, state) {
@@ -138,6 +199,18 @@ function renderSelectionInspector(holds, state) {
         }
       </div>
     `;
+  } else if (sec === 'animations' && state.activeAnimation) {
+    contextBlock = `
+      <div class="insp-section">
+        <div class="cfg-head"><span class="cfg-title">Zone in "${state.activeAnimation.name}"</span></div>
+        <button type="button" class="btn btn--primary btn--sm touch-btn" id="insp-anim-zone" style="width:100%;justify-content:center;">Animate Only Selected ${holds.length} Hold(s)</button>
+        ${
+          state.activeAnimation.targetHolds?.length
+            ? `<button type="button" class="btn btn--ghost btn--sm touch-btn" id="insp-anim-clear-zone" style="width:100%;justify-content:center;">Reset to Whole Wall</button>`
+            : ''
+        }
+      </div>
+    `;
   }
 
   return `
@@ -152,7 +225,7 @@ function renderSelectionInspector(holds, state) {
     ${contextBlock}
 
     <div class="insp-section">
-      <div class="cfg-head"><span class="cfg-title">Hold Light Color</span></div>
+      <div class="cfg-head"><span class="cfg-title">Freestyle Hold Color</span></div>
       ${render16SwatchPicker('sel-color-16', h.color)}
       <button type="button" class="btn btn--ghost btn--sm touch-btn" id="insp-hold-off" style="width:100%;justify-content:center;">Turn Off Selected</button>
     </div>
@@ -170,9 +243,9 @@ function renderSelectionInspector(holds, state) {
   `;
 }
 
-function renderSectionInspector(state, validationReport, transport) {
+function renderSectionInspector(state, validationReport, transport, playback) {
   const sec = state.activeStudioSection;
-  const { activeLayout, activeRoute, activeGame, activeAnimation, hardware } = state;
+  const { activeLayout, activeRoute, activeGame, activeAnimation, hardware, gridConfig } = state;
 
   if (sec === 'route_library') {
     const cat = state.patternCategory || 'alphabets';
@@ -222,25 +295,41 @@ function renderSectionInspector(state, validationReport, transport) {
               <button type="button" id="pat-save-route" class="btn btn--primary btn--sm touch-btn" style="width:100%;justify-content:center;">Save "${activePat.name}" as Route</button>
             </div>
           `
-          : `<div class="insp-sub" style="padding:4px 0;">Select any letter, number, or shape above to preview it on the wall.</div>`
+          : `<div class="insp-sub" style="padding:4px 0;">Select any letter, number, or shape above to light it on the wall.</div>`
       }
     `;
   }
 
   if (sec === 'lighting') {
+    const tool = state.lightingTool || 'fill';
+    const bright = state.lightingBrightness ?? 90;
     return `
       <div class="insp-header">
         <div>
-          <div class="insp-title">Wall Lighting</div>
-          <div class="insp-sub">Fill the whole wall with a static preset color</div>
+          <div class="insp-title">Wall Lighting (Freestyle)</div>
+          <div class="insp-sub">Paint holds directly or fill entire wall</div>
         </div>
       </div>
+
       <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Pick Color (16 Presets)</span></div>
+        <div class="cfg-head"><span class="cfg-title">Freestyle Tool</span></div>
+        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);">
+          <button type="button" class="unit-btn touch-btn ${tool === 'fill' ? 'is-active' : ''}" data-ls-tool="fill">Bucket Fill</button>
+          <button type="button" class="unit-btn touch-btn ${tool === 'paint' ? 'is-active' : ''}" data-ls-tool="paint">Brush Hold</button>
+          <button type="button" class="unit-btn touch-btn ${tool === 'erase' ? 'is-active' : ''}" data-ls-tool="erase">Turn Off</button>
+        </div>
+        <div class="field">
+          <label for="ls-bright">Brightness: ${bright}%</label>
+          <input id="ls-bright" type="range" class="range-slider" min="10" max="100" step="5" value="${bright}" />
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="cfg-head"><span class="cfg-title">Swatches (16 Colors)</span></div>
         ${render16SwatchPicker('ls-color-16', state.activeColor)}
         <div class="field-grid-2">
-          <button type="button" id="ls-apply-all" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Fill Wall</button>
-          <button type="button" id="ls-off-all" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">Turn Off</button>
+          <button type="button" id="ls-apply-all" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Fill Whole Wall</button>
+          <button type="button" id="ls-off-all" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">All Off</button>
         </div>
       </div>
     `;
@@ -248,12 +337,21 @@ function renderSectionInspector(state, validationReport, transport) {
 
   if (sec === 'animations') {
     const a = activeAnimation;
+    const typeMeta = ANIMATION_TYPES.find((t) => t.id === a.type) || ANIMATION_TYPES[0];
+    const rate = a.rate ?? (a.speed === 'fast' ? 80 : a.speed === 'slow' ? 35 : 60);
+    const bright = a.brightness ?? 90;
+
     return `
       <div class="insp-header">
         <div>
           <div class="insp-title">${a.name}</div>
-          <div class="insp-sub">${a.isDraft ? 'Draft Light Show' : 'Light Effect · Press Play above to preview'}</div>
+          <div class="insp-sub">${a.isDraft ? 'Draft Effect' : 'RGB Lighting Effect'}</div>
         </div>
+      </div>
+
+      <!-- Playback inside Controls -->
+      <div id="insp-playback-bar" class="insp-section">
+        ${buildPlaybackButtonsHtml(playback)}
       </div>
 
       ${
@@ -261,7 +359,7 @@ function renderSectionInspector(state, validationReport, transport) {
           ? `
             <div class="insp-section" style="background:var(--accent-tint);padding:8px;border-radius:6px;border:1px solid var(--accent);">
               <div class="field-grid-2">
-                <button type="button" id="draft-save-btn" data-draft-kind="animation" data-draft-id="${a.id}" class="btn btn--primary btn--sm touch-btn">Save Draft</button>
+                <button type="button" id="draft-save-btn" data-draft-kind="animation" data-draft-id="${a.id}" class="btn btn--primary btn--sm touch-btn">Save Effect</button>
                 <button type="button" id="draft-discard-btn" data-draft-kind="animation" data-draft-id="${a.id}" class="btn btn--ghost btn--sm touch-btn">Discard</button>
               </div>
             </div>
@@ -270,30 +368,41 @@ function renderSectionInspector(state, validationReport, transport) {
       }
 
       <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Effect Settings</span></div>
+        <div class="cfg-head"><span class="cfg-title">Effect Preset</span></div>
         <div class="field">
-          <label for="anim-name">Name</label>
-          <input id="anim-name" type="text" class="input" value="${a.name}" />
-        </div>
-        <div class="field">
-          <label for="anim-type">Pattern Style</label>
+          <label for="anim-type">Effect</label>
           <select id="anim-type" class="select">
             ${ANIMATION_TYPES.map((t) => `<option value="${t.id}" ${a.type === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
           </select>
         </div>
+        <div class="field">
+          <label for="anim-name">Preset Name</label>
+          <input id="anim-name" type="text" class="input" value="${a.name}" />
+        </div>
+
+        <div class="field">
+          <label for="anim-rate">Rate / Speed: ${rate}%</label>
+          <input id="anim-rate" type="range" class="range-slider" min="15" max="100" step="5" value="${rate}" />
+        </div>
+
+        <div class="field">
+          <label for="anim-bright">Brightness: ${bright}%</label>
+          <input id="anim-bright" type="range" class="range-slider" min="10" max="100" step="5" value="${bright}" />
+        </div>
+
         <div class="field-grid-2">
-          <div class="field">
-            <label for="anim-speed">Speed</label>
-            <select id="anim-speed" class="select">
-              ${[
-                ['slow', 'Slow'],
-                ['normal', 'Normal'],
-                ['fast', 'Fast']
-              ]
-                .map(([id, lbl]) => `<option value="${id}" ${(a.speed || 'normal') === id ? 'selected' : ''}>${lbl}</option>`)
-                .join('')}
-            </select>
-          </div>
+          ${
+            typeMeta.hasDirection
+              ? `
+                <div class="field">
+                  <label for="anim-dir">Direction</label>
+                  <select id="anim-dir" class="select">
+                    ${ANIMATION_DIRECTIONS.map((d) => `<option value="${d.id}" ${(a.direction || 'left_right') === d.id ? 'selected' : ''}>${d.label}</option>`).join('')}
+                  </select>
+                </div>
+              `
+              : ''
+          }
           <div class="field">
             <label for="anim-dur">Duration (s)</label>
             <input id="anim-dur" type="number" class="input input--mono" min="5" max="300" value="${a.durationSec || 30}" />
@@ -301,10 +410,35 @@ function renderSectionInspector(state, validationReport, transport) {
         </div>
       </div>
 
-      <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">${a.type === 'rainbow' ? 'Accent Color (Rainbow uses all colors)' : 'Effect Color'}</span></div>
-        ${render16SwatchPicker('anim-color-16', a.color)}
-      </div>
+      ${
+        !typeMeta.rainbowOnly
+          ? `
+            <div class="insp-section">
+              <div class="cfg-head"><span class="cfg-title">Primary Color</span></div>
+              ${render16SwatchPicker('anim-color-16', a.color)}
+              ${
+                typeMeta.usesSecondary
+                  ? `
+                    <div class="cfg-head" style="margin-top:4px;"><span class="cfg-title">Secondary Color</span></div>
+                    ${render16SwatchPicker('anim-sec-16', a.secondaryColor || '#38bdf8')}
+                  `
+                  : ''
+              }
+            </div>
+          `
+          : `<div class="insp-section"><div class="insp-sub">Full-spectrum RGB cycle across all colors automatically.</div></div>`
+      }
+
+      ${
+        a.targetHolds?.length
+          ? `
+            <div class="insp-section">
+              <div class="spec-row"><span>Zone</span><span>${a.targetHolds.length} Selected Holds</span></div>
+              <button type="button" id="anim-clear-zone" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">Reset to Whole Wall</button>
+            </div>
+          `
+          : ''
+      }
 
       <details class="adv-details">
         <summary class="adv-summary">Advanced</summary>
@@ -331,8 +465,13 @@ function renderSectionInspector(state, validationReport, transport) {
       <div class="insp-header">
         <div>
           <div class="insp-title">${g.name}</div>
-          <div class="insp-sub">${isStaged ? 'AI Preview — Save or edit below' : `${g.isPreloaded ? 'Preloaded' : 'My Game'} · Press Play above`}</div>
+          <div class="insp-sub">${isStaged ? 'AI Preview — Save or edit below' : g.isPreloaded ? 'Preloaded Game' : 'My Game'}</div>
         </div>
+      </div>
+
+      <!-- Playback inside Controls -->
+      <div id="insp-playback-bar" class="insp-section">
+        ${buildPlaybackButtonsHtml(playback)}
       </div>
 
       ${
@@ -348,7 +487,6 @@ function renderSectionInspector(state, validationReport, transport) {
           : ''
       }
 
-      <!-- Game Rules -->
       <div class="insp-section">
         <div class="cfg-head"><span class="cfg-title">Game Rules</span></div>
         <div class="field">
@@ -402,7 +540,6 @@ function renderSectionInspector(state, validationReport, transport) {
         }
       </div>
 
-      <!-- Game Colors (Explicitly Labeled) -->
       <div class="insp-section">
         <div class="cfg-head"><span class="cfg-title">${colorHeading}</span></div>
         ${render16SwatchPicker(colorAttr, activeColorHex)}
@@ -416,7 +553,6 @@ function renderSectionInspector(state, validationReport, transport) {
         }
       </div>
 
-      <!-- Advanced -->
       <details class="adv-details">
         <summary class="adv-summary">Advanced</summary>
         <div class="adv-body">
@@ -452,13 +588,28 @@ function renderSectionInspector(state, validationReport, transport) {
     return `
       <div class="insp-header">
         <div>
-          <div class="insp-title">Export &amp; Hardware</div>
+          <div class="insp-title">Hardware &amp; Wiring</div>
           <div class="insp-sub mono">${activeLayout.presetKey} · ${stats.rows}×${stats.columns} · ${stats.totalLeds} LEDs</div>
         </div>
       </div>
 
       <div class="insp-section">
-        <div class="cfg-head"><span class="cfg-title">Controller Setup</span></div>
+        <div class="cfg-head"><span class="cfg-title">LED Wiring &amp; Controller</span></div>
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="hw-wiring">Wiring Order</label>
+            <select id="hw-wiring" class="select">
+              <option value="series" ${gridConfig.wiringMode !== 'parallel' ? 'selected' : ''}>Series ↑↓ (0 bottom-left)</option>
+              <option value="parallel" ${gridConfig.wiringMode === 'parallel' ? 'selected' : ''}>Parallel Rows</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="hw-lph" title="Physical LED pixels wired under each climbing hold">LEDs per Hold</label>
+            <select id="hw-lph" class="select">
+              ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(gridConfig.ledsPerHold || 1) === n ? 'selected' : ''}>${n} LED${n > 1 ? 's' : ''}</option>`).join('')}
+            </select>
+          </div>
+        </div>
         <div class="field">
           <label for="hw-controller">Board</label>
           <select id="hw-controller" class="select">
@@ -477,6 +628,7 @@ function renderSectionInspector(state, validationReport, transport) {
             <input id="hw-pin" type="number" class="input input--mono" min="0" max="48" value="${hardware.dataPin}" />
           </div>
         </div>
+        <button type="button" id="hw-sync-pp" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">Sync Purple-Print Wall</button>
         ${
           !validationReport.canGenerateArduino
             ? `<div class="insp-err">LEDs (${stats.totalLeds}) exceed ${controller.label} max (${controller.maxLeds}).</div>`
@@ -522,6 +674,11 @@ function renderSectionInspector(state, validationReport, transport) {
         <div class="insp-title">${r ? r.name : 'Route Editor'}</div>
         <div class="insp-sub">Start ${r?.startHoldIds?.length || 0} · Mid ${r?.selectedHoldIds?.length || 0} · Foot ${r?.footHoldIds?.length || 0} · End ${r?.finishHoldIds?.length || 0}</div>
       </div>
+    </div>
+
+    <!-- Route Wall Preview Playback inside Controls -->
+    <div id="insp-playback-bar" class="insp-section">
+      ${buildPlaybackButtonsHtml(playback)}
     </div>
 
     ${
@@ -589,7 +746,9 @@ function renderSectionInspector(state, validationReport, transport) {
   `;
 }
 
-function wireInspectorEvents(container, state, actions, transport, playback, validationReport, selectedHolds) {
+function wireInspectorEvents(container, state, actions, transport, playback, validationReport, selectedHolds, startContextualFn) {
+  wirePlaybackBarEvents(container, actions, playback, startContextualFn);
+
   container.querySelector('#draft-save-btn')?.addEventListener('click', (e) => {
     const btn = e.currentTarget;
     actions.saveDraftItem(btn.dataset.draftKind, btn.dataset.draftId);
@@ -621,6 +780,13 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
     container.querySelector('#insp-rt-rem')?.addEventListener('click', () => actions.removeHoldsFromRoute(ids));
     container.querySelector('#insp-gm-assign')?.addEventListener('click', () => actions.assignHoldsToActiveGame(ids));
     container.querySelector('#insp-gm-clear')?.addEventListener('click', () => actions.clearActiveGameHolds());
+    container.querySelector('#insp-anim-zone')?.addEventListener('click', () => {
+      actions.updateAnimation(state.activeAnimation.id, { targetHolds: ids });
+      actions.clearSelection();
+    });
+    container.querySelector('#insp-anim-clear-zone')?.addEventListener('click', () => {
+      actions.updateAnimation(state.activeAnimation.id, { targetHolds: [] });
+    });
     container.querySelectorAll('[data-sel-color-16]').forEach((b) => {
       b.addEventListener('click', () => actions.updateSelectedHolds({ color: b.dataset.selColor16 }));
     });
@@ -629,12 +795,19 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
     return;
   }
 
-  // Lighting
-  container.querySelectorAll('[data-ls-color-16]').forEach((b) => {
-    b.addEventListener('click', () => actions.applyGlobalColor(b.dataset.lsColor16));
+  // Wall Lighting (Freestyle)
+  container.querySelectorAll('[data-ls-tool]').forEach((b) => {
+    b.addEventListener('click', () => actions.setLightingTool(b.dataset.lsTool));
   });
-  container.querySelector('#ls-apply-all')?.addEventListener('click', () => actions.applyGlobalColor(state.activeColor));
-  container.querySelector('#ls-off-all')?.addEventListener('click', () => actions.applyGlobalColor('#27272e'));
+  container.querySelector('#ls-bright')?.addEventListener('change', (e) => actions.setLightingBrightness(Number(e.target.value)));
+  container.querySelectorAll('[data-ls-color-16]').forEach((b) => {
+    b.addEventListener('click', () => {
+      if ((state.lightingTool || 'fill') === 'paint') actions.setPaintRole('custom', b.dataset.lsColor16);
+      else actions.applyGlobalColor(b.dataset.lsColor16, state.lightingBrightness);
+    });
+  });
+  container.querySelector('#ls-apply-all')?.addEventListener('click', () => actions.applyGlobalColor(state.activeColor, state.lightingBrightness));
+  container.querySelector('#ls-off-all')?.addEventListener('click', () => actions.applyGlobalColor('#27272e', 0));
 
   // Route Editor
   container.querySelector('#rt-save-btn')?.addEventListener('click', () => actions.saveActiveRouteChanges());
@@ -681,16 +854,27 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
     if (pat) actions.savePatternAsRoute(pat);
   });
 
-  // Animations
+  // Animations (LIGHTSYNC controls — update live playback if running)
+  const updateAndRestartAnim = (patch) => {
+    actions.updateAnimation(state.activeAnimation.id, patch);
+    if (['playing', 'paused'].includes(playback.getState().status)) {
+      const updated = { ...state.activeAnimation, ...patch };
+      playback.startAnimation(updated, state.activeLayout);
+    }
+  };
   container.querySelector('#anim-name')?.addEventListener('change', (e) => actions.renameAnimation(state.activeAnimation.id, e.target.value));
-  container.querySelector('#anim-type')?.addEventListener('change', (e) => actions.updateAnimation(state.activeAnimation.id, { type: e.target.value }));
-  container.querySelector('#anim-speed')?.addEventListener('change', (e) => actions.updateAnimation(state.activeAnimation.id, { speed: e.target.value }));
-  container.querySelector('#anim-dur')?.addEventListener('change', (e) =>
-    actions.updateAnimation(state.activeAnimation.id, { durationSec: Number(e.target.value) })
-  );
+  container.querySelector('#anim-type')?.addEventListener('change', (e) => updateAndRestartAnim({ type: e.target.value }));
+  container.querySelector('#anim-rate')?.addEventListener('change', (e) => updateAndRestartAnim({ rate: Number(e.target.value) }));
+  container.querySelector('#anim-bright')?.addEventListener('change', (e) => updateAndRestartAnim({ brightness: Number(e.target.value) }));
+  container.querySelector('#anim-dir')?.addEventListener('change', (e) => updateAndRestartAnim({ direction: e.target.value }));
+  container.querySelector('#anim-dur')?.addEventListener('change', (e) => updateAndRestartAnim({ durationSec: Number(e.target.value) }));
   container.querySelectorAll('[data-anim-color-16]').forEach((b) => {
-    b.addEventListener('click', () => actions.updateAnimation(state.activeAnimation.id, { color: b.dataset.animColor16 }));
+    b.addEventListener('click', () => updateAndRestartAnim({ color: b.dataset.animColor16 }));
   });
+  container.querySelectorAll('[data-anim-sec-16]').forEach((b) => {
+    b.addEventListener('click', () => updateAndRestartAnim({ secondaryColor: b.dataset.animSec16 }));
+  });
+  container.querySelector('#anim-clear-zone')?.addEventListener('click', () => updateAndRestartAnim({ targetHolds: [] }));
   container.querySelector('#anim-dup-btn')?.addEventListener('click', () => actions.duplicateAnimation(state.activeAnimation.id));
   container.querySelector('#anim-del-btn')?.addEventListener('click', () => {
     if (window.confirm(`Delete animation "${state.activeAnimation.name}"?`)) actions.deleteAnimation(state.activeAnimation.id);
@@ -700,42 +884,24 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   container.querySelector('#gm-save-btn')?.addEventListener('click', () => actions.saveDraftItem('game', state.activeGame.id));
   container.querySelector('#gm-discard-staged')?.addEventListener('click', () => actions.discardStagedGame());
   container.querySelector('#gm-name')?.addEventListener('change', (e) => actions.renameGame(state.activeGame.id, e.target.value));
-  container.querySelector('#gm-speed')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { stepMs: Number(e.target.value) })
-  );
-  container.querySelector('#gm-dur')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { durationSec: Number(e.target.value) })
-  );
-  container.querySelector('#gm-lava-pct')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { safePercent: Number(e.target.value) })
-  );
-  container.querySelector('#gm-lava-dyn')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { dynamicLava: e.target.checked })
-  );
+  container.querySelector('#gm-speed')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { stepMs: Number(e.target.value) }));
+  container.querySelector('#gm-dur')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { durationSec: Number(e.target.value) }));
+  container.querySelector('#gm-lava-pct')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { safePercent: Number(e.target.value) }));
+  container.querySelector('#gm-lava-dyn')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { dynamicLava: e.target.checked }));
   container.querySelectorAll('[data-gm-safe-16]').forEach((b) => {
     b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { safeColor: b.dataset.gmSafe16 }));
   });
   container.querySelectorAll('[data-gm-lava-16]').forEach((b) => {
     b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { lavaColor: b.dataset.gmLava16 }));
   });
-  container.querySelector('#gm-mem-len')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { sequenceLength: Number(e.target.value) })
-  );
-  container.querySelector('#gm-mem-rounds')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { rounds: Number(e.target.value) })
-  );
+  container.querySelector('#gm-mem-len')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { sequenceLength: Number(e.target.value) }));
+  container.querySelector('#gm-mem-rounds')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { rounds: Number(e.target.value) }));
   container.querySelectorAll('[data-gm-hi-16]').forEach((b) => {
     b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { highlightColor: b.dataset.gmHi16 }));
   });
-  container.querySelector('#gm-sn-len')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { snakeLength: Number(e.target.value) })
-  );
-  container.querySelector('#gm-sn-targets')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { targetCount: Number(e.target.value) })
-  );
-  container.querySelector('#gm-sn-grow')?.addEventListener('change', (e) =>
-    actions.updateGame(state.activeGame.id, { growOnEat: e.target.checked, growthRate: e.target.checked ? 1 : 0 })
-  );
+  container.querySelector('#gm-sn-len')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { snakeLength: Number(e.target.value) }));
+  container.querySelector('#gm-sn-targets')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { targetCount: Number(e.target.value) }));
+  container.querySelector('#gm-sn-grow')?.addEventListener('change', (e) => actions.updateGame(state.activeGame.id, { growOnEat: e.target.checked, growthRate: e.target.checked ? 1 : 0 }));
   container.querySelectorAll('[data-gm-snake-16]').forEach((b) => {
     b.addEventListener('click', () => actions.updateGame(state.activeGame.id, { snakeColor: b.dataset.gmSnake16 }));
   });
@@ -746,6 +912,9 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   });
 
   // Hardware & Export
+  container.querySelector('#hw-wiring')?.addEventListener('change', (e) => actions.updateLedConfig({ wiringMode: e.target.value }));
+  container.querySelector('#hw-lph')?.addEventListener('change', (e) => actions.updateLedConfig({ ledsPerHold: Number(e.target.value) }));
+  container.querySelector('#hw-sync-pp')?.addEventListener('click', () => actions.syncFromPurplePrint());
   container.querySelector('#hw-controller')?.addEventListener('change', (e) => actions.updateHardware({ controller: e.target.value }));
   container.querySelector('#hw-chipset')?.addEventListener('change', (e) => actions.updateHardware({ ledType: e.target.value }));
   container.querySelector('#hw-pin')?.addEventListener('change', (e) => actions.updateHardware({ dataPin: Number(e.target.value) }));

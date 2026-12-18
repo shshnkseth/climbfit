@@ -4,16 +4,16 @@
  * Route/Game/Animation CRUD, unsaved-change tracking, Global Grid & LED Order, AI Assistant & Toast feedback.
  */
 
-import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=9';
+import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=10';
 import {
   buildLayoutForGrid,
   importFromPurplePrintStorage,
   remapLayoutLedAddresses
-} from '../engine/layouts.js?v=9';
-import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=9';
-import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=9';
+} from '../engine/layouts.js?v=10';
+import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=10';
+import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=10';
 
-const STORAGE_KEY = 'climbfit_intractive_studio_v5';
+const STORAGE_KEY = 'climbfit_intractive_studio_v6';
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -107,6 +107,9 @@ export function createStudioStore(transport) {
     patternColor: '#3b82f6',
     patternCategory: saved?.patternCategory || 'alphabets',
     customWallPopoverOpen: false,
+    exportDropdownOpen: false,
+    lightingBrightness: saved?.lightingBrightness ?? 90,
+    lightingTool: saved?.lightingTool || 'fill', // 'fill' | 'paint' | 'erase'
     games: initialGames,
     activeGameId: initialGames.some((g) => g.id === saved?.activeGameId) ? saved.activeGameId : initialGames[0].id,
     stagedGame: null,
@@ -217,6 +220,8 @@ export function createStudioStore(transport) {
           paintRole: state.paintRole,
           interactionGesture: state.interactionGesture,
           activeColor: state.activeColor,
+          lightingBrightness: state.lightingBrightness,
+          lightingTool: state.lightingTool,
           show16Palette: state.show16Palette,
           hardware: state.hardware,
           aiDockOpen: state.aiDockOpen,
@@ -357,6 +362,27 @@ export function createStudioStore(transport) {
       notify();
     },
 
+    setExportDropdownOpen(open) {
+      state.exportDropdownOpen = open !== null ? Boolean(open) : !state.exportDropdownOpen;
+      notify(false);
+    },
+
+    setLightingTool(tool) {
+      state.lightingTool = tool;
+      if (tool === 'paint') state.paintRole = 'custom';
+      else if (tool === 'erase') state.paintRole = 'erase';
+      notify();
+    },
+
+    async setLightingBrightness(brightness) {
+      const b = Math.max(10, Math.min(100, Number(brightness) || 90));
+      state.lightingBrightness = b;
+      const layout = getActiveLayout();
+      layout.holds = layout.holds.map((h) => ({ ...h, brightness: b }));
+      notify();
+      await syncSelectedHoldsToTransport(layout.holds);
+    },
+
     setPaintRole(role, color = null) {
       state.paintRole = role;
       if (color) state.activeColor = color;
@@ -449,7 +475,7 @@ export function createStudioStore(transport) {
       const role = roleOverride || state.paintRole || 'mid';
       const customColor = colorOverride || state.activeColor || '#3b82f6';
 
-      if (role === 'select' || state.canvasMode === 'select' || (state.activeStudioSection !== 'route_editor' && role !== 'custom')) {
+      if (role === 'select' || state.canvasMode === 'select' || (state.activeStudioSection !== 'route_editor' && state.activeStudioSection !== 'lighting' && role !== 'custom')) {
         this.selectHolds(holdIds, { toggle: holdIds.length === 1 });
         return;
       }
@@ -466,7 +492,11 @@ export function createStudioStore(transport) {
       const changed = [];
       layout.holds = layout.holds.map((h) => {
         if (!idSet.has(h.id)) return h;
-        const updated = { ...h, color: role === 'erase' ? '#27272e' : customColor };
+        const updated = {
+          ...h,
+          color: role === 'erase' ? '#27272e' : customColor,
+          brightness: role === 'erase' ? 0 : state.lightingBrightness || 90
+        };
         changed.push(updated);
         return updated;
       });
@@ -766,9 +796,13 @@ export function createStudioStore(transport) {
       const created = {
         id: `anim_${Date.now()}`,
         name: custom.name || `Light Show ${state.animations.length + 1}`,
-        type: custom.type || 'pulse',
+        type: custom.type || 'wave',
         color: custom.color || state.activeColor || '#8b5cf6',
+        secondaryColor: custom.secondaryColor || '#38bdf8',
+        direction: custom.direction || 'left_right',
         speed: custom.speed || 'normal',
+        rate: custom.rate || 60,
+        brightness: custom.brightness || 90,
         durationSec: custom.durationSec || 25,
         isPreloaded: false,
         isDraft: Boolean(custom.isDraft)

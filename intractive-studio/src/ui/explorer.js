@@ -1,12 +1,14 @@
 /**
- * Left Navigation Sidebar — P0.3 Organized Hierarchy:
- *  - Create (Route, Game)
- *  - My Library (Search, Routes, Shapes & Alphabets, Games: Preloaded / My Games)
- *  - Tools (Animations, Lighting, Unified AI Assistant, Wall & LED Setup collapsed by default)
+ * Left Navigation Sidebar:
+ *  - Global Wall Size Selector at top (S | M | L | Custom)
+ *  - Sections with inline small `+` icon buttons alongside every header:
+ *      Routes (+), Shapes & Alphabets (+), Games (+), Animations (+), Wall Lighting (+)
+ *  - Unified AI Assistant Dock
  */
 
-import { processAssistantPrompt } from '../engine/ai-assistant.js?v=9';
-import { ICONS } from './icons.js?v=9';
+import { processAssistantPrompt } from '../engine/ai-assistant.js?v=10';
+import { PATTERN_CATALOG } from '../engine/patterns.js?v=10';
+import { ICONS } from './icons.js?v=10';
 
 export function renderExplorer(container, state, actions, playback) {
   const { expandedFolders, gridConfig, activeLayout, routes, games, animations, librarySearch } = state;
@@ -18,35 +20,75 @@ export function renderExplorer(container, state, actions, playback) {
   const myGames = games.filter((g) => !g.isPreloaded && matchesSearch(g));
   const filteredAnims = animations.filter(matchesSearch);
   const isCustom = gridConfig.presetKey === 'CUSTOM';
-  const showSearch = routes.length + games.length > 5 || q.length > 0;
+  const showSearch = routes.length + games.length > 6 || q.length > 0;
 
   container.innerHTML = `
     <div class="explorer-scroll">
-      <!-- 1. CREATE (Primary Actions) -->
+      <!-- 1. GLOBAL WALL SIZE SELECTOR (Top of Left Sidebar) -->
       <div class="tree-group">
-        <div class="sidebar-group-label">Create</div>
-        <div class="field-grid-2">
-          <button type="button" id="cta-create-route" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Create Route</button>
-          <button type="button" id="cta-create-game" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Create Game</button>
+        <div class="cfg-head" style="padding:0 2px;">
+          <span class="sidebar-group-label" style="padding:0;">Wall Size</span>
+          <span class="mono" style="font-size:10.5px;color:var(--text-muted);">${activeLayout.rows}×${activeLayout.columns} · ${activeLayout.holds.length} holds</span>
         </div>
+        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);">
+          ${['S', 'M', 'L', 'CUSTOM']
+            .map(
+              (key) => `
+                <button
+                  type="button"
+                  class="unit-btn touch-btn ${gridConfig.presetKey === key ? 'is-active' : ''}"
+                  data-grid-preset="${key}"
+                  title="${key === 'CUSTOM' ? 'Custom wall size & grid' : `Switch to ${key} wall`}"
+                >${key === 'CUSTOM' ? 'Custom' : key}</button>
+              `
+            )
+            .join('')}
+        </div>
+        ${
+          isCustom
+            ? `
+              <div class="grid-subpanel" style="margin-top:6px;">
+                <div class="field-grid-2">
+                  <div class="field"><label for="cg-w">W (ft)</label><input id="cg-w" type="number" class="input input--mono" min="4" max="32" value="${gridConfig.widthFt}" /></div>
+                  <div class="field"><label for="cg-h">H (ft)</label><input id="cg-h" type="number" class="input input--mono" min="6" max="20" value="${gridConfig.heightFt}" /></div>
+                </div>
+                <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
+                  <button type="button" class="unit-btn ${gridConfig.gridMode !== 'custom' ? 'is-active' : ''}" data-grid-mode="auto">Auto Grid</button>
+                  <button type="button" class="unit-btn ${gridConfig.gridMode === 'custom' ? 'is-active' : ''}" data-grid-mode="custom">Custom R×C</button>
+                </div>
+                ${
+                  gridConfig.gridMode === 'custom'
+                    ? `
+                      <div class="field-grid-2">
+                        <div class="field"><label for="cg-rows">Rows</label><input id="cg-rows" type="number" class="input input--mono" min="2" max="40" value="${gridConfig.customGridRows}" /></div>
+                        <div class="field"><label for="cg-cols">Cols</label><input id="cg-cols" type="number" class="input input--mono" min="2" max="48" value="${gridConfig.customGridCols}" /></div>
+                      </div>
+                    `
+                    : ''
+                }
+                <button type="button" id="cg-apply-custom" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Apply Custom Wall</button>
+              </div>
+            `
+            : ''
+        }
       </div>
 
-      <!-- 2. MY LIBRARY -->
+      <!-- 2. LIBRARY & CONTROLS WITH INLINE + ACTIONS -->
       <div class="tree-group">
-        <div class="sidebar-group-label">My Library</div>
         ${
           showSearch
-            ? `<input id="lib-search-input" type="search" class="input" style="margin-bottom:6px;" placeholder="Search routes or games..." value="${librarySearch || ''}" aria-label="Search library" />`
+            ? `<input id="lib-search-input" type="search" class="input" style="margin-bottom:6px;" placeholder="Search routes, games, effects..." value="${librarySearch || ''}" aria-label="Search library" />`
             : ''
         }
 
-        <!-- Routes Bucket -->
+        <!-- Routes (+) -->
         <div class="tree-folder-row">
           <button type="button" class="tree-folder-btn" data-toggle-folder="routes">
             <span class="tree-chev">${expandedFolders.routes ? ICONS.chevronDown() : ICONS.chevronRight()}</span>
             <span class="tree-folder-title">Routes</span>
             <span class="tree-count mono">${routes.length}</span>
           </button>
+          <button type="button" class="tree-add-btn" id="btn-tree-add-route" title="New route" aria-label="New route">${ICONS.plus()}</button>
         </div>
         ${
           expandedFolders.routes
@@ -76,23 +118,27 @@ export function renderExplorer(container, state, actions, playback) {
             : ''
         }
 
-        <!-- Shapes & Alphabets Bucket -->
-        <button
-          type="button"
-          class="tree-item touch-item ${state.activeStudioSection === 'route_library' ? 'is-active' : ''}"
-          data-open-sec="route_library"
-        >
-          ${ICONS.library()}
-          <span class="tree-item__label">Shapes &amp; Alphabets</span>
-        </button>
+        <!-- Shapes & Alphabets (+) -->
+        <div class="tree-folder-row" style="margin-top:4px;">
+          <button
+            type="button"
+            class="tree-folder-btn ${state.activeStudioSection === 'route_library' ? 'is-active' : ''}"
+            data-open-sec="route_library"
+          >
+            ${ICONS.library()}
+            <span class="tree-folder-title">Shapes &amp; Alphabets</span>
+          </button>
+          <button type="button" class="tree-add-btn" id="btn-tree-add-shape" title="Create route from shape" aria-label="Create route from shape">${ICONS.plus()}</button>
+        </div>
 
-        <!-- Games Bucket (Preloaded + My Games) -->
+        <!-- Games (+) -->
         <div class="tree-folder-row" style="margin-top:4px;">
           <button type="button" class="tree-folder-btn" data-toggle-folder="games">
             <span class="tree-chev">${expandedFolders.games ? ICONS.chevronDown() : ICONS.chevronRight()}</span>
             <span class="tree-folder-title">Games</span>
             <span class="tree-count mono">${games.length}</span>
           </button>
+          <button type="button" class="tree-add-btn" id="btn-tree-add-game" title="New game" aria-label="New game">${ICONS.plus()}</button>
         </div>
         ${
           expandedFolders.games
@@ -131,26 +177,21 @@ export function renderExplorer(container, state, actions, playback) {
                           `
                         )
                         .join('')
-                    : `<div class="tree-empty">Create or ask AI to save games</div>`
+                    : `<div class="tree-empty">Use + or AI Assistant to add games</div>`
                 }
               </div>
             `
             : ''
         }
-      </div>
 
-      <!-- 3. TOOLS -->
-      <div class="tree-group">
-        <div class="sidebar-group-label">Tools</div>
-
-        <!-- Animations (Collapsible) -->
-        <div class="tree-folder-row">
+        <!-- Animations / RGB Effects (+) -->
+        <div class="tree-folder-row" style="margin-top:4px;">
           <button type="button" class="tree-folder-btn" data-toggle-folder="animations">
             <span class="tree-chev">${expandedFolders.animations ? ICONS.chevronDown() : ICONS.chevronRight()}</span>
             <span class="tree-folder-title">Animations</span>
             <span class="tree-count mono">${animations.length}</span>
           </button>
-          <button type="button" class="tree-add-btn" id="btn-tree-add-anim" title="New animation">${ICONS.plus()}</button>
+          <button type="button" class="tree-add-btn" id="btn-tree-add-anim" title="New animation" aria-label="New animation">${ICONS.plus()}</button>
         </div>
         ${
           expandedFolders.animations
@@ -176,76 +217,18 @@ export function renderExplorer(container, state, actions, playback) {
             : ''
         }
 
-        <!-- Lighting Quick Access -->
-        <button
-          type="button"
-          class="tree-item touch-item ${state.activeStudioSection === 'lighting' ? 'is-active' : ''}"
-          data-open-sec="lighting"
-        >
-          ${ICONS.bulb()}
-          <span class="tree-item__label">Lighting</span>
-        </button>
-
-        <!-- Wall & LED Setup (Wiring & Pixels/Hold — Wall Size is Global in Header) -->
+        <!-- Wall Lighting / Freestyle (+) -->
         <div class="tree-folder-row" style="margin-top:4px;">
-          <button type="button" class="tree-folder-btn" data-toggle-folder="wallSetup">
-            <span class="tree-chev">${expandedFolders.wallSetup ? ICONS.chevronDown() : ICONS.chevronRight()}</span>
-            <span class="tree-folder-title">LED &amp; Wiring Setup</span>
-            <span class="tree-count mono">${gridConfig.ledsPerHold || 1} LED/h</span>
+          <button
+            type="button"
+            class="tree-folder-btn ${state.activeStudioSection === 'lighting' ? 'is-active' : ''}"
+            data-open-sec="lighting"
+          >
+            ${ICONS.bulb()}
+            <span class="tree-folder-title">Wall Lighting</span>
           </button>
+          <button type="button" class="tree-add-btn" id="btn-tree-add-light" title="Open Freestyle Lighting" aria-label="Open Freestyle Lighting">${ICONS.plus()}</button>
         </div>
-        ${
-          expandedFolders.wallSetup
-            ? `
-              <div class="grid-config-box">
-                ${
-                  isCustom
-                    ? `
-                      <div class="grid-subpanel">
-                        <div class="field-grid-2">
-                          <div class="field"><label for="cg-w">W (ft)</label><input id="cg-w" type="number" class="input input--mono" min="4" max="32" value="${gridConfig.widthFt}" /></div>
-                          <div class="field"><label for="cg-h">H (ft)</label><input id="cg-h" type="number" class="input input--mono" min="6" max="20" value="${gridConfig.heightFt}" /></div>
-                        </div>
-                        <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
-                          <button type="button" class="unit-btn ${gridConfig.gridMode === 'auto' ? 'is-active' : ''}" data-grid-mode="auto">Auto Grid</button>
-                          <button type="button" class="unit-btn ${gridConfig.gridMode === 'custom' ? 'is-active' : ''}" data-grid-mode="custom">Custom R×C</button>
-                        </div>
-                        ${
-                          gridConfig.gridMode === 'custom'
-                            ? `
-                              <div class="field-grid-2">
-                                <div class="field"><label for="cg-rows">Rows</label><input id="cg-rows" type="number" class="input input--mono" min="2" max="40" value="${gridConfig.customGridRows}" /></div>
-                                <div class="field"><label for="cg-cols">Cols</label><input id="cg-cols" type="number" class="input input--mono" min="2" max="48" value="${gridConfig.customGridCols}" /></div>
-                              </div>
-                            `
-                            : ''
-                        }
-                        <button type="button" id="cg-apply-custom" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Apply Custom Grid</button>
-                      </div>
-                    `
-                    : ''
-                }
-                <div class="field-grid-2">
-                  <div class="field">
-                    <label for="cg-wiring">Wiring Order</label>
-                    <select id="cg-wiring" class="select">
-                      <option value="series" ${gridConfig.wiringMode !== 'parallel' ? 'selected' : ''}>Series ↑↓</option>
-                      <option value="parallel" ${gridConfig.wiringMode === 'parallel' ? 'selected' : ''}>Parallel</option>
-                    </select>
-                  </div>
-                  <div class="field">
-                    <label for="cg-lph" title="Physical LED bulbs wired under each hold">LEDs per Hold</label>
-                    <select id="cg-lph" class="select" title="Physical LED bulbs wired under each hold">
-                      ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(gridConfig.ledsPerHold || 1) === n ? 'selected' : ''}>${n} LED${n > 1 ? 's' : ''}</option>`).join('')}
-                    </select>
-                  </div>
-                </div>
-                <div class="tree-empty" style="text-align:left;padding:2px 0;">LEDs/Hold = physical LED pixels per hold (Total LEDs = ${activeLayout.holds.length} × ${gridConfig.ledsPerHold || 1}).</div>
-                <button type="button" id="cg-sync-pp" class="btn btn--ghost btn--sm touch-btn" style="width:100%;justify-content:center;">Sync Purple-Print Wall</button>
-              </div>
-            `
-            : ''
-        }
       </div>
     </div>
 
@@ -309,24 +292,10 @@ export function renderExplorer(container, state, actions, playback) {
     </div>
   `;
 
-  // Create CTAs
-  container.querySelector('#cta-create-route')?.addEventListener('click', () => actions.createRoute({}));
-  container.querySelector('#cta-create-game')?.addEventListener('click', () => actions.createGame('lava'));
-  container.querySelector('#btn-tree-add-anim')?.addEventListener('click', () => actions.createAnimation({}));
-
-  // Search filter (preserve focus cleanly)
-  const searchEl = container.querySelector('#lib-search-input');
-  searchEl?.addEventListener('input', (e) => {
-    const pos = e.target.selectionStart;
-    actions.setLibrarySearch(e.target.value);
-    const nextInp = container.querySelector('#lib-search-input');
-    if (nextInp) {
-      nextInp.focus();
-      nextInp.setSelectionRange(pos, pos);
-    }
+  // Global Wall Size Selector (top of left sidebar)
+  container.querySelectorAll('[data-grid-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => actions.setGlobalGridConfig({ presetKey: btn.dataset.gridPreset }));
   });
-
-  // Wall & LED Setup
   container.querySelectorAll('[data-grid-mode]').forEach((btn) => {
     btn.addEventListener('click', () => actions.setGlobalGridConfig({ gridMode: btn.dataset.gridMode }));
   });
@@ -337,9 +306,30 @@ export function renderExplorer(container, state, actions, playback) {
     const customGridCols = Number(container.querySelector('#cg-cols')?.value || gridConfig.customGridCols);
     actions.setGlobalGridConfig({ presetKey: 'CUSTOM', widthFt, heightFt, customGridRows, customGridCols });
   });
-  container.querySelector('#cg-wiring')?.addEventListener('change', (e) => actions.updateLedConfig({ wiringMode: e.target.value }));
-  container.querySelector('#cg-lph')?.addEventListener('change', (e) => actions.updateLedConfig({ ledsPerHold: Number(e.target.value) }));
-  container.querySelector('#cg-sync-pp')?.addEventListener('click', () => actions.syncFromPurplePrint());
+
+  // Inline + Actions alongside section headers
+  container.querySelector('#btn-tree-add-route')?.addEventListener('click', () => actions.createRoute({}));
+  container.querySelector('#btn-tree-add-game')?.addEventListener('click', () => actions.createGame('lava'));
+  container.querySelector('#btn-tree-add-anim')?.addEventListener('click', () => actions.createAnimation({}));
+  container.querySelector('#btn-tree-add-light')?.addEventListener('click', () => actions.openSection('lighting'));
+  container.querySelector('#btn-tree-add-shape')?.addEventListener('click', () => {
+    const st = actions.getState();
+    const activePat = PATTERN_CATALOG.find((p) => p.id === st.activePatternId);
+    if (st.activeStudioSection === 'route_library' && activePat) actions.savePatternAsRoute(activePat);
+    else actions.openSection('route_library');
+  });
+
+  // Search filter
+  const searchEl = container.querySelector('#lib-search-input');
+  searchEl?.addEventListener('input', (e) => {
+    const pos = e.target.selectionStart;
+    actions.setLibrarySearch(e.target.value);
+    const nextInp = container.querySelector('#lib-search-input');
+    if (nextInp) {
+      nextInp.focus();
+      nextInp.setSelectionRange(pos, pos);
+    }
+  });
 
   // Library selection
   container.querySelectorAll('[data-open-sec]').forEach((btn) => {

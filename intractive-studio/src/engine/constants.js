@@ -35,58 +35,132 @@ export const PALETTE_16 = [
 
 export const DEFAULT_ANIMATIONS = [
   {
-    id: 'anim_rainbow',
-    name: 'Rainbow',
-    type: 'rainbow',
-    color: '#8b5cf6',
-    speed: 'normal',
-    durationSec: 30,
-    isPreloaded: true
-  },
-  {
     id: 'anim_wave',
     name: 'Color Wave',
     type: 'wave',
-    color: '#3b82f6',
+    color: '#8b5cf6',
+    secondaryColor: '#38bdf8',
+    direction: 'left_right',
     speed: 'normal',
+    rate: 60,
+    brightness: 90,
     durationSec: 30,
     isPreloaded: true
   },
   {
-    id: 'anim_pulse',
-    name: 'Pulse Glow',
-    type: 'pulse',
-    color: '#22c55e',
+    id: 'anim_cycle',
+    name: 'Color Cycle',
+    type: 'cycle',
+    color: '#8b5cf6',
+    secondaryColor: '#22c55e',
+    direction: 'left_right',
     speed: 'normal',
-    durationSec: 20,
+    rate: 55,
+    brightness: 90,
+    durationSec: 30,
+    isPreloaded: true
+  },
+  {
+    id: 'anim_ripple',
+    name: 'Center Ripple',
+    type: 'ripple',
+    color: '#38bdf8',
+    secondaryColor: '#ec4899',
+    direction: 'center_out',
+    speed: 'normal',
+    rate: 65,
+    brightness: 95,
+    durationSec: 30,
+    isPreloaded: true
+  },
+  {
+    id: 'anim_rain',
+    name: 'Falling Rain',
+    type: 'rain',
+    color: '#06b6d4',
+    secondaryColor: '#10b981',
+    direction: 'top_bottom',
+    speed: 'normal',
+    rate: 65,
+    brightness: 90,
+    durationSec: 30,
+    isPreloaded: true
+  },
+  {
+    id: 'anim_sparkle',
+    name: 'Starlight',
+    type: 'sparkle',
+    color: '#f59e0b',
+    secondaryColor: '#8b5cf6',
+    direction: 'left_right',
+    speed: 'normal',
+    rate: 55,
+    brightness: 90,
+    durationSec: 30,
+    isPreloaded: true
+  },
+  {
+    id: 'anim_breathing',
+    name: 'Breathing',
+    type: 'breathing',
+    color: '#22c55e',
+    secondaryColor: '#3b82f6',
+    direction: 'left_right',
+    speed: 'normal',
+    rate: 45,
+    brightness: 90,
+    durationSec: 25,
     isPreloaded: true
   },
   {
     id: 'anim_chase',
-    name: 'Chase',
+    name: 'Snake Chase',
     type: 'chase',
     color: '#eab308',
+    secondaryColor: '#ef4444',
+    direction: 'left_right',
     speed: 'fast',
+    rate: 78,
+    brightness: 95,
     durationSec: 20,
     isPreloaded: true
   },
   {
-    id: 'anim_blink',
-    name: 'Flash',
-    type: 'blink',
-    color: '#ef4444',
+    id: 'anim_crossfire',
+    name: 'Crossfire',
+    type: 'crossfire',
+    color: '#ec4899',
+    secondaryColor: '#06b6d4',
+    direction: 'left_right',
     speed: 'normal',
-    durationSec: 15,
+    rate: 68,
+    brightness: 92,
+    durationSec: 25,
     isPreloaded: true
   }
 ];
 
 export const ANIMATION_TYPES = [
-  { id: 'rainbow', label: 'Rainbow' },
-  { id: 'wave', label: 'Color Wave' },
-  { id: 'pulse', label: 'Pulse Glow' },
-  { id: 'chase', label: 'Chase' },
-  { id: 'blink', label: 'Flash' }
+  { id: 'static', label: 'Fixed Color', hasDirection: false, usesSecondary: false, rainbowOnly: false },
+  { id: 'cycle', label: 'Color Cycle', hasDirection: false, usesSecondary: false, rainbowOnly: true },
+  { id: 'breathing', label: 'Breathing', hasDirection: false, usesSecondary: true, rainbowOnly: false },
+  { id: 'wave', label: 'Color Wave', hasDirection: true, usesSecondary: true, rainbowOnly: false },
+  { id: 'ripple', label: 'Ripple', hasDirection: true, usesSecondary: true, rainbowOnly: false },
+  { id: 'rain', label: 'Falling Rain', hasDirection: true, usesSecondary: true, rainbowOnly: false },
+  { id: 'sparkle', label: 'Starlight', hasDirection: false, usesSecondary: true, rainbowOnly: false },
+  { id: 'chase', label: 'Snake Chase', hasDirection: true, usesSecondary: true, rainbowOnly: false },
+  { id: 'crossfire', label: 'Crossfire', hasDirection: false, usesSecondary: true, rainbowOnly: false },
+  { id: 'gradient', label: 'Dual Gradient', hasDirection: true, usesSecondary: true, rainbowOnly: false },
+  { id: 'rainbow', label: 'Rainbow Spectrum', hasDirection: true, usesSecondary: false, rainbowOnly: true },
+  { id: 'blink', label: 'Flash / Strobe', hasDirection: false, usesSecondary: false, rainbowOnly: false }
+];
+
+export const ANIMATION_DIRECTIONS = [
+  { id: 'left_right', label: 'Left → Right' },
+  { id: 'right_left', label: 'Right → Left' },
+  { id: 'bottom_top', label: 'Bottom ↑ Top' },
+  { id: 'top_bottom', label: 'Top ↓ Bottom' },
+  { id: 'center_out', label: 'Center Out' }
 ];
 
 export const DEFAULT_GAMES = [

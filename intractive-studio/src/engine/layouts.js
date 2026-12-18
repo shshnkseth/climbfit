@@ -20,11 +20,17 @@ export function buildLayoutFromPurplePrint(
   const pitchMm = spec.gridPitchXMm || 172.72;
   const channels = Math.max(1, Number(ledsPerHold) || 1);
 
+  const seriesChain = ledLayout.seriesChain || [];
+  const seriesIndexByCoord = new Map();
+  seriesChain.forEach((n) => {
+    seriesIndexByCoord.set(`${n.x.toFixed(1)}_${n.y.toFixed(1)}`, n.ledIndex);
+  });
+
   const ledIndexByCoord = new Map();
   const sourceNodes =
     wiringMode === 'parallel'
       ? (ledLayout.parallelBranches || []).flatMap((br) => br.nodes || [])
-      : ledLayout.seriesChain || [];
+      : seriesChain;
 
   sourceNodes.forEach((n) => {
     ledIndexByCoord.set(`${n.x.toFixed(1)}_${n.y.toFixed(1)}`, n.ledIndex);
@@ -35,27 +41,30 @@ export function buildLayoutFromPurplePrint(
     ...drillingGrid.holes.map((h) => ({ ...h, isKicker: false }))
   ];
 
-  // Sort deterministically row bottom->top, col left->right for clean Hold IDs
-  allHoles.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
-
-  const holds = allHoles.map((h, idx) => {
+  // Match Purple-Print serpentine Hold/LED order: 0 at bottom-left, moving up Col 1, then down Col 2, up Col 3...
+  const withSeriesOrder = allHoles.map((h, fallbackIdx) => {
     const coordKey = `${h.x.toFixed(1)}_${h.y.toFixed(1)}`;
-    const ledAddr = ledIndexByCoord.has(coordKey) ? ledIndexByCoord.get(coordKey) : idx;
-    return {
-      id: idx + 1,
-      row: h.row,
-      col: h.col,
-      x: h.x,
-      y: h.y,
-      isKicker: Boolean(h.isKicker),
-      physicalShape: 'circle',
-      color: DEFAULT_HOLD_COLOR,
-      brightness: 80,
-      ledAddress: ledAddr * channels,
-      ledChannels: channels,
-      enabled: true
-    };
+    const seriesIdx = seriesIndexByCoord.has(coordKey) ? seriesIndexByCoord.get(coordKey) : fallbackIdx;
+    const ledAddr = ledIndexByCoord.has(coordKey) ? ledIndexByCoord.get(coordKey) : seriesIdx;
+    return { h, coordKey, seriesIdx, ledAddr };
   });
+
+  withSeriesOrder.sort((a, b) => a.seriesIdx - b.seriesIdx);
+
+  const holds = withSeriesOrder.map(({ h, seriesIdx, ledAddr }, idx) => ({
+    id: seriesIdx ?? idx,
+    row: h.row,
+    col: h.col,
+    x: h.x,
+    y: h.y,
+    isKicker: Boolean(h.isKicker),
+    physicalShape: 'circle',
+    color: DEFAULT_HOLD_COLOR,
+    brightness: 80,
+    ledAddress: ledAddr * channels,
+    ledChannels: channels,
+    enabled: true
+  }));
 
   return {
     id,

@@ -17,20 +17,20 @@
   <pre id="log"></pre>
 
   <script type="module">
-    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=9';
-    import { StudioTransport } from './src/engine/transport.js?v=9';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=9';
+    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=10';
+    import { StudioTransport } from './src/engine/transport.js?v=10';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=10';
     import {
       validateAndComputeStats,
       generateArduinoCode,
       generateCHeaderCode,
       generateHoldCsv,
       generateProjectJson
-    } from './src/engine/exporters.js?v=9';
-    import { createStudioStore } from './src/state/store.js?v=9';
-    import { HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=9';
-    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=9';
-    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=9';
+    } from './src/engine/exporters.js?v=10';
+    import { createStudioStore } from './src/state/store.js?v=10';
+    import { HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=10';
+    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=10';
+    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=10';
 
     const lines = [];
     let total = 0;
@@ -49,7 +49,7 @@
     // 1. Role presets & 16-color palette
     assert('4 role presets & 16 preset colors', HOLD_ROLE_PRESETS.length === 4 && PALETTE_16.length === 16);
 
-    // 2. Global Grid S/M/L/Custom & Series LED order
+    // 2. Global Grid S/M/L/Custom & Serpentine Hold ID / LED Order (0 bottom-left -> up col 1 -> down col 2)
     const layouts = createDefaultWallLayouts();
     const customGrid = buildLayoutForGrid({
       presetKey: 'CUSTOM',
@@ -61,7 +61,24 @@
       wiringMode: 'series',
       ledsPerHold: 2
     });
-    assert('Global S/M/L + Custom grid & Series LED map', layouts.length === 3 && customGrid.totalLeds === 160);
+    const h0 = customGrid.holds[0];
+    const h1 = customGrid.holds[1];
+    const col1Top = customGrid.holds[customGrid.rows - 1];
+    const col2Top = customGrid.holds[customGrid.rows];
+    const serpentineOrderOk =
+      h0.id === 0 &&
+      h0.col === 1 &&
+      h0.row === 1 &&
+      h1.id === 1 &&
+      h1.col === 1 &&
+      h1.row === 2 &&
+      col1Top.col === 1 &&
+      col2Top.col === 2 &&
+      col2Top.y >= col1Top.y - 1;
+    assert(
+      'Global S/M/L + Custom grid & bottom-left serpentine Hold IDs (0 up col 1, down col 2)',
+      layouts.length === 3 && customGrid.totalLeds === 160 && serpentineOrderOk
+    );
 
     // 3. Store modes, dirty tracking, route creation & saving
     const transport = new StudioTransport();
@@ -143,6 +160,12 @@
     const memory = store.getState().games.find((g) => g.id === 'game_memory_trail');
     const snake = store.getState().games.find((g) => g.id === 'game_snake');
 
+    await playback.startAnimation(
+      { ...store.getState().activeAnimation, type: 'ripple', direction: 'center_out', brightness: 90, rate: 65, secondaryColor: '#ec4899' },
+      store.getState().activeLayout,
+      { loop: false }
+    );
+    const rippleOk = playback.getState().status === 'playing';
     await playback.startGame(lava, store.getState().activeLayout, { seed: 10, loop: false });
     const playingOk = playback.getState().status === 'playing';
     await playback.pause();
@@ -163,8 +186,8 @@
     const errorOk = playback.getState().status === 'error';
 
     assert(
-      'Unified 6-state Playback (idle -> playing -> paused -> completed -> stopped / error) on Lava, Memory Trail & Snake',
-      initialIdle && playingOk && pausedOk && resumedOk && completedOk && memoryOk && snakeOk && stoppedOk && errorOk
+      'Unified 6-state Playback + LIGHTSYNC Ripple/Effects on Lava, Memory Trail & Snake',
+      initialIdle && rippleOk && playingOk && pausedOk && resumedOk && completedOk && memoryOk && snakeOk && stoppedOk && errorOk
     );
 
     // 7. Hardware Validation & ESP/C/JSON/CSV Exports

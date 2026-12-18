@@ -5,7 +5,7 @@
  * StudioTransport -> Virtual ESP or Physical Hardware.
  */
 
-import { createProtocolCommand, hexToRgb } from './protocol.js?v=9';
+import { createProtocolCommand, hexToRgb } from './protocol.js?v=10';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -114,15 +114,16 @@ export class SharedPlaybackEngine {
     this.activeTarget = animation;
     this.currentLayout = layout;
     const spMap = { slow: 0.65, normal: 1, fast: 1.75 };
-    const animMult = typeof animation.speed === 'string' ? (spMap[animation.speed] || 1) : 1;
+    const rateFactor = Number(animation.rate) ? 0.5 + (Number(animation.rate) / 100) * 1.4 : null;
+    const animMult = rateFactor || (typeof animation.speed === 'string' ? (spMap[animation.speed] || 1) : 1);
     this.speedMultiplier = speedMultiplier * animMult;
     this.loop = loop ?? true;
     this.stepIndex = 0;
     this.elapsedMs = 0;
     this.maxDurationMs = animation.durationSec ? Number(animation.durationSec) * 1000 : 0;
     this.gameStatusLabel = animation.name || 'Animation';
-    const numSpeed = typeof animation.speed === 'number' ? animation.speed : 55;
-    this.stepIntervalMs = Math.max(70, Math.round((300 - numSpeed * 2.2) / this.speedMultiplier));
+    const numSpeed = typeof animation.rate === 'number' ? animation.rate : typeof animation.speed === 'number' ? animation.speed : 55;
+    this.stepIntervalMs = Math.max(60, Math.round((310 - numSpeed * 2.1) / this.speedMultiplier));
     this.totalSteps = 24;
     this.status = 'playing';
 
@@ -730,12 +731,13 @@ export class SharedPlaybackEngine {
     const holds = layout.holds.filter((h) => h.enabled);
     const targetSet = anim.targetHolds && anim.targetHolds.length ? new Set(anim.targetHolds) : null;
     const activeHolds = targetSet ? holds.filter((h) => targetSet.has(h.id)) : holds;
-    const palette = (
-      anim.colors && anim.colors.length ? anim.colors : [anim.color || '#8b5cf6', '#22c55e', '#3b82f6']
-    ).map(hexToRgb);
-    const baseBright = anim.brightness ?? 85;
+    const c1 = hexToRgb(anim.color || '#8b5cf6');
+    const c2 = hexToRgb(anim.secondaryColor || '#38bdf8');
+    const palette = anim.colors && anim.colors.length ? anim.colors.map(hexToRgb) : [c1, c2];
+    const baseBright = Math.max(10, Math.min(100, Number(anim.brightness ?? 85)));
     const t = totalSteps > 1 ? step / totalSteps : 0;
-    const rev = anim.direction === 'reverse';
+    const dir = anim.direction || 'left_right';
+    const rev = dir === 'reverse' || dir === 'right_left' || dir === 'top_bottom';
     const rand = mulberry32(this.seed + step * 31);
 
     const updates = [];
@@ -748,6 +750,17 @@ export class SharedPlaybackEngine {
     }
 
     const totalActive = Math.max(1, activeHolds.length);
+    const maxCols = Math.max(1, layout.columns - 1);
+    const maxRows = Math.max(1, layout.rows - 1);
+    const spatialAxis = (h) => {
+      const cf = (h.col - 1) / maxCols;
+      const rf = (h.row - 1) / maxRows;
+      if (dir === 'right_left') return 1 - cf;
+      if (dir === 'bottom_top') return rf;
+      if (dir === 'top_bottom') return 1 - rf;
+      if (dir === 'center_out') return Math.hypot(cf - 0.5, rf - 0.5) * 1.42;
+      return cf;
+    };
 
     if (anim.type === 'custom_sequence' && anim.steps && anim.steps.length) {
       const curStep = anim.steps[step % anim.steps.length];
@@ -774,35 +787,92 @@ export class SharedPlaybackEngine {
         case 'static':
           color = palette[0];
           break;
+        case 'cycle': {
+          color = hsvToRgb((t * 360) % 360, 0.92, 1);
+          break;
+        }
         case 'breathing': {
-          const factor = 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2));
+          const factor = 0.12 + 0.88 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2));
           brightness = Math.round(baseBright * factor);
-          color = palette[idx % palette.length];
+          color = lerpRgb(c1, c2, 0.5 - 0.5 * Math.cos(t * Math.PI));
           break;
         }
         case 'blink': {
           const on = step % 2 === 0;
-          color = on ? palette[0] : { r: 18, g: 18, b: 22 };
+          color = on ? c1 : { r: 18, g: 18, b: 22 };
           brightness = on ? baseBright : 0;
           break;
         }
         case 'pulse': {
           const pWave = Math.max(0, Math.sin(t * Math.PI));
           brightness = Math.round(20 + (baseBright - 20) * pWave);
-          color = palette[0];
+          color = c1;
           break;
         }
         case 'rainbow': {
-          const hue = ((pos * 360) / totalActive + t * 360) % 360;
-          color = hsvToRgb(hue, 0.9, 1);
+          const axis = spatialAxis(h);
+          const hue = (axis * 300 + t * 360) % 360;
+          color = hsvToRgb(hue, 0.92, 1);
           break;
         }
         case 'wave': {
-          const colPhase = (h.col / Math.max(1, layout.columns) + (rev ? -t : t)) % 1;
-          const absP = colPhase < 0 ? colPhase + 1 : colPhase;
-          const cIdx = Math.floor(absP * palette.length) % palette.length;
-          const nIdx = (cIdx + 1) % palette.length;
-          color = lerpRgb(palette[cIdx], palette[nIdx], (absP * palette.length) % 1);
+          const phase = (spatialAxis(h) - t) % 1;
+          const absP = phase < 0 ? phase + 1 : phase;
+          const mix = 0.5 - 0.5 * Math.cos(absP * Math.PI * 2);
+          color = lerpRgb(c1, c2, mix);
+          break;
+        }
+        case 'ripple': {
+          const dist = Math.hypot((h.col - 1) / maxCols - 0.5, (h.row - 1) / maxRows - 0.5) * 1.42;
+          const ring = Math.abs(((dist - t) % 1 + 1) % 1);
+          const band = ring < 0.22 ? 1 - ring / 0.22 : 0;
+          color = lerpRgb(c2, c1, band);
+          brightness = band > 0 ? baseBright : Math.round(baseBright * 0.22);
+          break;
+        }
+        case 'rain': {
+          const dropY = ((h.col * 7 + step * 2) % Math.max(4, layout.rows + 3));
+          const curRow = rev ? h.row : layout.rows + 1 - h.row;
+          const d = Math.abs(curRow - dropY);
+          if (d <= 2) {
+            color = d === 0 ? c1 : c2;
+            brightness = d === 0 ? baseBright : Math.round(baseBright * (d === 1 ? 0.65 : 0.3));
+          } else {
+            color = { r: 22, g: 22, b: 26 };
+            brightness = 0;
+          }
+          break;
+        }
+        case 'sparkle': {
+          const n = ((h.id * 2654435761 + step * 11) >>> 0) % 11;
+          if (n === 0) {
+            color = c1;
+            brightness = baseBright;
+          } else if (n === 1) {
+            color = c2;
+            brightness = Math.round(baseBright * 0.8);
+          } else {
+            color = c2;
+            brightness = Math.round(baseBright * 0.14);
+          }
+          break;
+        }
+        case 'crossfire': {
+          const waveA = (h.col + step) % Math.max(3, Math.floor(layout.columns / 2)) === 0;
+          const waveB = (h.row + step) % Math.max(3, Math.floor(layout.rows / 2)) === 0;
+          if (waveA && waveB) {
+            color = { r: 255, g: 255, b: 255 };
+            brightness = baseBright;
+          } else if (waveA) {
+            color = c1;
+            brightness = baseBright;
+          } else if (waveB) {
+            color = c2;
+            brightness = Math.round(baseBright * 0.85);
+          } else {
+            color = { r: 22, g: 22, b: 26 };
+            brightness = 8;
+          }
           break;
         }
         case 'chase': {
@@ -810,7 +880,7 @@ export class SharedPlaybackEngine {
           const dist = (pos - head + totalActive) % totalActive;
           const tailLen = Math.max(3, Math.round(totalActive * 0.12));
           if (dist < tailLen) {
-            color = palette[dist % palette.length];
+            color = lerpRgb(c1, c2, dist / tailLen);
             brightness = Math.round(baseBright * (1 - dist / tailLen));
           } else {
             color = { r: 22, g: 22, b: 26 };
@@ -821,7 +891,7 @@ export class SharedPlaybackEngine {
         case 'sequential': {
           const litCount = (step % totalActive) + 1;
           const lit = pos < litCount;
-          color = lit ? palette[pos % palette.length] : { r: 22, g: 22, b: 26 };
+          color = lit ? lerpRgb(c1, c2, pos / totalActive) : { r: 22, g: 22, b: 26 };
           brightness = lit ? baseBright : 0;
           break;
         }
@@ -832,20 +902,15 @@ export class SharedPlaybackEngine {
           break;
         }
         case 'transition': {
-          const c1 = palette[0];
-          const c2 = palette[1] || { r: 34, g: 197, b: 94 };
           color = lerpRgb(c1, c2, 0.5 - 0.5 * Math.cos(t * Math.PI * 2));
           break;
         }
         case 'gradient': {
-          const rowFrac = (h.row - 1) / Math.max(1, layout.rows - 1);
-          const c1 = palette[0];
-          const c2 = palette[1] || { r: 59, g: 130, b: 246 };
-          color = lerpRgb(c1, c2, rowFrac);
+          color = lerpRgb(c1, c2, spatialAxis(h));
           break;
         }
         default:
-          color = palette[0];
+          color = c1;
       }
 
       updates.push({ led_address: h.ledAddress, hold_id: h.id, color, brightness });

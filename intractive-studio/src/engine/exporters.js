@@ -4,8 +4,8 @@
  * mapped strictly to the active S/M/L/Custom grid and Series/Parallel LED order.
  */
 
-import { CONTROLLER_PROFILES, LED_CHIPSETS, PROTOCOL_VERSION } from './constants.js?v=9';
-import { hexToRgb } from './protocol.js?v=9';
+import { CONTROLLER_PROFILES, LED_CHIPSETS, PROTOCOL_VERSION } from './constants.js?v=10';
+import { hexToRgb } from './protocol.js?v=10';
 
 export function validateAndComputeStats(layout, hardware) {
   const holds = layout?.holds || [];
@@ -94,7 +94,7 @@ export function generateArduinoCode(state, validationReport) {
 
 CRGB leds[NUM_LEDS];
 
-// Base LED index for each Hold ID (index 0 = Hold #1)
+// Base LED index for each Hold ID (0 = bottom-left, moving up col 1, then down col 2...)
 const uint16_t HOLD_TO_LED[HOLD_COUNT] = {
   ${holdToLed}
 };
@@ -111,8 +111,8 @@ const uint16_t FOOT_HOLDS[${Math.max(1, footIds.length)}] = {${footIds.length ? 
 const uint16_t FINISH_HOLDS[${Math.max(1, finishIds.length)}] = {${finishIds.length ? finishIds.join(', ') : '0'}};
 
 void setHoldColor(uint16_t holdId, CRGB color) {
-  if (holdId < 1 || holdId > HOLD_COUNT) return;
-  uint16_t baseLed = HOLD_TO_LED[holdId - 1];
+  if (holdId >= HOLD_COUNT) return;
+  uint16_t baseLed = HOLD_TO_LED[holdId];
   for (uint8_t k = 0; k < LEDS_PER_HOLD; k++) {
     if (baseLed + k < NUM_LEDS) leds[baseLed + k] = color;
   }

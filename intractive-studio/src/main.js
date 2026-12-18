@@ -1,14 +1,22 @@
 /**
- * Intractive Studio — Entrypoint with Unified Top Playback State Machine, Toast & 3-Panel Sync.
+ * Intractive Studio — Entrypoint with Export Dropdown, Theme Toggle, Toast & 3-Panel Sync.
+ * Playback controls live inside the right inspector controls; global wall selector lives at top of left sidebar.
  */
 
-import { StudioTransport } from './engine/transport.js?v=9';
-import { SharedPlaybackEngine } from './engine/playback.js?v=9';
-import { createStudioStore } from './state/store.js?v=9';
-import { renderExplorer } from './ui/explorer.js?v=9';
-import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=9';
-import { renderInspector } from './ui/inspector.js?v=9';
-import { ICONS } from './ui/icons.js?v=9';
+import { StudioTransport } from './engine/transport.js?v=10';
+import { SharedPlaybackEngine } from './engine/playback.js?v=10';
+import {
+  downloadTextFile,
+  generateArduinoCode,
+  generateCHeaderCode,
+  generateHoldCsv,
+  generateProjectJson,
+  validateAndComputeStats
+} from './engine/exporters.js?v=10';
+import { createStudioStore } from './state/store.js?v=10';
+import { renderExplorer } from './ui/explorer.js?v=10';
+import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=10';
+import { renderInspector, updateInspectorPlaybackBar } from './ui/inspector.js?v=10';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);
@@ -19,153 +27,35 @@ const gridEl = document.getElementById('studio-grid');
 const explorerEl = document.getElementById('explorer-sidebar');
 const canvasWrapEl = document.getElementById('center-canvas-wrap');
 const inspectorEl = document.getElementById('inspector-sidebar');
-const hdrWallSizeEl = document.getElementById('hdr-wall-size');
-const topPlaybackEl = document.getElementById('top-playback-bar');
 const toastEl = document.getElementById('studio-toast');
 const footerLeftEl = document.getElementById('footer-left-status');
 const footerRightEl = document.getElementById('footer-right-status');
 const themeBtnEl = document.getElementById('hdr-btn-theme');
+const exportWrapEl = document.getElementById('hdr-export-wrap');
+const exportBtnEl = document.getElementById('hdr-btn-export');
+const exportMenuEl = document.getElementById('hdr-export-menu');
 
-async function startContextualPlayback(state) {
+export async function startContextualPlayback(state) {
   const sec = state.activeStudioSection;
   if (sec === 'animations' && state.activeAnimation) {
     await playback.startAnimation(state.activeAnimation, state.activeLayout);
   } else if (sec === 'games' || state.viewMode === 'simulate') {
     await playback.startGame(state.activeGame, state.activeLayout);
+  } else if (sec === 'route_library' && state.activePatternId && state.patternHoldIds?.length) {
+    await playback.previewRoute(
+      {
+        id: state.activePatternId,
+        selectedHoldIds: state.patternHoldIds,
+        startHoldIds: [],
+        footHoldIds: [],
+        finishHoldIds: [],
+        color: state.patternColor || '#3b82f6'
+      },
+      state.activeLayout
+    );
   } else if (state.activeRoute) {
     await playback.previewRoute(state.activeRoute, state.activeLayout);
   }
-}
-
-function renderTopPlaybackBar(state) {
-  if (!topPlaybackEl) return;
-  const pSt = playback.getState();
-  const s = pSt.status;
-
-  let html = '';
-  if (s === 'playing') {
-    html = `
-      <button type="button" id="top-pb-pause" class="btn btn--primary btn--sm" title="Pause">${ICONS.pause()} <span>Pause</span></button>
-      <button type="button" id="top-pb-stop" class="btn btn--header btn--sm" title="Stop">${ICONS.stop()} <span>Stop</span></button>
-    `;
-  } else if (s === 'paused') {
-    html = `
-      <button type="button" id="top-pb-resume" class="btn btn--primary btn--sm" title="Resume">${ICONS.play()} <span>Resume</span></button>
-      <button type="button" id="top-pb-restart" class="btn btn--header btn--sm" title="Restart">${ICONS.restart()} <span>Restart</span></button>
-      <button type="button" id="top-pb-stop" class="btn btn--header btn--sm" title="Stop">${ICONS.stop()}</button>
-    `;
-  } else if (s === 'completed') {
-    html = `
-      <button type="button" id="top-pb-restart" class="btn btn--primary btn--sm" title="Play again">${ICONS.restart()} <span>Play Again</span></button>
-      <button type="button" id="top-pb-stop" class="btn btn--header btn--sm" title="Reset">${ICONS.stop()}</button>
-    `;
-  } else if (s === 'error') {
-    html = `
-      <button type="button" id="top-pb-restart" class="btn btn--primary btn--sm" title="${pSt.errorMessage || 'Retry'}">Retry</button>
-    `;
-  } else {
-    html = `
-      <button type="button" id="top-pb-play" class="btn btn--primary btn--sm" title="Play active route, animation, or game">${ICONS.play()} <span>Play</span></button>
-    `;
-  }
-
-  topPlaybackEl.innerHTML = html;
-
-  topPlaybackEl.querySelector('#top-pb-play')?.addEventListener('click', () => startContextualPlayback(actions.getState()));
-  topPlaybackEl.querySelector('#top-pb-pause')?.addEventListener('click', () => playback.pause());
-  topPlaybackEl.querySelector('#top-pb-resume')?.addEventListener('click', () => playback.resume());
-  topPlaybackEl.querySelector('#top-pb-restart')?.addEventListener('click', () => {
-    if (playback.getState().activeTarget) playback.restart();
-    else startContextualPlayback(actions.getState());
-  });
-  topPlaybackEl.querySelector('#top-pb-stop')?.addEventListener('click', () => playback.stop(false));
-}
-
-function renderGlobalWallSelector(state) {
-  if (!hdrWallSizeEl) return;
-  const gc = state.gridConfig || {};
-  const activeKey = gc.presetKey || 'M';
-  const layout = state.activeLayout;
-  const showCustomPop = Boolean(state.customWallPopoverOpen);
-
-  hdrWallSizeEl.innerHTML = `
-    <span class="hdr-wall-label">Wall</span>
-    <div class="env-switch" role="group" aria-label="Wall size preset">
-      ${['S', 'M', 'L', 'CUSTOM']
-        .map(
-          (key) => `
-            <button
-              type="button"
-              class="env-btn ${activeKey === key ? 'is-active' : ''}"
-              data-global-wall="${key}"
-              title="${key === 'CUSTOM' ? 'Custom wall dimensions & grid' : `Switch to ${key} wall`}"
-            >${key === 'CUSTOM' ? 'Custom' : key}</button>
-          `
-        )
-        .join('')}
-    </div>
-    <span class="hdr-wall-dims mono" title="Active wall grid">${layout.rows}×${layout.columns}</span>
-    ${
-      showCustomPop
-        ? `
-          <div class="wall-custom-popover" role="dialog" aria-label="Custom wall dimensions">
-            <div class="field-grid-2">
-              <div class="field"><label for="hdr-cg-w">W (ft)</label><input id="hdr-cg-w" type="number" class="input input--mono" min="4" max="32" value="${gc.widthFt || 12}" /></div>
-              <div class="field"><label for="hdr-cg-h">H (ft)</label><input id="hdr-cg-h" type="number" class="input input--mono" min="6" max="20" value="${gc.heightFt || 12}" /></div>
-            </div>
-            <div class="unit-switch" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
-              <button type="button" class="unit-btn ${gc.gridMode !== 'custom' ? 'is-active' : ''}" data-hdr-grid-mode="auto">Auto Grid</button>
-              <button type="button" class="unit-btn ${gc.gridMode === 'custom' ? 'is-active' : ''}" data-hdr-grid-mode="custom">Custom R×C</button>
-            </div>
-            ${
-              gc.gridMode === 'custom'
-                ? `
-                  <div class="field-grid-2">
-                    <div class="field"><label for="hdr-cg-rows">Rows</label><input id="hdr-cg-rows" type="number" class="input input--mono" min="2" max="40" value="${gc.customGridRows || 19}" /></div>
-                    <div class="field"><label for="hdr-cg-cols">Cols</label><input id="hdr-cg-cols" type="number" class="input input--mono" min="2" max="48" value="${gc.customGridCols || 20}" /></div>
-                  </div>
-                `
-                : ''
-            }
-            <div class="field-grid-2">
-              <button type="button" id="hdr-cg-apply" class="btn btn--primary btn--sm touch-btn" style="justify-content:center;">Apply</button>
-              <button type="button" id="hdr-cg-close" class="btn btn--ghost btn--sm touch-btn" style="justify-content:center;">Close</button>
-            </div>
-          </div>
-        `
-        : ''
-    }
-  `;
-
-  hdrWallSizeEl.querySelectorAll('[data-global-wall]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const presetKey = btn.dataset.globalWall;
-      if (presetKey === 'CUSTOM') {
-        actions.setGlobalGridConfig({ presetKey: 'CUSTOM' });
-        actions.setCustomWallPopover(true);
-      } else {
-        actions.setCustomWallPopover(false);
-        actions.setGlobalGridConfig({ presetKey });
-      }
-    });
-  });
-
-  hdrWallSizeEl.querySelectorAll('[data-hdr-grid-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => actions.setGlobalGridConfig({ gridMode: btn.dataset.hdrGridMode }));
-  });
-
-  hdrWallSizeEl.querySelector('#hdr-cg-apply')?.addEventListener('click', () => {
-    const widthFt = Number(hdrWallSizeEl.querySelector('#hdr-cg-w')?.value || gc.widthFt);
-    const heightFt = Number(hdrWallSizeEl.querySelector('#hdr-cg-h')?.value || gc.heightFt);
-    const customGridRows = Number(hdrWallSizeEl.querySelector('#hdr-cg-rows')?.value || gc.customGridRows);
-    const customGridCols = Number(hdrWallSizeEl.querySelector('#hdr-cg-cols')?.value || gc.customGridCols);
-    actions.setGlobalGridConfig({ presetKey: 'CUSTOM', widthFt, heightFt, customGridRows, customGridCols });
-    actions.setCustomWallPopover(false);
-  });
-
-  hdrWallSizeEl.querySelector('#hdr-cg-close')?.addEventListener('click', () => {
-    actions.setCustomWallPopover(false);
-  });
 }
 
 function updateHeaderAndStatus(state) {
@@ -178,8 +68,10 @@ function updateHeaderAndStatus(state) {
     titleInputEl.style.width = `${Math.max(10, Math.min(28, (titleInputEl.value || state.docTitle).length + 2))}ch`;
   }
 
-  renderGlobalWallSelector(state);
-  renderTopPlaybackBar(state);
+  if (exportMenuEl && exportBtnEl) {
+    exportMenuEl.hidden = !state.exportDropdownOpen;
+    exportBtnEl.setAttribute('aria-expanded', state.exportDropdownOpen ? 'true' : 'false');
+  }
 
   if (toastEl) {
     if (state.toast?.text) {
@@ -216,7 +108,7 @@ function fullRender() {
 
   renderExplorer(explorerEl, state, actions, playback);
   renderCanvasWorkspace(canvasWrapEl, state, actions, transport, playback);
-  renderInspector(inspectorEl, state, actions, transport, playback);
+  renderInspector(inspectorEl, state, actions, transport, playback, startContextualPlayback);
 
   const newExp = explorerEl.querySelector('.explorer-scroll');
   if (newExp && expScroll) newExp.scrollTop = expScroll;
@@ -243,7 +135,9 @@ transport.subscribe(() => {
 });
 
 playback.subscribe(() => {
-  updateHeaderAndStatus(actions.getState());
+  const st = actions.getState();
+  updateHeaderAndStatus(st);
+  updateInspectorPlaybackBar(inspectorEl, st, actions, playback, startContextualPlayback);
 });
 
 actions.subscribe(() => fullRender());
@@ -265,14 +159,59 @@ if (titleInputEl) {
 
 document.getElementById('btn-toggle-left')?.addEventListener('click', () => actions.toggleLeftSidebar());
 document.getElementById('hdr-btn-theme')?.addEventListener('click', () => actions.toggleTheme());
-document.getElementById('hdr-btn-export')?.addEventListener('click', () => actions.openSection('export'));
+
+// Header Export Dropdown
+exportBtnEl?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  actions.setExportDropdownOpen(null);
+});
+
+document.addEventListener('click', (e) => {
+  if (actions.getState().exportDropdownOpen && exportWrapEl && !exportWrapEl.contains(e.target)) {
+    actions.setExportDropdownOpen(false);
+  }
+});
+
+exportMenuEl?.querySelectorAll('[data-hdr-exp]').forEach((item) => {
+  item.addEventListener('click', async () => {
+    const mode = item.dataset.hdrExp;
+    actions.setExportDropdownOpen(false);
+    const state = actions.getState();
+    const report = validateAndComputeStats(state.activeLayout, state.hardware);
+    const slug = state.docTitle || 'intractive-studio';
+
+    if (mode === 'ino') {
+      downloadTextFile(generateArduinoCode(state, report), `${slug}.ino`, 'text/plain;charset=utf-8');
+      actions.notifyToast(`Downloaded ${slug}.ino`, 'success');
+    } else if (mode === 'h') {
+      downloadTextFile(generateCHeaderCode(state, report), 'led_map.h', 'text/plain;charset=utf-8');
+      actions.notifyToast('Downloaded led_map.h', 'success');
+    } else if (mode === 'json') {
+      downloadTextFile(generateProjectJson(state, report), `${slug}.json`, 'application/json');
+      actions.notifyToast(`Downloaded ${slug}.json`, 'success');
+    } else if (mode === 'csv') {
+      downloadTextFile(generateHoldCsv(state.activeLayout), `${slug}-led-map.csv`, 'text/csv;charset=utf-8');
+      actions.notifyToast('Downloaded LED Map CSV', 'success');
+    } else if (mode === 'copy') {
+      try {
+        await navigator.clipboard.writeText(generateArduinoCode(state, report));
+        actions.notifyToast('Copied Arduino code', 'success');
+      } catch {
+        actions.notifyToast('Clipboard unavailable', 'error');
+      }
+    } else if (mode === 'hardware') {
+      actions.openSection('hardware');
+    }
+  });
+});
 
 document.addEventListener('keydown', (e) => {
   const tag = (document.activeElement?.tagName || '').toLowerCase();
   const inField = tag === 'input' || tag === 'textarea' || tag === 'select';
 
   if (e.key === 'Escape') {
-    actions.clearSelection();
+    if (actions.getState().exportDropdownOpen) actions.setExportDropdownOpen(false);
+    else actions.clearSelection();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inField) {

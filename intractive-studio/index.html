@@ -12,7 +12,7 @@
     href="https://fonts.googleapis.com/css2?family=Geist+Pixel&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body>
   <div id="studio-app" class="app-shell">
@@ -44,13 +44,23 @@
         />
       </div>
 
-      <!-- Global Wall Size Selector -->
-      <div id="hdr-wall-size" class="hdr-wall-size" aria-label="Global wall size selector"></div>
-
-      <!-- Unified Playback + Export & Theme -->
+      <!-- Global Actions: Export Dropdown + Light/Dark Theme -->
       <div class="top-bar__right">
-        <div id="top-playback-bar" class="transport-bar" aria-label="Playback controls"></div>
-        <button id="hdr-btn-export" type="button" class="btn btn--header btn--sm" title="Export code & files">Export</button>
+        <div id="hdr-export-wrap" class="export-dropdown">
+          <button id="hdr-btn-export" type="button" class="btn btn--header btn--sm" aria-haspopup="true" aria-expanded="false" title="Export code & hardware setup">
+            <span>Export</span>
+            <span class="caret-sm" aria-hidden="true">▾</span>
+          </button>
+          <div id="hdr-export-menu" class="export-dropdown__menu" role="menu" hidden>
+            <button type="button" class="export-dropdown__item" data-hdr-exp="ino" role="menuitem">ESP32 / Arduino (.ino)</button>
+            <button type="button" class="export-dropdown__item" data-hdr-exp="h" role="menuitem">C Header (.h)</button>
+            <button type="button" class="export-dropdown__item" data-hdr-exp="json" role="menuitem">Project JSON (.json)</button>
+            <button type="button" class="export-dropdown__item" data-hdr-exp="csv" role="menuitem">LED Address Map (.csv)</button>
+            <button type="button" class="export-dropdown__item" data-hdr-exp="copy" role="menuitem">Copy Arduino Code</button>
+            <div class="export-dropdown__sep"></div>
+            <button type="button" class="export-dropdown__item" data-hdr-exp="hardware" role="menuitem">Hardware &amp; Wiring Setup…</button>
+          </div>
+        </div>
         <button id="hdr-btn-theme" type="button" class="btn btn--header btn--sm" title="Switch dark / light theme">Light</button>
       </div>
     </header>
@@ -76,6 +86,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=9"></script>
+  <script type="module" src="./src/main.js?v=10"></script>
 </body>
 </html>
