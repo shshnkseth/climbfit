@@ -1,6 +1,6 @@
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=17';
-import { formatDims2D, formatLength } from '../engine/units.js?v=17';
-import { ICONS } from './icons.js?v=17';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=18';
+import { formatDims2D, formatLength } from '../engine/units.js?v=18';
+import { ICONS } from './icons.js?v=18';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -275,12 +275,12 @@ function svgEl(tag, attrs = {}, text = null) {
 export async function exportMaterialsSummaryPng(blueprint, unit = 'mm', theme = 'light', docTitle = 'purple-print') {
   const { spec, bom, drillingGrid, frame } = blueprint;
   const isDark = theme === 'dark';
-  const bg = isDark ? '#14141e' : '#ffffff';
-  const cardBg = isDark ? '#1d1d2b' : '#f5f5f8';
-  const border = isDark ? '#2e2f42' : '#dfe1ea';
-  const textPrimary = isDark ? '#eeeef5' : '#12131a';
-  const textSecondary = isDark ? '#b6b8cc' : '#4d5164';
-  const accent = isDark ? '#a370ff' : '#6c2bd9';
+  const bg = isDark ? '#141416' : '#ffffff';
+  const cardBg = isDark ? '#1c1c1f' : '#f4f4f5';
+  const border = isDark ? '#2a2a2f' : '#e4e4e7';
+  const textPrimary = isDark ? '#f4f4f5' : '#09090b';
+  const textSecondary = isDark ? '#a1a1aa' : '#52525b';
+  const accent = isDark ? '#a78bfa' : '#6d28d9';
   const monoFont = 'Consolas, "IBM Plex Mono", monospace';
   const sansFont = '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
 

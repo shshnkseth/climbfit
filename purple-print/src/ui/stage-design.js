@@ -2,13 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=17';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=17';
-import { buildAllViews } from '../drawings/views.js?v=17';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=17';
-import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=17';
-import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=17';
-import { ICONS } from './icons.js?v=17';
+} from '../engine/constants.js?v=18';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=18';
+import { buildAllViews } from '../drawings/views.js?v=18';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=18';
+import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=18';
+import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=18';
+import { ICONS } from './icons.js?v=18';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },

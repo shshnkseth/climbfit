@@ -55,32 +55,32 @@ function mapThemeColor(color, isDark) {
   const lower = color.toLowerCase();
   if (!isDark) {
     const lightMap = {
-      '#0f62fe': '#6c2bd9',
-      '#0043ce': '#5820b8',
-      '#002d9c': '#4a1b9c',
-      '#edf5ff': '#f3eefe',
-      '#d0e2ff': '#dfd2fc',
-      '#a6c8ff': '#cbb6f8'
+      '#0f62fe': '#6d28d9',
+      '#0043ce': '#5b21b6',
+      '#002d9c': '#4c1d95',
+      '#edf5ff': '#f5f3ff',
+      '#d0e2ff': '#e9d5ff',
+      '#a6c8ff': '#d8b4fe'
     };
     return lightMap[lower] || color;
   }
   const darkMap = {
-    '#ffffff': '#171722',
-    '#f9f9fb': '#1c1c29',
-    '#f4f4f4': '#1f1f2e',
-    '#ededf0': '#252536',
-    '#e0e0e0': '#2e2f42',
-    '#d6d6d6': '#36374d',
-    '#c6c6c6': '#4c4d66',
-    '#8d8d8d': '#888aa3',
-    '#525252': '#b6b8cc',
-    '#161616': '#eeeef5',
-    '#0f62fe': '#a370ff',
-    '#0043ce': '#9d5cff',
-    '#002d9c': '#c2a3ff',
-    '#edf5ff': '#221936',
-    '#d0e2ff': '#312352',
-    '#a6c8ff': '#43306e',
+    '#ffffff': '#141416',
+    '#f9f9fb': '#18181b',
+    '#f4f4f4': '#1c1c1f',
+    '#ededf0': '#222226',
+    '#e0e0e0': '#2a2a2f',
+    '#d6d6d6': '#323238',
+    '#c6c6c6': '#44444c',
+    '#8d8d8d': '#71717a',
+    '#525252': '#a1a1aa',
+    '#161616': '#f4f4f5',
+    '#0f62fe': '#9353f5',
+    '#0043ce': '#9353f5',
+    '#002d9c': '#c4b5fd',
+    '#edf5ff': '#1f172b',
+    '#d0e2ff': '#2c2040',
+    '#a6c8ff': '#3b2b57',
     '#fff8e1': '#362f1d',
     '#fff1f1': '#3b1c20',
     '#defbe6': '#183824',
@@ -113,7 +113,7 @@ export function renderSceneToSvg(svgElement, scene, blueprintMeta = {}) {
     el('path', {
       d: 'M 28 0 L 0 0 0 28',
       fill: 'none',
-      stroke: isDark ? '#2d2d30' : '#ededf0',
+      stroke: isDark ? '#222226' : '#ececef',
       'stroke-width': '0.8'
     })
   );
@@ -127,7 +127,7 @@ export function renderSceneToSvg(svgElement, scene, blueprintMeta = {}) {
       y: 0,
       width: BASE_SVG_W,
       height: BASE_SVG_H,
-      fill: isDark ? '#14141e' : '#ffffff'
+      fill: isDark ? '#141416' : '#ffffff'
     })
   );
   svgElement.appendChild(
@@ -316,10 +316,9 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
 
   const monoFont = 'Consolas, "IBM Plex Mono", monospace';
   const sansFont = '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
-  const cPrimary = isDark ? '#eeeef5' : '#12131a';
-  const cSecondary = isDark ? '#b6b8cc' : '#4d5164';
-  const cAccent = isDark ? '#a370ff' : '#6c2bd9';
-  const cCyan = isDark ? '#22b8cf' : '#0072b2';
+  const cPrimary = isDark ? '#f4f4f5' : '#09090b';
+  const cSecondary = isDark ? '#a1a1aa' : '#52525b';
+  const cAccent = isDark ? '#a78bfa' : '#6d28d9';
 
   svg.appendChild(
     el(
@@ -362,7 +361,7 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
   svg.appendChild(
     el(
       'text',
-      { x: dividers[1] + 12, y: barY + 31, fill: cCyan, 'font-size': 10, 'font-weight': 600, 'font-family': monoFont },
+      { x: dividers[1] + 12, y: barY + 31, fill: cAccent, 'font-size': 10, 'font-weight': 600, 'font-family': monoFont },
       `~1:${invScale} | UNITS: ${meta.unit || 'mm'}`
     )
   );

@@ -1,5 +1,5 @@
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=17';
-import { roundTo } from './calculator.js?v=17';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=18';
+import { roundTo } from './calculator.js?v=18';
 
 /**
  * Automated validation for dimensions, drilling coordinates, panel boundaries, and material totals.

@@ -1,11 +1,11 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=17';
-import { calculateBlueprint } from './engine/calculator.js?v=17';
-import { parseShareSearch, buildShareUrl } from './engine/share.js?v=17';
-import { validateBlueprint } from './engine/validator.js?v=17';
-import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=17';
-import { ICONS } from './ui/icons.js?v=17';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=17';
-import { renderDesignStage } from './ui/stage-design.js?v=17';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=18';
+import { calculateBlueprint } from './engine/calculator.js?v=18';
+import { parseShareSearch, buildShareUrl } from './engine/share.js?v=18';
+import { validateBlueprint } from './engine/validator.js?v=18';
+import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=18';
+import { ICONS } from './ui/icons.js?v=18';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=18';
+import { renderDesignStage } from './ui/stage-design.js?v=18';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
