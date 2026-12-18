@@ -68,6 +68,7 @@ function mapThemeColor(color, isDark) {
     '#002d9c': '#a6c8ff',
     '#edf5ff': '#1d2d4a',
     '#d0e2ff': '#2b4778',
+    '#a6c8ff': '#32548f',
     '#fff8e1': '#362f1d',
     '#fff1f1': '#3b1c20',
     '#defbe6': '#183824',

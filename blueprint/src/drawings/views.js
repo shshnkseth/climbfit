@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=11';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=11';
-import { roundTo } from '../engine/calculator.js?v=11';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=11';
+import { DrawingScene } from './primitives.js?v=12';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=12';
+import { roundTo } from '../engine/calculator.js?v=12';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=12';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
@@ -730,21 +730,6 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
       stroke: '#161616',
       width: 1.6
     });
-    for (const kh of drillingGrid.kickerHoles || []) {
-      scene.circle(kh.x, kh.y, 18, {
-        fill: '#0f62fe',
-        stroke: '#002d9c',
-        width: 0.9
-      });
-    }
-    scene.text(widthMm + 80, -spec.kickerHeightMm / 2, `KICKER (${drillingGrid.kickerRows}R, ${drillingGrid.kickerHolesCount}H)`, {
-      color: '#0f62fe',
-      size: 8,
-      align: 'left',
-      baseline: 'middle',
-      bold: true,
-      mono: true
-    });
   }
 
   scene.rect(
@@ -782,15 +767,91 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
   for (const h of drillingGrid.holes) {
     xCoords.add(h.x);
     yCoords.add(h.y);
+  }
+  const kickerYCoords = new Set();
+  for (const kh of drillingGrid.kickerHoles || []) {
+    xCoords.add(kh.x);
+    kickerYCoords.add(kh.y);
+  }
+
+  const sortedX = Array.from(xCoords).sort((a, b) => a - b);
+  const sortedY = Array.from(yCoords).sort((a, b) => a - b);
+  const sortedKickerY = Array.from(kickerYCoords).sort((a, b) => a - b);
+  const gridBottomY = spec.includeKicker && spec.kickerHeightMm > 0 ? -spec.kickerHeightMm : 0;
+
+  // Draw full column and row grid lines across the board
+  for (const x of sortedX) {
+    scene.line(x, gridBottomY, x, heightMm, {
+      stroke: '#a6c8ff',
+      width: 0.75
+    });
+  }
+  for (const y of sortedY) {
+    scene.line(0, y, widthMm, y, {
+      stroke: '#a6c8ff',
+      width: 0.75
+    });
+  }
+  for (const ky of sortedKickerY) {
+    scene.line(0, ky, widthMm, ky, {
+      stroke: '#a6c8ff',
+      width: 0.75
+    });
+  }
+
+  // Draw holes on grid intersections
+  for (const h of drillingGrid.holes) {
     scene.circle(h.x, h.y, 18, {
       fill: '#0f62fe',
       stroke: '#002d9c',
       width: 0.9
     });
   }
+  for (const kh of drillingGrid.kickerHoles || []) {
+    scene.circle(kh.x, kh.y, 18, {
+      fill: '#0f62fe',
+      stroke: '#002d9c',
+      width: 0.9
+    });
+  }
 
-  const sortedX = Array.from(xCoords).sort((a, b) => a - b);
-  const sortedY = Array.from(yCoords).sort((a, b) => a - b);
+  // Column labels along top edge (C1..Cn) and Row labels along right edge (R1..Rm)
+  const colLabelStep = sortedX.length > 32 ? 2 : 1;
+  sortedX.forEach((x, idx) => {
+    if (idx % colLabelStep === 0 || idx === sortedX.length - 1) {
+      scene.text(x, heightMm + 58, `C${idx + 1}`, {
+        color: '#0f62fe',
+        size: 6.5,
+        align: 'center',
+        baseline: 'middle',
+        bold: true,
+        mono: true
+      });
+    }
+  });
+
+  sortedY.forEach((y, idx) => {
+    scene.text(widthMm + 48, y, `R${idx + 1}`, {
+      color: '#0f62fe',
+      size: 6.5,
+      align: 'left',
+      baseline: 'middle',
+      bold: true,
+      mono: true
+    });
+  });
+
+  sortedKickerY.forEach((ky, idx) => {
+    scene.text(widthMm + 48, ky, `K${idx + 1}`, {
+      color: '#0f62fe',
+      size: 6.5,
+      align: 'left',
+      baseline: 'middle',
+      bold: true,
+      mono: true
+    });
+  });
+
   const xStep = sortedX.length > 16 ? 2 : 1;
   const yStep = sortedY.length > 16 ? 2 : 1;
 
@@ -820,7 +881,7 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
     }
   });
 
-  scene.dimension(0, heightMm, widthMm, heightMm, 230, `W = ${uLen(widthMm)} (${drillingGrid.actualCols} cols)`);
+  scene.dimension(0, heightMm, widthMm, heightMm, 260, `W = ${uLen(widthMm)} (${drillingGrid.actualCols} cols)`);
   scene.dimension(0, 0, 0, heightMm, 340, `H = ${uLen(heightMm)} (${drillingGrid.actualRows} rows)`);
 
   return scene;

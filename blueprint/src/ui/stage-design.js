@@ -2,13 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=11';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=11';
-import { buildAllViews } from '../drawings/views.js?v=11';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=11';
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=11';
-import { buildShareUrl } from '../engine/share.js?v=11';
-import { ICONS } from './icons.js?v=11';
+} from '../engine/constants.js?v=12';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=12';
+import { buildAllViews } from '../drawings/views.js?v=12';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=12';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=12';
+import { buildShareUrl } from '../engine/share.js?v=12';
+import { ICONS } from './icons.js?v=12';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
