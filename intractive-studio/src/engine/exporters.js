@@ -4,8 +4,8 @@
  * mapped strictly to the active S/M/L/Custom grid and Series/Parallel LED order.
  */
 
-import { CONTROLLER_PROFILES, LED_CHIPSETS, PROTOCOL_VERSION } from './constants.js?v=12';
-import { hexToRgb } from './protocol.js?v=12';
+import { CONTROLLER_PROFILES, LED_CHIPSETS, PROTOCOL_VERSION } from './constants.js?v=13';
+import { hexToRgb } from './protocol.js?v=13';
 
 export function validateAndComputeStats(layout, hardware) {
   const holds = layout?.holds || [];

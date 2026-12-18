@@ -17,20 +17,20 @@
   <pre id="log"></pre>
 
   <script type="module">
-    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=12';
-    import { StudioTransport } from './src/engine/transport.js?v=12';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=12';
+    import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=13';
+    import { StudioTransport } from './src/engine/transport.js?v=13';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=13';
     import {
       validateAndComputeStats,
       generateArduinoCode,
       generateCHeaderCode,
       generateHoldCsv,
       generateProjectJson
-    } from './src/engine/exporters.js?v=12';
-    import { createStudioStore } from './src/state/store.js?v=12';
-    import { DEFAULT_GAMES, HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=12';
-    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=12';
-    import { BOARD_HOLD_SHAPES, getHoldShapeSpec } from './src/engine/board-shapes.js?v=12';
+    } from './src/engine/exporters.js?v=13';
+    import { createStudioStore } from './src/state/store.js?v=13';
+    import { DEFAULT_GAMES, HOLD_ROLE_PRESETS, PALETTE_16 } from './src/engine/constants.js?v=13';
+    import { PATTERN_CATALOG, mapPatternToLayoutHoldIds } from './src/engine/patterns.js?v=13';
+    import { BOARD_HOLD_SHAPES, getHoldShapeSpec } from './src/engine/board-shapes.js?v=13';
 
     const lines = [];
     let total = 0;
@@ -115,15 +115,21 @@
     await store.applyPaintToHolds([2], 'mid');
     store.selectHolds([3]);
     await store.applyPaintToHolds([3], 'finish');
+    await store.setRouteHoldsColor([4], '#ec4899');
+    const customColOk = store.getState().activeRoute.holdColors?.[4] === '#ec4899';
+    store.addHoldsToRoute([4], 'start');
+    const clearedByRoleOk = !store.getState().activeRoute.holdColors?.[4] && store.getState().activeRoute.startHoldIds.includes(4);
     const dirtyBeforeSave = Boolean(store.getState().dirtyEntityKey);
     store.saveActiveRouteChanges();
     const dirtyAfterSave = store.getState().dirtyEntityKey === null;
 
     assert(
-      'Custom Walls CRUD & Select-First Route Hold Colors + Save',
+      'Custom Walls CRUD & Select-First Route Hold Colors + Custom Hold Color Overrides + Save',
       cwCreated &&
         cwUpdated &&
         cwDeleted &&
+        customColOk &&
+        clearedByRoleOk &&
         dirtyBeforeSave &&
         dirtyAfterSave &&
         store.getState().activeRoute.id === rt.id &&
@@ -171,12 +177,24 @@
     const pausedOk = playback.getState().status === 'paused';
     await playback.resume();
     const resumedOk = playback.getState().status === 'playing';
+    await playback.startAnimation(
+      { ...store.getState().activeAnimation, type: 'chase', direction: 'right_left', rate: 80 },
+      store.getState().activeLayout,
+      { loop: false }
+    );
+    const chaseFullGridOk = playback.getState().totalSteps === store.getState().activeLayout.holds.length;
+    await playback.startAnimation(
+      { ...store.getState().activeAnimation, type: 'text_marquee', text: 'CLIMBFIT', color: '#38bdf8' },
+      store.getState().activeLayout,
+      { loop: true }
+    );
+    const marqueeOk = playback.getState().status === 'playing' && playback.getState().totalSteps > 15;
     await playback.stop(false);
     const stoppedOk = playback.getState().status === 'stopped';
 
     assert(
-      'All 5 Preset Games (Snake, Memory Trail, Butterfly, Lava Islands, Meteor Storm) + Pause/Resume/Stop',
-      initialIdle && snakeOk && memoryOk && butterflyOk && lavaOk && meteorsOk && pausedOk && resumedOk && stoppedOk
+      'All 5 Preset Games + Full-Grid Directional Snake Chase + Text Carousel Marquee',
+      initialIdle && snakeOk && memoryOk && butterflyOk && lavaOk && meteorsOk && pausedOk && resumedOk && chaseFullGridOk && marqueeOk && stoppedOk
     );
 
     // 6. Hardware Validation & ESP/C/JSON/CSV Exports

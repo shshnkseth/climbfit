@@ -5,7 +5,7 @@
  * StudioTransport -> Virtual ESP or Physical Hardware.
  */
 
-import { createProtocolCommand, hexToRgb } from './protocol.js?v=12';
+import { createProtocolCommand, hexToRgb } from './protocol.js?v=13';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -33,6 +33,100 @@ function lerpRgb(c1, c2, t) {
     g: Math.round(c1.g + (c2.g - c1.g) * clamped),
     b: Math.round(c1.b + (c2.b - c1.b) * clamped)
   };
+}
+
+// Crisp 5x7 dot-matrix glyphs (row 0 = top, bit 4 = leftmost pixel)
+const LED_FONT_5X7 = {
+  A: [0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+  B: [0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E],
+  C: [0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E],
+  D: [0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E],
+  E: [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F],
+  F: [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10],
+  G: [0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F],
+  H: [0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+  I: [0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E],
+  J: [0x07, 0x02, 0x02, 0x02, 0x12, 0x12, 0x0C],
+  K: [0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11],
+  L: [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F],
+  M: [0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11],
+  N: [0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11],
+  O: [0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E],
+  P: [0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10],
+  Q: [0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D],
+  R: [0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11],
+  S: [0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E],
+  T: [0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
+  U: [0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E],
+  V: [0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04],
+  W: [0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11],
+  X: [0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11],
+  Y: [0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04],
+  Z: [0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F],
+  0: [0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E],
+  1: [0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E],
+  2: [0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F],
+  3: [0x1F, 0x02, 0x04, 0x06, 0x01, 0x11, 0x0E],
+  4: [0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02],
+  5: [0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E],
+  6: [0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E],
+  7: [0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08],
+  8: [0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E],
+  9: [0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C],
+  '!': [0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04],
+  '?': [0x0E, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04],
+  '.': [0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x06],
+  ':': [0x00, 0x06, 0x06, 0x00, 0x06, 0x06, 0x00],
+  '-': [0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00],
+  '+': [0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00],
+  '/': [0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10],
+  ' ': [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
+};
+
+function buildMarqueeColumns(text, leadPadCols = 11) {
+  const clean = String(text || 'CLIMBFIT').toUpperCase() || 'CLIMBFIT';
+  const cols = [];
+  for (let p = 0; p < leadPadCols; p += 1) cols.push(0);
+  for (const ch of clean) {
+    const glyph = LED_FONT_5X7[ch] || LED_FONT_5X7[' '];
+    for (let bit = 4; bit >= 0; bit -= 1) {
+      let colMask = 0;
+      for (let r = 0; r < 7; r += 1) {
+        if ((glyph[r] >> bit) & 1) colMask |= 1 << r;
+      }
+      cols.push(colMask);
+    }
+    cols.push(0); // 1-column letter spacing
+  }
+  for (let p = 0; p < 4; p += 1) cols.push(0);
+  return cols;
+}
+
+function orderHoldsByDirection(holds, layout, direction = 'left_right') {
+  const list = [...holds];
+  if (direction === 'center_out') {
+    const mr = (layout.rows + 1) / 2;
+    const mc = (layout.columns + 1) / 2;
+    return list.sort((a, b) => Math.hypot(a.row - mr, a.col - mc) - Math.hypot(b.row - mr, b.col - mc));
+  }
+  if (direction === 'bottom_top' || direction === 'top_bottom') {
+    const rows = [...new Set(list.map((h) => h.row))].sort((a, b) => (direction === 'bottom_top' ? a - b : b - a));
+    const ordered = [];
+    rows.forEach((r, idx) => {
+      const rowHolds = list.filter((h) => h.row === r).sort((a, b) => (idx % 2 === 0 ? a.col - b.col : b.col - a.col));
+      ordered.push(...rowHolds);
+    });
+    return ordered;
+  }
+  // Column serpentine: left_right (Col 1 bottom->top, Col 2 top->bottom...) or right_left (maxCol down/up leftwards)
+  const cols = [...new Set(list.map((h) => h.col))].sort((a, b) => (direction === 'right_left' ? b - a : a - b));
+  const ordered = [];
+  cols.forEach((c, idx) => {
+    const goingUp = idx % 2 === 0;
+    const colHolds = list.filter((h) => h.col === c).sort((a, b) => (goingUp ? a.row - b.row : b.row - a.row));
+    ordered.push(...colHolds);
+  });
+  return ordered;
 }
 
 export class SharedPlaybackEngine {
@@ -123,8 +217,21 @@ export class SharedPlaybackEngine {
     this.maxDurationMs = animation.durationSec ? Number(animation.durationSec) * 1000 : 0;
     this.gameStatusLabel = animation.name || 'Animation';
     const numSpeed = typeof animation.rate === 'number' ? animation.rate : typeof animation.speed === 'number' ? animation.speed : 55;
-    this.stepIntervalMs = Math.max(60, Math.round((310 - numSpeed * 2.1) / this.speedMultiplier));
-    this.totalSteps = 24;
+    const activeCount =
+      animation.targetHolds && animation.targetHolds.length
+        ? animation.targetHolds.length
+        : layout?.holds?.filter((h) => h.enabled !== false).length || 24;
+
+    if (animation.type === 'chase' || animation.type === 'sequential') {
+      this.stepIntervalMs = Math.max(18, Math.round((105 - numSpeed * 0.78) / this.speedMultiplier));
+      this.totalSteps = Math.max(2, activeCount);
+    } else if (animation.type === 'text_marquee') {
+      this.stepIntervalMs = Math.max(65, Math.round((300 - numSpeed * 2.0) / this.speedMultiplier));
+      this.totalSteps = Math.max(8, buildMarqueeColumns(animation.text || 'CLIMBFIT', layout?.columns || 11).length);
+    } else {
+      this.stepIntervalMs = Math.max(60, Math.round((310 - numSpeed * 2.1) / this.speedMultiplier));
+      this.totalSteps = 24;
+    }
     this.status = 'playing';
 
     await this.transport.sendCommand(
@@ -166,6 +273,8 @@ export class SharedPlaybackEngine {
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cFinish, brightness: 100 });
       } else if (footSet.has(h.id)) {
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cFoot, brightness: 92 });
+      } else if (route.holdColors && route.holdColors[h.id]) {
+        updates.push({ led_address: h.ledAddress, hold_id: h.id, color: hexToRgb(route.holdColors[h.id]), brightness: 92 });
       } else if (selSet.has(h.id)) {
         updates.push({ led_address: h.ledAddress, hold_id: h.id, color: cRoute, brightness: 92 });
       } else {
@@ -944,12 +1053,36 @@ export class SharedPlaybackEngine {
       return updates;
     }
 
-    activeHolds.forEach((h, idx) => {
-      const pos = rev ? totalActive - 1 - idx : idx;
+    const orderedHolds = orderHoldsByDirection(activeHolds, layout, dir);
+    const orderedIdxMap = new Map(orderedHolds.map((h, i) => [h.id, i]));
+    const marqueeCols = anim.type === 'text_marquee' ? buildMarqueeColumns(anim.text || 'CLIMBFIT', layout.columns) : null;
+    const glyphTopRow = Math.min(layout.rows, Math.floor((layout.rows + 7) / 2));
+
+    activeHolds.forEach((h) => {
+      const idx = orderedIdxMap.get(h.id) ?? 0;
       let color = palette[0];
       let brightness = baseBright;
 
       switch (anim.type) {
+        case 'text_marquee': {
+          const glyphRow = glyphTopRow - h.row; // 0 = top row of glyph, 6 = bottom row
+          if (glyphRow >= 0 && glyphRow < 7 && marqueeCols) {
+            const scrollIdx = (step + (h.col - 1)) % marqueeCols.length;
+            const colMask = marqueeCols[scrollIdx] || 0;
+            const lit = Boolean((colMask >> glyphRow) & 1);
+            if (lit) {
+              color = lerpRgb(c1, c2, (h.col - 1) / Math.max(1, layout.columns - 1));
+              brightness = baseBright;
+            } else {
+              color = { r: 22, g: 22, b: 26 };
+              brightness = 0;
+            }
+          } else {
+            color = { r: 22, g: 22, b: 26 };
+            brightness = 0;
+          }
+          break;
+        }
         case 'static':
           color = palette[0];
           break;
@@ -1043,8 +1176,8 @@ export class SharedPlaybackEngine {
         }
         case 'chase': {
           const head = step % totalActive;
-          const dist = (pos - head + totalActive) % totalActive;
-          const tailLen = Math.max(3, Math.round(totalActive * 0.12));
+          const dist = (head - idx + totalActive) % totalActive;
+          const tailLen = Math.max(6, Math.min(24, Math.round(totalActive * 0.08)));
           if (dist < tailLen) {
             color = lerpRgb(c1, c2, dist / tailLen);
             brightness = Math.round(baseBright * (1 - dist / tailLen));
@@ -1056,8 +1189,8 @@ export class SharedPlaybackEngine {
         }
         case 'sequential': {
           const litCount = (step % totalActive) + 1;
-          const lit = pos < litCount;
-          color = lit ? lerpRgb(c1, c2, pos / totalActive) : { r: 22, g: 22, b: 26 };
+          const lit = idx < litCount;
+          color = lit ? lerpRgb(c1, c2, idx / totalActive) : { r: 22, g: 22, b: 26 };
           brightness = lit ? baseBright : 0;
           break;
         }

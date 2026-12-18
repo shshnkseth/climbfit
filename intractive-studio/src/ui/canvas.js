@@ -2,9 +2,9 @@
  * Middle View Area — Telemetry, Clear Canvas Mode Pill, Contextual Guidance, Grid & Holds.
  */
 
-import { rgbToHex } from '../engine/protocol.js?v=12';
-import { getHoldShapeSpec } from '../engine/board-shapes.js?v=12';
-import { ICONS } from './icons.js?v=12';
+import { rgbToHex } from '../engine/protocol.js?v=13';
+import { getHoldShapeSpec } from '../engine/board-shapes.js?v=13';
+import { ICONS } from './icons.js?v=13';
 
 const SVG_W = 1080;
 const SVG_H = 740;
@@ -149,7 +149,7 @@ function resolveHoldVisualState(hold, ledBuffer, state, routeSets, isPlaying = f
     return { isLit: false, color: '#7a7f8a', glowOpacity: 0, routeRole: null };
   }
 
-  const showLiveLed = isPlaying || sec === 'games' || sec === 'animations' || sec === 'hardware' || sec === 'export';
+  const showLiveLed = sec === 'games' || sec === 'animations' || sec === 'hardware' || sec === 'export' || (isPlaying && sec !== 'route_editor');
   if (showLiveLed && buf) {
     const hex = rgbToHex(buf.r, buf.g, buf.b);
     const bright = buf.brightness ?? 0;
@@ -171,6 +171,9 @@ function resolveHoldVisualState(hold, ledBuffer, state, routeSets, isPlaying = f
     }
     if (routeSets.footSet.has(hold.id)) {
       return { isLit: true, color: r?.footColor || '#eab308', glowOpacity: 0.78, routeRole: 'F' };
+    }
+    if (r?.holdColors?.[hold.id]) {
+      return { isLit: true, color: r.holdColors[hold.id], glowOpacity: 0.82, routeRole: 'M' };
     }
     if (routeSets.selSet.has(hold.id)) {
       return { isLit: true, color: r?.color || '#3b82f6', glowOpacity: 0.78, routeRole: 'M' };
@@ -263,13 +266,10 @@ export function renderWallSvg(svgEl, state, transport, playback = null) {
     const bodyStroke = isSel ? '#ffffff' : vis.isLit ? '#ffffff' : unlitStroke;
     const bodyStrokeOp = isSel ? '1' : vis.isLit ? '0.65' : '0.32';
     const bodyStrokeW = isSel ? '7.5' : vis.isLit ? '4.0' : '2.2';
-    const glowOp = vis.isLit ? (vis.glowOpacity * 0.44).toFixed(2) : '0';
 
     parts.push(`<g class="hold-node" data-hold-id="${h.id}" tabindex="0" role="button" aria-label="Hold ${h.id} row ${h.row} col ${h.col}" opacity="${opacity}" style="cursor:pointer;">`);
     parts.push(`<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)}) scale(${holdScale.toFixed(4)})">`);
     parts.push(`<circle cx="0" cy="0" r="${hitUnits.toFixed(1)}" fill="transparent" />`);
-
-    parts.push(`<circle class="hold-glow" cx="${hx}" cy="${hy}" r="58" fill="${vis.color}" opacity="${glowOp}" pointer-events="none" />`);
 
     if (vis.routeRole === 'S' || vis.routeRole === 'E') {
       const ringCol = vis.routeRole === 'S' ? '#22c55e' : '#ef4444';
@@ -320,7 +320,6 @@ export function updateCanvasLedStatesInPlace(svgEl, state, transport, playback =
     if (!hold) return;
     const vis = resolveHoldVisualState(hold, ledBuffer, state, null, isPlaying);
     const body = g.querySelector('.hold-body');
-    const glow = g.querySelector('.hold-glow');
     const core = g.querySelector('.hold-led-core');
     if (body) {
       body.setAttribute('fill', vis.isLit ? vis.color : unlitFill);
@@ -328,10 +327,6 @@ export function updateCanvasLedStatesInPlace(svgEl, state, transport, playback =
       body.setAttribute('stroke', vis.isLit ? '#ffffff' : unlitStroke);
       body.setAttribute('stroke-opacity', vis.isLit ? '0.65' : '0.32');
       body.setAttribute('stroke-width', vis.isLit ? '4.0' : '2.2');
-    }
-    if (glow) {
-      glow.setAttribute('fill', vis.color);
-      glow.setAttribute('opacity', vis.isLit ? (vis.glowOpacity * 0.44).toFixed(2) : '0');
     }
     if (core) {
       core.setAttribute('fill', vis.isLit ? '#ffffff' : wallFill);

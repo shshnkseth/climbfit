@@ -7,8 +7,8 @@
  *  - Animations (+)
  */
 
-import { PATTERN_CATALOG } from '../engine/patterns.js?v=12';
-import { ICONS } from './icons.js?v=12';
+import { PATTERN_CATALOG } from '../engine/patterns.js?v=13';
+import { ICONS } from './icons.js?v=13';
 
 export function renderExplorer(container, state, actions, playback) {
   const { expandedFolders, gridConfig, activeLayout, customWalls, activeCustomWallId, routes, games, animations, librarySearch } = state;

@@ -14,7 +14,7 @@ import {
   HOLD_ROLE_PRESETS,
   LED_CHIPSETS,
   PALETTE_16
-} from '../engine/constants.js?v=12';
+} from '../engine/constants.js?v=13';
 import {
   downloadTextFile,
   generateArduinoCode,
@@ -22,9 +22,9 @@ import {
   generateHoldCsv,
   generateProjectJson,
   validateAndComputeStats
-} from '../engine/exporters.js?v=12';
-import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=12';
-import { ICONS } from './icons.js?v=12';
+} from '../engine/exporters.js?v=13';
+import { PATTERN_CATALOG, ROUTE_TEMPLATES } from '../engine/patterns.js?v=13';
+import { ICONS } from './icons.js?v=13';
 
 function render16SwatchPicker(attrName, activeHex) {
   return `
@@ -212,7 +212,19 @@ function renderSelectionInspector(holds, state) {
 
     <div class="insp-section">
       <div class="cfg-head"><span class="cfg-title">Or Pick Any Color</span></div>
-      ${render16SwatchPicker('sel-color-16', h.color)}
+      ${render16SwatchPicker(
+        'sel-color-16',
+        state.activeRoute?.holdColors?.[h.id] ||
+          (state.activeRoute?.startHoldIds?.includes(h.id)
+            ? state.activeRoute.startColor
+            : state.activeRoute?.finishHoldIds?.includes(h.id)
+              ? state.activeRoute.finishColor
+              : state.activeRoute?.footHoldIds?.includes(h.id)
+                ? state.activeRoute.footColor
+                : state.activeRoute?.selectedHoldIds?.includes(h.id)
+                  ? state.activeRoute.color
+                  : h.color)
+      )}
     </div>
   `;
 }
@@ -363,6 +375,16 @@ function renderSectionInspector(state, validationReport, transport, playback) {
             ${ANIMATION_TYPES.map((t) => `<option value="${t.id}" ${a.type === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
           </select>
         </div>
+        ${
+          a.type === 'text_marquee'
+            ? `
+              <div class="field">
+                <label for="anim-text">Scrolling Text (Right → Left)</label>
+                <input id="anim-text" type="text" class="input input--mono" maxlength="40" placeholder="Type text to scroll..." value="${a.text || 'CLIMBFIT'}" />
+              </div>
+            `
+            : ''
+        }
         <div class="field">
           <label for="anim-name">Name</label>
           <input id="anim-name" type="text" class="input" value="${a.name}" />
@@ -718,9 +740,10 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
     });
     container.querySelectorAll('[data-sel-color-16]').forEach((b) => {
       b.addEventListener('click', async () => {
-        await actions.updateSelectedHolds({ color: b.dataset.selColor16 });
         if (state.activeStudioSection === 'route_editor' && state.activeRoute) {
-          actions.addHoldsToRoute(ids, 'mid');
+          await actions.setRouteHoldsColor(ids, b.dataset.selColor16);
+        } else {
+          await actions.updateSelectedHolds({ color: b.dataset.selColor16 });
         }
       });
     });
@@ -795,13 +818,19 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   });
 
   // Animations
-  const updateAndRestartAnim = (patch) => {
+  const updateAndRestartAnim = async (patch) => {
     actions.updateAnimation(state.activeAnimation.id, patch);
-    if (['playing', 'paused'].includes(playback.getState().status)) {
-      playback.startAnimation({ ...state.activeAnimation, ...patch }, state.activeLayout);
+    const updated = { ...state.activeAnimation, ...patch };
+    const status = playback.getState().status;
+    if (status === 'playing') {
+      await playback.startAnimation(updated, state.activeLayout);
+    } else {
+      await playback.startAnimation(updated, state.activeLayout);
+      await playback.pause();
     }
   };
   container.querySelector('#anim-name')?.addEventListener('change', (e) => actions.renameAnimation(state.activeAnimation.id, e.target.value));
+  container.querySelector('#anim-text')?.addEventListener('change', (e) => updateAndRestartAnim({ text: e.target.value }));
   container.querySelector('#anim-type')?.addEventListener('change', (e) => updateAndRestartAnim({ type: e.target.value }));
   container.querySelector('#anim-rate')?.addEventListener('change', (e) => updateAndRestartAnim({ rate: Number(e.target.value) }));
   container.querySelector('#anim-bright')?.addEventListener('change', (e) => updateAndRestartAnim({ brightness: Number(e.target.value) }));
@@ -818,10 +847,14 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   });
 
   // Preset Games Settings
-  const updateGameLive = (patch) => {
+  const updateGameLive = async (patch) => {
     actions.updateGame(state.activeGame.id, patch);
-    if (['playing', 'paused'].includes(playback.getState().status)) {
-      playback.startGame({ ...state.activeGame, ...patch }, state.activeLayout);
+    const updated = { ...state.activeGame, ...patch };
+    const status = playback.getState().status;
+    if (status === 'playing') {
+      await playback.startGame(updated, state.activeLayout);
+    } else {
+      await playback.previewGame(updated, state.activeLayout);
     }
   };
   container.querySelector('#gm-speed')?.addEventListener('change', (e) => updateGameLive({ stepMs: Number(e.target.value) }));

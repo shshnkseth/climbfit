@@ -4,16 +4,16 @@
  * Route/Game/Animation CRUD, unsaved-change tracking, Global Grid & LED Order, AI Assistant & Toast feedback.
  */
 
-import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=12';
+import { CONTROLLER_PROFILES, DEFAULT_ANIMATIONS, DEFAULT_GAMES } from '../engine/constants.js?v=13';
 import {
   buildLayoutForGrid,
   importFromPurplePrintStorage,
   remapLayoutLedAddresses
-} from '../engine/layouts.js?v=12';
-import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=12';
-import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=12';
+} from '../engine/layouts.js?v=13';
+import { ROUTE_TEMPLATES, instantiateRouteTemplate, mapPatternToLayoutHoldIds } from '../engine/patterns.js?v=13';
+import { createProtocolCommand, hexToRgb } from '../engine/protocol.js?v=13';
 
-const STORAGE_KEY = 'climbfit_intractive_studio_v8';
+const STORAGE_KEY = 'climbfit_intractive_studio_v9';
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -665,6 +665,7 @@ export function createStudioStore(transport) {
         startHoldIds: custom.startHoldIds || [],
         footHoldIds: custom.footHoldIds || [],
         finishHoldIds: custom.finishHoldIds || [],
+        holdColors: custom.holdColors || {},
         color: custom.color || '#3b82f6',
         startColor: custom.startColor || '#22c55e',
         footColor: custom.footColor || '#eab308',
@@ -722,11 +723,13 @@ export function createStudioStore(transport) {
       const starts = new Set(route.startHoldIds || []);
       const feet = new Set(route.footHoldIds || []);
       const finishes = new Set(route.finishHoldIds || []);
+      const holdColors = { ...(route.holdColors || {}) };
       for (const id of holdIds) {
         sel.add(id);
         starts.delete(id);
         feet.delete(id);
         finishes.delete(id);
+        delete holdColors[id];
         if (role === 'start') starts.add(id);
         else if (role === 'foot') feet.add(id);
         else if (role === 'finish') finishes.add(id);
@@ -735,9 +738,49 @@ export function createStudioStore(transport) {
       route.startHoldIds = Array.from(starts);
       route.footHoldIds = Array.from(feet);
       route.finishHoldIds = Array.from(finishes);
+      route.holdColors = holdColors;
       route.updatedAt = new Date().toISOString();
       state.dirtyEntityKey = `route:${route.id}`;
       notify();
+    },
+
+    async setRouteHoldsColor(holdIds, hexColor) {
+      const route = state.routes.find((r) => r.id === state.activeRouteId);
+      if (!holdIds?.length || !hexColor) return;
+      pushUndo();
+      if (route) {
+        const sel = new Set(route.selectedHoldIds || []);
+        const starts = new Set(route.startHoldIds || []);
+        const feet = new Set(route.footHoldIds || []);
+        const finishes = new Set(route.finishHoldIds || []);
+        const holdColors = { ...(route.holdColors || {}) };
+        for (const id of holdIds) {
+          sel.add(id);
+          starts.delete(id);
+          feet.delete(id);
+          finishes.delete(id);
+          holdColors[id] = hexColor;
+        }
+        route.selectedHoldIds = Array.from(sel);
+        route.startHoldIds = Array.from(starts);
+        route.footHoldIds = Array.from(feet);
+        route.finishHoldIds = Array.from(finishes);
+        route.holdColors = holdColors;
+        route.updatedAt = new Date().toISOString();
+        state.dirtyEntityKey = `route:${route.id}`;
+      }
+      const selSet = new Set(holdIds);
+      const layout = getActiveLayout();
+      const changed = [];
+      layout.holds = layout.holds.map((h) => {
+        if (!selSet.has(h.id)) return h;
+        const updated = { ...h, color: hexColor };
+        changed.push(updated);
+        return updated;
+      });
+      state.activeColor = hexColor;
+      notify();
+      await syncSelectedHoldsToTransport(changed);
     },
 
     removeHoldsFromRoute(holdIds) {
@@ -745,17 +788,20 @@ export function createStudioStore(transport) {
       if (!route || !holdIds?.length) return;
       pushUndo();
       const rem = new Set(holdIds);
+      const holdColors = { ...(route.holdColors || {}) };
+      for (const id of holdIds) delete holdColors[id];
       route.selectedHoldIds = (route.selectedHoldIds || []).filter((id) => !rem.has(id));
       route.startHoldIds = (route.startHoldIds || []).filter((id) => !rem.has(id));
       route.footHoldIds = (route.footHoldIds || []).filter((id) => !rem.has(id));
       route.finishHoldIds = (route.finishHoldIds || []).filter((id) => !rem.has(id));
+      route.holdColors = holdColors;
       route.updatedAt = new Date().toISOString();
       state.dirtyEntityKey = `route:${route.id}`;
       notify();
     },
 
     clearActiveRoute() {
-      this.updateActiveRoute({ selectedHoldIds: [], startHoldIds: [], footHoldIds: [], finishHoldIds: [] });
+      this.updateActiveRoute({ selectedHoldIds: [], startHoldIds: [], footHoldIds: [], finishHoldIds: [], holdColors: {} });
       showToast('Cleared route holds', 'info');
       notify();
     },
@@ -868,6 +914,7 @@ export function createStudioStore(transport) {
         type: custom.type || 'wave',
         color: custom.color || state.activeColor || '#8b5cf6',
         secondaryColor: custom.secondaryColor || '#38bdf8',
+        text: custom.text || 'CLIMBFIT',
         direction: custom.direction || 'left_right',
         speed: custom.speed || 'normal',
         rate: custom.rate || 60,

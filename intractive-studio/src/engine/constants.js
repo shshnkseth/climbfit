@@ -137,11 +137,26 @@ export const DEFAULT_ANIMATIONS = [
     brightness: 92,
     durationSec: 25,
     isPreloaded: true
+  },
+  {
+    id: 'anim_text_marquee',
+    name: 'Text Carousel',
+    type: 'text_marquee',
+    text: 'CLIMBFIT',
+    color: '#38bdf8',
+    secondaryColor: '#8b5cf6',
+    direction: 'right_left',
+    speed: 'normal',
+    rate: 62,
+    brightness: 95,
+    durationSec: 45,
+    isPreloaded: true
   }
 ];
 
 export const ANIMATION_TYPES = [
   { id: 'static', label: 'Fixed Color', hasDirection: false, usesSecondary: false, rainbowOnly: false },
+  { id: 'text_marquee', label: 'Text Carousel (LED Board)', hasDirection: false, usesSecondary: true, rainbowOnly: false, hasText: true },
   { id: 'cycle', label: 'Color Cycle', hasDirection: false, usesSecondary: false, rainbowOnly: true },
   { id: 'breathing', label: 'Breathing', hasDirection: false, usesSecondary: true, rainbowOnly: false },
   { id: 'wave', label: 'Color Wave', hasDirection: true, usesSecondary: true, rainbowOnly: false },
