@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ClimbFit (Climb Fit India) | Interactive LED Climbing Walls &amp; Training Boards</title>
+  <title>ClimbFit | Interactive LED Climbing Walls &amp; Training Boards</title>
   <meta name="description"
     content="ClimbFit (Climb Fit India) builds turnkey interactive LED climbing walls and smart modular training boards. Experience the Climb Fit wall with illuminated RGB holds, mobile app control, and gamified challenges for schools, residential clubs, and gyms across India.">
   <meta name="keywords"
@@ -779,6 +779,7 @@
         opacity: 0;
         transform: translateY(10px) scale(0.99);
       }
+
       100% {
         opacity: 1;
         transform: translateY(0) scale(1);
@@ -874,6 +875,7 @@
         opacity: 0.55;
         transform: scale(0.96);
       }
+
       100% {
         opacity: 0.9;
         transform: scale(1.05);
@@ -1206,29 +1208,36 @@
     }
 
     @media (max-width: 640px) {
+
       .board-panel-header,
       .board-specs-strip,
       .board-panel-footer {
         padding: 1.25rem 1rem;
       }
+
       .board-stage {
         padding: 2rem 0.5rem;
         min-height: 320px;
       }
+
       .board-grid-img {
         height: clamp(220px, 36vh, 320px);
       }
+
       .board-dim-height {
         display: none;
       }
+
       .board-specs-strip {
         grid-template-columns: 1fr;
         gap: 1.25rem;
       }
+
       .board-panel-actions {
         width: 100%;
         flex-direction: column;
       }
+
       .board-panel-actions .btn {
         width: 100%;
         text-align: center;
@@ -1255,9 +1264,13 @@
 
         <!-- Services Dropdown -->
         <div class="nav-dropdown" role="none">
-          <button type="button" class="nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false" id="services-menu-btn">
+          <button type="button" class="nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false"
+            id="services-menu-btn">
             <span>Services</span>
-            <svg class="dropdown-chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            <svg class="dropdown-chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none"
+              stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
           </button>
           <div class="nav-dropdown-menu" role="menu" aria-labelledby="services-menu-btn">
             <a href="services.html" class="nav-dropdown-item" role="menuitem">
@@ -1279,11 +1292,17 @@
           </div>
         </div>
 
+        <a href="community.html" role="menuitem">Community</a>
+
         <!-- Company Dropdown -->
         <div class="nav-dropdown" role="none">
-          <button type="button" class="nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false" id="company-menu-btn">
+          <button type="button" class="nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false"
+            id="company-menu-btn">
             <span>Company</span>
-            <svg class="dropdown-chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            <svg class="dropdown-chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none"
+              stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
           </button>
           <div class="nav-dropdown-menu" role="menu" aria-labelledby="company-menu-btn">
             <a href="about.html" class="nav-dropdown-item" role="menuitem">
@@ -1329,7 +1348,8 @@
 
     <!-- ── 1. Hero ─────────────────────────────────────────── -->
     <section class="hero" aria-labelledby="hero-heading">
-      <button type="button" class="render-info-pill" aria-label="Conceptual 3D Renderings" style="top:auto;bottom:24px;right:24px;z-index:15;">
+      <button type="button" class="render-info-pill" aria-label="Conceptual 3D Renderings"
+        style="top:auto;bottom:24px;right:24px;z-index:15;">
         <span aria-hidden="true">ⓘ</span>
         <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
       </button>
@@ -1347,7 +1367,12 @@
           <div class="hero-eyebrow">
             <span class="hold-indicator" aria-label="Smart Infrastructure">Smart Infrastructure</span>
             <span class="shipping-pill">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:2px;"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:2px;">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+                <path d="M2 12h20" />
+              </svg>
               Shipping Worldwide
             </span>
           </div>
@@ -1412,11 +1437,20 @@
               <span aria-hidden="true">ⓘ</span>
               <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
             </button>
-            <img src="assets/images/hero-climbfit-board.jpg" alt="ClimbFit Modular Training Board with RGB LED holds" class="services-media-img is-active" id="service-img-0" loading="lazy">
-            <img src="assets/images/climbfit-app-connected-wall.jpg" alt="ClimbFit mobile app route control with illuminated climbing wall" class="services-media-img" id="service-img-1" loading="lazy">
-            <img src="assets/images/climbfit-alphabet-interactive-game.jpg" alt="Interactive game formats and alphabet challenge on ClimbFit wall" class="services-media-img" id="service-img-2" loading="lazy">
-            <img src="assets/images/climbfit-commercial-gym-facility.jpg" alt="Turnkey commercial gym climbing facility installation" class="services-media-img" id="service-img-3" loading="lazy">
-            <img src="assets/images/climbfit-fullscale-adventure-tower.jpg" alt="Custom interactive climbing architectural solutions and adventure towers" class="services-media-img" id="service-img-4" loading="lazy">
+            <img src="assets/images/hero-climbfit-board.jpg" alt="ClimbFit Modular Training Board with RGB LED holds"
+              class="services-media-img is-active" id="service-img-0" loading="lazy">
+            <img src="assets/images/climbfit-app-connected-wall.jpg"
+              alt="ClimbFit mobile app route control with illuminated climbing wall" class="services-media-img"
+              id="service-img-1" loading="lazy">
+            <img src="assets/images/climbfit-alphabet-interactive-game.jpg"
+              alt="Interactive game formats and alphabet challenge on ClimbFit wall" class="services-media-img"
+              id="service-img-2" loading="lazy">
+            <img src="assets/images/climbfit-commercial-gym-facility.jpg"
+              alt="Turnkey commercial gym climbing facility installation" class="services-media-img" id="service-img-3"
+              loading="lazy">
+            <img src="assets/images/climbfit-fullscale-adventure-tower.jpg"
+              alt="Custom interactive climbing architectural solutions and adventure towers" class="services-media-img"
+              id="service-img-4" loading="lazy">
             <div class="services-media-overlay"></div>
             <div class="services-media-badge" id="services-active-badge">Sizes S · M · L Available</div>
           </div>
@@ -1546,8 +1580,8 @@
             </div>
 
             <!-- Accordion 05: Custom Solutions -->
-            <div class="service-accordion-item" data-index="4" data-tag="Bespoke Architecture" role="tab"
-              tabindex="0" aria-expanded="false">
+            <div class="service-accordion-item" data-index="4" data-tag="Bespoke Architecture" role="tab" tabindex="0"
+              aria-expanded="false">
               <div class="service-accordion-header">
                 <div class="service-accordion-title-wrap">
                   <span class="service-accordion-num">05</span>
@@ -1561,7 +1595,8 @@
               <div class="service-accordion-body">
                 <div class="service-accordion-content">
                   <p class="service-accordion-desc">
-                    Beyond standard boards, we engineer multi-story adventure towers with auto-belays, center-column geometries, and custom LMS integrations tailored to large-scale experiential sports facilities.
+                    Beyond standard boards, we engineer multi-story adventure towers with auto-belays, center-column
+                    geometries, and custom LMS integrations tailored to large-scale experiential sports facilities.
                   </p>
                   <ul class="service-accordion-features">
                     <li>Full-scale adventure climbing towers</li>
@@ -1605,21 +1640,24 @@
                 <div class="step-num" aria-hidden="true">01</div>
                 <div class="step-body">
                   <h3>Choose the Route</h3>
-                  <p>Pick any boulder problem, circuit, or interactive drill from the ClimbFit companion app. Filter by grade (V0–V14), setter, or movement focus.</p>
+                  <p>Pick any boulder problem, circuit, or interactive drill from the ClimbFit companion app. Filter by
+                    grade (V0–V14), setter, or movement focus.</p>
                 </div>
               </li>
               <li class="step-item reveal reveal-delay-2">
                 <div class="step-num" aria-hidden="true">02</div>
                 <div class="step-body">
                   <h3>Light the Wall</h3>
-                  <p>Holds illuminate instantly with high-visibility LED colors (&lt;30ms), guiding your ascent clearly from start holds to the finish.</p>
+                  <p>Holds illuminate instantly with high-visibility LED colors (&lt;30ms), guiding your ascent clearly
+                    from start holds to the finish.</p>
                 </div>
               </li>
               <li class="step-item reveal reveal-delay-3">
                 <div class="step-num" aria-hidden="true">03</div>
                 <div class="step-body">
                   <h3>Share Your Progress</h3>
-                  <p>Log your sends, record flash attempts, track grade progression, and share problems with your gym community and coaching staff.</p>
+                  <p>Log your sends, record flash attempts, track grade progression, and share problems with your gym
+                    community and coaching staff.</p>
                 </div>
               </li>
             </ol>
@@ -1678,22 +1716,28 @@
 
             <!-- Size S Visual -->
             <div class="board-config-visual-item" data-size="s">
-              <img src="assets/boards/grid-s-dark.png" alt="ClimbFit Size S LED hold matrix (209 holds, 8x12ft)" class="board-config-img board-config-img-dark" width="312" height="536" loading="lazy">
-              <img src="assets/boards/grid-s-light.png" alt="ClimbFit Size S LED hold matrix (209 holds, 8x12ft)" class="board-config-img board-config-img-light" width="312" height="536" loading="lazy">
+              <img src="assets/boards/grid-s-dark.png" alt="ClimbFit Size S LED hold matrix (209 holds, 8x12ft)"
+                class="board-config-img board-config-img-dark" width="312" height="536" loading="lazy">
+              <img src="assets/boards/grid-s-light.png" alt="ClimbFit Size S LED hold matrix (209 holds, 8x12ft)"
+                class="board-config-img board-config-img-light" width="312" height="536" loading="lazy">
               <div class="board-config-bottom-caption">8 × 12 FT • 209 HOLDS</div>
             </div>
 
             <!-- Size M Visual (Default Active) -->
             <div class="board-config-visual-item active" data-size="m">
-              <img src="assets/boards/grid-m-dark.png" alt="ClimbFit Size M LED hold matrix (323 holds, 12x12ft)" class="board-config-img board-config-img-dark" width="424" height="536" loading="lazy">
-              <img src="assets/boards/grid-m-light.png" alt="ClimbFit Size M LED hold matrix (323 holds, 12x12ft)" class="board-config-img board-config-img-light" width="424" height="536" loading="lazy">
+              <img src="assets/boards/grid-m-dark.png" alt="ClimbFit Size M LED hold matrix (323 holds, 12x12ft)"
+                class="board-config-img board-config-img-dark" width="424" height="536" loading="lazy">
+              <img src="assets/boards/grid-m-light.png" alt="ClimbFit Size M LED hold matrix (323 holds, 12x12ft)"
+                class="board-config-img board-config-img-light" width="424" height="536" loading="lazy">
               <div class="board-config-bottom-caption">12 × 12 FT • 323 HOLDS</div>
             </div>
 
             <!-- Size L Visual -->
             <div class="board-config-visual-item" data-size="l">
-              <img src="assets/boards/grid-l-dark.png" alt="ClimbFit Size L LED hold matrix (437 holds, 15x12ft)" class="board-config-img board-config-img-dark" width="648" height="536" loading="lazy">
-              <img src="assets/boards/grid-l-light.png" alt="ClimbFit Size L LED hold matrix (437 holds, 15x12ft)" class="board-config-img board-config-img-light" width="648" height="536" loading="lazy">
+              <img src="assets/boards/grid-l-dark.png" alt="ClimbFit Size L LED hold matrix (437 holds, 15x12ft)"
+                class="board-config-img board-config-img-dark" width="648" height="536" loading="lazy">
+              <img src="assets/boards/grid-l-light.png" alt="ClimbFit Size L LED hold matrix (437 holds, 15x12ft)"
+                class="board-config-img board-config-img-light" width="648" height="536" loading="lazy">
               <div class="board-config-bottom-caption">15 × 12 FT • 437 HOLDS</div>
             </div>
           </div>
@@ -1711,7 +1755,8 @@
 
             <!-- 3. Description -->
             <p class="board-config-desc">
-              An interactive climbing wall where holds light up. Pick a route on your phone, follow the lights, and train.
+              An interactive climbing wall where holds light up. Pick a route on your phone, follow the lights, and
+              train.
             </p>
 
             <!-- 4. Size Selector -->
@@ -1722,7 +1767,8 @@
                   <strong class="pill-size">Size S</strong>
                   <span class="pill-dim">8 × 12 ft</span>
                 </button>
-                <button type="button" class="board-config-pill-btn active" data-size="m" role="radio" aria-checked="true">
+                <button type="button" class="board-config-pill-btn active" data-size="m" role="radio"
+                  aria-checked="true">
                   <strong class="pill-size">Size M</strong>
                   <span class="pill-dim">12 × 12 ft</span>
                 </button>
@@ -1736,19 +1782,23 @@
             <!-- 5. Spec Summary (Single-line metadata summary) -->
             <div class="board-config-spec-summary-wrap">
               <div class="board-config-spec-summary" data-size="s">
-                <span class="spec-highlight">209 LED Holds</span> • <span>11×19 Grid</span> • <span>Boutique &amp; Schools</span>
+                <span class="spec-highlight">209 LED Holds</span> • <span>11×19 Grid</span> • <span>Boutique &amp;
+                  Schools</span>
               </div>
               <div class="board-config-spec-summary active" data-size="m">
-                <span class="spec-highlight">323 LED Holds</span> • <span>17×19 Grid</span> • <span>Commercial Gyms</span>
+                <span class="spec-highlight">323 LED Holds</span> • <span>17×19 Grid</span> • <span>Commercial
+                  Gyms</span>
               </div>
               <div class="board-config-spec-summary" data-size="l">
-                <span class="spec-highlight">437 LED Holds</span> • <span>23×19 Grid</span> • <span>Competition &amp; Relays</span>
+                <span class="spec-highlight">437 LED Holds</span> • <span>23×19 Grid</span> • <span>Competition &amp;
+                  Relays</span>
               </div>
             </div>
 
             <!-- 6. Feature Details -->
             <p class="board-config-features">
-              Includes precision CNC panels, addressable LED holds, steel chassis, sub-30ms app sync, and custom crash mats.
+              Includes precision CNC panels, addressable LED holds, steel chassis, sub-30ms app sync, and custom crash
+              mats.
             </p>
 
             <!-- 7. Action Buttons -->
@@ -1841,7 +1891,8 @@
                 <span aria-hidden="true">ⓘ</span>
                 <span class="render-info-tip" role="tooltip">Conceptual 3D Renderings</span>
               </button>
-              <img src="assets/images/climbfit-gamezone-entertainment.jpg" alt="ClimbFit GameZone interactive climbing attraction in an entertainment center" loading="lazy">
+              <img src="assets/images/climbfit-gamezone-entertainment.jpg"
+                alt="ClimbFit GameZone interactive climbing attraction in an entertainment center" loading="lazy">
             </div>
             <div class="audience-card-body">
               <h3>Entertainment Centers</h3>
@@ -2037,6 +2088,7 @@
       <nav class="footer-links" aria-label="Footer navigation">
         <a href="services.html">Our Services</a>
         <a href="training-board.html">Training Board</a>
+        <a href="community.html">Community</a>
         <a href="about.html">About Us</a>
         <a href="blog.html">Blog &amp; Stories</a>
         <a href="support.html">Help &amp; Support</a>
@@ -2047,8 +2099,25 @@
           style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:0.875rem;">Cookie
           Settings</button>
       </nav>
+      <div class="footer-social" aria-label="ClimbFit social and community channels">
+        <a href="https://www.instagram.com/climbfit.walls/" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="ClimbFit on Instagram (@climbfit.walls)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+          <span>@climbfit.walls</span>
+        </a>
+        <a href="https://www.linkedin.com/company/145566906/" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="ClimbFit on LinkedIn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>
+          <span>LinkedIn</span>
+        </a>
+        <a href="https://www.reddit.com/r/climbfitwall/" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="r/climbfitwall on Reddit">
+          <span>r/climbfitwall</span>
+        </a>
+        <a href="https://www.reddit.com/r/interactiveclimbing/" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="r/interactiveclimbing on Reddit">
+          <span>r/interactiveclimbing</span>
+        </a>
+      </div>
       <p class="body-s text-muted">
-        <small>© 2026 ClimbFit Technologies. Proudly built in India · Shipping worldwide. Started in 2023. All rights reserved.</small>
+        <small>© 2026 ClimbFit Technologies. Proudly built in India · Shipping worldwide. Started in 2023. All rights
+          reserved.</small>
       </p>
     </div>
   </footer>

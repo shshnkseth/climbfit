@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Community | ClimbFit Forum, Progress Logs &amp; Stories</title>
+  <meta name="description"
+    content="Join the ClimbFit Community: post climbing threads, share board progress and V-grade sends, read engineering blogs, and discover climbers, coaches, and route setters across India.">
+  <meta name="keywords"
+    content="ClimbFit community, climbing forum India, ClimbFit LED board sends, boulder progress tracker, route setting discussions, ClimbFit blogs">
+  <link rel="canonical" href="https://www.climbfit.in/community.html">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+
+  <!-- International & Multi-Geography SEO -->
+  <link rel="alternate" hreflang="x-default" href="https://www.climbfit.in/community.html">
+  <link rel="alternate" hreflang="en" href="https://www.climbfit.in/community.html">
+  <link rel="alternate" hreflang="en-IN" href="https://www.climbfit.in/community.html">
+  <link rel="alternate" hreflang="en-US" href="https://www.climbfit.in/community.html">
+  <link rel="alternate" hreflang="en-GB" href="https://www.climbfit.in/community.html">
+  <link rel="alternate" hreflang="en-AU" href="https://www.climbfit.in/community.html">
+  <link rel="alternate" hreflang="en-SG" href="https://www.climbfit.in/community.html">
+  <link rel="alternate" hreflang="en-AE" href="https://www.climbfit.in/community.html">
+  <meta name="distribution" content="global">
+  <meta name="coverage" content="Worldwide">
+
+  <!-- Favicon suite -->
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png?v=20261103">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon.png?v=20261103">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/favicon.png?v=20261103">
+  <link rel="shortcut icon" href="favicon.ico?v=20261103">
+  <link rel="manifest" href="site.webmanifest">
+
+  <!-- Security & Privacy Meta -->
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: https://*.clarity.ms; connect-src 'self' https://*.clarity.ms;">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
+  <!-- Microsoft Clarity Tracking -->
+  <script type="text/javascript">
+    (function (c, l, a, r, i, t, y) {
+      c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments) };
+      t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i;
+      y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+    })(window, document, "clarity", "script", "z7lsmypvm0");
+  </script>
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ClimbFit">
+  <meta property="og:url" content="https://www.climbfit.in/community.html">
+  <meta property="og:title" content="ClimbFit Community | Share Progress, Threads &amp; Climber Stories">
+  <meta property="og:description"
+    content="Connect with ClimbFit climbers, share LED board sends, join route discussions, and read engineering dispatches.">
+  <meta property="og:image" content="https://www.climbfit.in/assets/brand/hero-climbfit-board.jpg">
+
+  <!-- Fonts: Geist (Headings), Inter (Body), Bitcount (Highlights) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bitcount:wght@100..900&family=Geist:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+
+  <style>
+    /* ── Community Header / Compact Forum Hero ──────────────── */
+    .community-header {
+      padding-top: calc(var(--nav-h) + 2.25rem);
+      padding-bottom: 1.75rem;
+      position: relative;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .community-header-orb-1 {
+      width: 480px;
+      height: 480px;
+      background: radial-gradient(circle, rgba(0, 229, 255, 0.09) 0%, transparent 70%);
+      top: -120px;
+      left: -80px;
+    }
+
+    .community-header-orb-2 {
+      width: 420px;
+      height: 420px;
+      background: radial-gradient(circle, rgba(177, 79, 255, 0.08) 0%, transparent 70%);
+      top: -80px;
+      right: -100px;
+    }
+
+    .community-header-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-m);
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 2;
+    }
+
+    .community-title-wrap {
+      max-width: 620px;
+    }
+
+    .community-title-wrap h1 {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      margin: 0.6rem 0 0.45rem;
+    }
+
+    .community-title-wrap p {
+      color: var(--text-muted);
+      font-size: 0.96rem;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    .community-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .community-search-row {
+      margin-top: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 2;
+    }
+
+    .community-search-box {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+      max-width: 440px;
+    }
+
+    .community-search-box input {
+      width: 100%;
+      padding: 0.6rem 1rem 0.6rem 2.45rem;
+      border-radius: var(--r-xl);
+      border: 1px solid var(--border-active);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+
+    .community-search-box input:focus {
+      border-color: var(--accent-cyan);
+      background: rgba(255, 255, 255, 0.07);
+      box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.14);
+    }
+
+    .community-search-icon {
+      position: absolute;
+      left: 0.9rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+      display: inline-flex;
+    }
+
+    .community-live-stats {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .community-stat-num {
+      font-family: 'Bitcount', var(--font-display);
+      font-weight: 700;
+      color: var(--accent-cyan);
+      font-size: 0.95rem;
+      margin-right: 0.25rem;
+    }
+
+    /* ── 3-Column Forum Shell (OnePlus Community Inspired) ─── */
+    .community-workspace {
+      padding: 1.75rem 0 var(--space-xl);
+    }
+
+    .community-shell {
+      display: grid;
+      grid-template-columns: 228px minmax(0, 1fr) 300px;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .community-sidebar-left {
+      position: sticky;
+      top: calc(var(--nav-h) + 1.25rem);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .community-sidebar-right {
+      position: sticky;
+      top: calc(var(--nav-h) + 1.25rem);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    /* Panel Card Base */
+    .cf-panel {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: var(--r-m);
+      padding: 1.1rem;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .cf-panel-title {
+      font-family: var(--font-display);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Left Circles Navigation */
+    .circles-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .circle-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.6rem 0.8rem;
+      border-radius: var(--r-s);
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 500;
+      text-align: left;
+      transition: background 0.18s, color 0.18s, border-color 0.18s;
+      border: 1px solid transparent;
+    }
+
+    .circle-btn:hover {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+    }
+
+    .circle-btn.active {
+      background: rgba(0, 229, 255, 0.1);
+      border-color: rgba(0, 229, 255, 0.28);
+      color: var(--accent-cyan);
+      font-weight: 600;
+    }
+
+    .circle-btn-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+
+    .circle-count {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+    }
+
+    .circle-btn.active .circle-count {
+      background: rgba(0, 229, 255, 0.16);
+      color: var(--accent-cyan);
+    }
+
+    /* Quick Composer Box (Center Top) */
+    .composer-trigger-card {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-active);
+      border-radius: var(--r-m);
+      padding: 1rem 1.15rem;
+      margin-bottom: 1rem;
+      transition: border-color 0.2s;
+    }
+
+    .composer-trigger-card:hover {
+      border-color: rgba(0, 229, 255, 0.35);
+    }
+
+    .composer-trigger-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .user-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.82rem;
+      flex-shrink: 0;
+      color: #080810;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+    }
+
+    .user-avatar.avatar-sm {
+      width: 34px;
+      height: 34px;
+      font-size: 0.76rem;
+    }
+
+    .user-avatar.avatar-pink {
+      background: linear-gradient(135deg, var(--accent-pink), var(--accent-purple));
+      color: #fff;
+    }
+
+    .user-avatar.avatar-yellow {
+      background: linear-gradient(135deg, var(--accent-yellow), var(--accent-pink));
+      color: #080810;
+    }
+
+    .user-avatar.avatar-cyan {
+      background: linear-gradient(135deg, #00e5ff, #00b4d8);
+      color: #080810;
+    }
+
+    .composer-fake-input {
+      flex: 1;
+      text-align: left;
+      padding: 0.62rem 1rem;
+      border-radius: var(--r-xl);
+      border: 1px solid var(--border-active);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .composer-fake-input:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(0, 229, 255, 0.35);
+      color: var(--text);
+    }
+
+    .composer-quick-modes {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.8rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .quick-mode-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.38rem 0.8rem;
+      border-radius: var(--r-xl);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      transition: all 0.18s;
+    }
+
+    .quick-mode-btn:hover {
+      color: var(--text);
+      border-color: rgba(0, 229, 255, 0.35);
+      background: rgba(0, 229, 255, 0.08);
+    }
+
+    /* Spotlight Banner (Pinned Official Community Highlight) */
+    /* Spotlight CTA Card (Right Column under Leaderboard) */
+    .spotlight-banner {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.07) 0%, rgba(177, 79, 255, 0.08) 100%);
+      border: 1px solid rgba(0, 229, 255, 0.24);
+      border-radius: var(--r-m);
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.85rem;
+    }
+
+    .spotlight-copy h2 {
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin: 0.55rem 0 0.35rem;
+      line-height: 1.3;
+      color: var(--text);
+    }
+
+    .spotlight-copy p {
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    .spotlight-banner .btn {
+      width: 100%;
+      justify-content: center;
+    }
+
+    /* Feed Sort & Active Filter Bar */
+    .feed-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .feed-tabs {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .feed-tab-btn {
+      padding: 0.38rem 0.85rem;
+      border-radius: var(--r-xl);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      transition: all 0.18s;
+    }
+
+    .feed-tab-btn:hover {
+      color: var(--text);
+      border-color: var(--border-active);
+    }
+
+    .feed-tab-btn.active {
+      background: rgba(0, 229, 255, 0.12);
+      border-color: rgba(0, 229, 255, 0.38);
+      color: var(--accent-cyan);
+    }
+
+    .active-filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.28rem 0.75rem;
+      border-radius: var(--r-xl);
+      font-size: 0.78rem;
+      background: rgba(177, 79, 255, 0.12);
+      border: 1px solid rgba(177, 79, 255, 0.35);
+      color: var(--accent-purple);
+      font-weight: 600;
+    }
+
+    .active-filter-chip button {
+      color: inherit;
+      font-weight: 700;
+      line-height: 1;
+      padding: 0 2px;
+    }
+
+    /* Thread Cards */
+    .thread-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .thread-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: var(--r-m);
+      padding: 1.2rem 1.25rem;
+      transition: border-color 0.2s, transform 0.2s var(--ease-out), box-shadow 0.2s;
+    }
+
+    .thread-card:hover {
+      border-color: rgba(0, 229, 255, 0.3);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .thread-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .thread-author {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+
+    .thread-author-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .thread-author-name-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .thread-author-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .thread-author-name:hover {
+      color: var(--accent-cyan);
+    }
+
+    .role-badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.12rem 0.48rem;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      color: var(--accent-cyan);
+      background: rgba(0, 229, 255, 0.08);
+    }
+
+    .role-badge.role-coach {
+      border-color: rgba(245, 208, 0, 0.35);
+      color: var(--accent-yellow);
+      background: rgba(245, 208, 0, 0.08);
+    }
+
+    .role-badge.role-setter {
+      border-color: rgba(177, 79, 255, 0.35);
+      color: var(--accent-purple);
+      background: rgba(177, 79, 255, 0.08);
+    }
+
+    .thread-submeta {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .thread-title {
+      font-family: var(--font-display);
+      font-size: 1.12rem;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text);
+      margin-bottom: 0.45rem;
+      cursor: pointer;
+      transition: color 0.18s;
+    }
+
+    .thread-title:hover {
+      color: var(--accent-cyan);
+    }
+
+    .thread-body {
+      color: var(--text-muted);
+      font-size: 0.91rem;
+      line-height: 1.65;
+      margin-bottom: 0.85rem;
+      white-space: pre-line;
+    }
+
+    /* Progress Metrics Strip inside Progress Cards */
+    .progress-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+      padding: 0.65rem 0.8rem;
+      border-radius: var(--r-s);
+      background: rgba(0, 229, 255, 0.04);
+      border: 1px solid rgba(0, 229, 255, 0.15);
+    }
+
+    .progress-metric-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      padding-right: 0.6rem;
+      border-right: 1px solid var(--border-active);
+    }
+
+    .progress-metric-pill:last-child {
+      border-right: none;
+      padding-right: 0;
+    }
+
+    .progress-metric-val {
+      font-family: 'Bitcount', var(--font-display);
+      font-weight: 700;
+      color: var(--accent-cyan);
+      font-size: 0.88rem;
+    }
+
+    .thread-media-wrap {
+      position: relative;
+      border-radius: var(--r-s);
+      overflow: hidden;
+      margin-bottom: 0.85rem;
+      max-height: 280px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .thread-media-wrap img {
+      width: 100%;
+      height: 240px;
+      object-fit: cover;
+      transition: transform 0.35s ease;
+    }
+
+    .thread-card:hover .thread-media-wrap img {
+      transform: scale(1.02);
+    }
+
+    .thread-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .thread-tag-chip {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .thread-tag-chip:hover {
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    .thread-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .thread-actions-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .action-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      padding: 0.32rem 0.72rem;
+      border-radius: var(--r-xl);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      transition: all 0.18s;
+    }
+
+    .action-pill:hover {
+      color: var(--text);
+      border-color: var(--border-active);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .action-pill.is-active {
+      color: var(--accent-cyan);
+      background: rgba(0, 229, 255, 0.12);
+      border-color: rgba(0, 229, 255, 0.4);
+    }
+
+    .action-pill.is-saved {
+      color: var(--accent-yellow);
+      background: rgba(245, 208, 0, 0.12);
+      border-color: rgba(245, 208, 0, 0.38);
+    }
+
+    .action-pill.btn-danger-ghost:hover {
+      color: var(--accent-pink);
+      border-color: rgba(255, 77, 141, 0.4);
+      background: rgba(255, 77, 141, 0.08);
+    }
+
+    /* Right Sidebar: Weekly Leaderboard */
+    .leaderboard-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .leaderboard-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      width: 100%;
+      padding: 0.55rem 0.65rem;
+      border-radius: var(--r-s);
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      text-align: left;
+      transition: border-color 0.18s, background 0.18s;
+      cursor: pointer;
+    }
+
+    .leaderboard-row:hover {
+      border-color: rgba(0, 229, 255, 0.32);
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    .leaderboard-left {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .leaderboard-rank {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Bitcount', var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+    }
+
+    .leaderboard-rank.rank-1 {
+      background: rgba(245, 208, 0, 0.16);
+      color: var(--accent-yellow);
+      border: 1px solid rgba(245, 208, 0, 0.38);
+    }
+
+    .leaderboard-rank.rank-2 {
+      background: rgba(0, 229, 255, 0.14);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(0, 229, 255, 0.34);
+    }
+
+    .leaderboard-rank.rank-3 {
+      background: rgba(177, 79, 255, 0.14);
+      color: var(--accent-purple);
+      border: 1px solid rgba(177, 79, 255, 0.34);
+    }
+
+    .leaderboard-user-text {
+      min-width: 0;
+    }
+
+    .leaderboard-user-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    .leaderboard-row:hover .leaderboard-user-name {
+      color: var(--accent-cyan);
+    }
+
+    .leaderboard-user-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    .leaderboard-score {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.25rem;
+      flex-shrink: 0;
+      padding: 0.2rem 0.55rem;
+      border-radius: var(--r-xl);
+      background: rgba(0, 229, 255, 0.08);
+      border: 1px solid rgba(0, 229, 255, 0.2);
+    }
+
+    .leaderboard-score-num {
+      font-family: 'Bitcount', var(--font-display);
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--accent-cyan);
+    }
+
+    .leaderboard-score-unit {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    /* ── Modals (Composer, Thread Reader, Profile) ─────────── */
+    .cf-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 9, 16, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+
+    .cf-modal-backdrop.is-open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .cf-modal-sheet {
+      background: var(--surface);
+      border: 1px solid var(--border-active);
+      border-radius: var(--r-l);
+      max-width: 680px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      position: relative;
+      padding: clamp(1.35rem, 3vw, 2rem);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      transform: translateY(16px) scale(0.985);
+      transition: transform 0.25s var(--ease-out);
+    }
+
+    .cf-modal-backdrop.is-open .cf-modal-sheet {
+      transform: translateY(0) scale(1);
+    }
+
+    .cf-modal-close {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-active);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      transition: background 0.18s, transform 0.2s;
+    }
+
+    .cf-modal-close:hover {
+      background: rgba(255, 255, 255, 0.14);
+      transform: rotate(90deg);
+    }
+
+    .composer-type-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 0.3rem;
+      border-radius: var(--r-m);
+      border: 1px solid var(--border);
+      margin-bottom: 1.15rem;
+    }
+
+    .composer-type-btn {
+      padding: 0.55rem 0.75rem;
+      border-radius: calc(var(--r-m) - 4px);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: all 0.18s;
+    }
+
+    .composer-type-btn.active {
+      background: rgba(0, 229, 255, 0.14);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+    }
+
+    .cf-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+    }
+
+    .cf-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .cf-field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+    }
+
+    .cf-field input,
+    .cf-field select,
+    .cf-field textarea {
+      width: 100%;
+      padding: 0.62rem 0.85rem;
+      border-radius: var(--r-s);
+      border: 1px solid var(--border-active);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.18s, background 0.18s;
+    }
+
+    .cf-field input:focus,
+    .cf-field select:focus,
+    .cf-field textarea:focus {
+      border-color: var(--accent-cyan);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .cf-field select option {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .cf-progress-fields {
+      padding: 0.85rem;
+      border-radius: var(--r-s);
+      background: rgba(0, 229, 255, 0.04);
+      border: 1px solid rgba(0, 229, 255, 0.18);
+      margin-bottom: 0.9rem;
+    }
+
+    .cf-progress-fields[hidden] {
+      display: none;
+    }
+
+    /* Replies section inside Detail Modal */
+    .replies-wrap {
+      margin-top: 1.25rem;
+      padding-top: 1.15rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .reply-item {
+      padding: 0.8rem 0.95rem;
+      border-radius: var(--r-s);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+      margin-bottom: 0.65rem;
+    }
+
+    .reply-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.35rem;
+      font-size: 0.82rem;
+    }
+
+    .reply-author {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .reply-time {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .reply-text {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    /* Toast feedback */
+    .cf-toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1200;
+      background: var(--surface);
+      border: 1px solid var(--accent-cyan);
+      color: var(--text);
+      padding: 0.65rem 1.1rem;
+      border-radius: var(--r-xl);
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .cf-toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 2.75rem 1.25rem;
+      border-radius: var(--r-m);
+      border: 1px dashed var(--border-active);
+      color: var(--text-muted);
+    }
+
+    /* ── Light Mode Overrides ───────────────────────────────── */
+    [data-theme="light"] .cf-panel,
+    [data-theme="light"] .composer-trigger-card,
+    [data-theme="light"] .thread-card,
+    body.light-theme .cf-panel,
+    body.light-theme .composer-trigger-card,
+    body.light-theme .thread-card {
+      background: #ffffff;
+      border-color: rgba(0, 0, 0, 0.08);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+    }
+
+    [data-theme="light"] .thread-card:hover,
+    body.light-theme .thread-card:hover {
+      border-color: rgba(0, 114, 178, 0.35);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.07);
+    }
+
+    [data-theme="light"] .circle-btn:hover,
+    body.light-theme .circle-btn:hover {
+      background: rgba(0, 0, 0, 0.04);
+      color: #0e1017;
+    }
+
+    [data-theme="light"] .circle-btn.active,
+    body.light-theme .circle-btn.active {
+      background: rgba(0, 114, 178, 0.1);
+      border-color: rgba(0, 114, 178, 0.3);
+      color: #0072b2;
+    }
+
+    [data-theme="light"] .circle-count,
+    body.light-theme .circle-count {
+      background: rgba(0, 0, 0, 0.06);
+      color: #4d5366;
+    }
+
+    [data-theme="light"] .circle-btn.active .circle-count,
+    body.light-theme .circle-btn.active .circle-count {
+      background: rgba(0, 114, 178, 0.14);
+      color: #0072b2;
+    }
+
+    [data-theme="light"] .community-search-box input,
+    [data-theme="light"] .composer-fake-input,
+    [data-theme="light"] .cf-field input,
+    [data-theme="light"] .cf-field select,
+    [data-theme="light"] .cf-field textarea,
+    body.light-theme .community-search-box input,
+    body.light-theme .composer-fake-input,
+    body.light-theme .cf-field input,
+    body.light-theme .cf-field select,
+    body.light-theme .cf-field textarea {
+      background: #f4f6fa;
+      border-color: rgba(0, 0, 0, 0.12);
+      color: #0e1017;
+    }
+
+    [data-theme="light"] .composer-fake-input {
+      color: #4d5366;
+    }
+
+    [data-theme="light"] .quick-mode-btn,
+    [data-theme="light"] .feed-tab-btn,
+    [data-theme="light"] .action-pill,
+    [data-theme="light"] .thread-tag-chip,
+    [data-theme="light"] .leaderboard-row,
+    [data-theme="light"] .reply-item,
+    body.light-theme .quick-mode-btn,
+    body.light-theme .feed-tab-btn,
+    body.light-theme .action-pill,
+    body.light-theme .thread-tag-chip,
+    body.light-theme .leaderboard-row,
+    body.light-theme .reply-item {
+      background: #f7f8fb;
+      border-color: rgba(0, 0, 0, 0.08);
+    }
+
+    [data-theme="light"] .leaderboard-row:hover,
+    body.light-theme .leaderboard-row:hover {
+      border-color: rgba(0, 114, 178, 0.35);
+      background: #f0f4fa;
+    }
+
+    [data-theme="light"] .leaderboard-score,
+    body.light-theme .leaderboard-score {
+      background: rgba(0, 114, 178, 0.08);
+      border-color: rgba(0, 114, 178, 0.24);
+    }
+
+    [data-theme="light"] .leaderboard-rank.rank-1,
+    body.light-theme .leaderboard-rank.rank-1 {
+      background: rgba(158, 119, 0, 0.14);
+      border-color: rgba(158, 119, 0, 0.35);
+      color: #8a6600;
+    }
+
+    [data-theme="light"] .feed-tab-btn.active,
+    [data-theme="light"] .action-pill.is-active,
+    [data-theme="light"] .composer-type-btn.active,
+    body.light-theme .feed-tab-btn.active,
+    body.light-theme .action-pill.is-active,
+    body.light-theme .composer-type-btn.active {
+      background: rgba(0, 114, 178, 0.1);
+      border-color: rgba(0, 114, 178, 0.35);
+      color: #0072b2;
+    }
+
+    [data-theme="light"] .spotlight-banner,
+    body.light-theme .spotlight-banner {
+      background: linear-gradient(135deg, rgba(0, 114, 178, 0.07) 0%, rgba(108, 43, 217, 0.07) 100%);
+      border-color: rgba(0, 114, 178, 0.25);
+    }
+
+    [data-theme="light"] .progress-metrics,
+    [data-theme="light"] .cf-progress-fields,
+    body.light-theme .progress-metrics,
+    body.light-theme .cf-progress-fields {
+      background: rgba(0, 114, 178, 0.05);
+      border-color: rgba(0, 114, 178, 0.18);
+    }
+
+    [data-theme="light"] .cf-modal-backdrop,
+    body.light-theme .cf-modal-backdrop {
+      background: rgba(14, 16, 23, 0.55);
+    }
+
+    [data-theme="light"] .cf-modal-close,
+    body.light-theme .cf-modal-close {
+      background: rgba(0, 0, 0, 0.06);
+      border-color: rgba(0, 0, 0, 0.12);
+      color: #0e1017;
+    }
+
+    /* ── Responsive Breakpoints ─────────────────────────────── */
+    @media (max-width: 1080px) {
+      .community-shell {
+        grid-template-columns: 205px minmax(0, 1fr);
+      }
+
+      .community-sidebar-right {
+        position: static;
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        align-items: start;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .community-shell {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+
+      .community-sidebar-left {
+        position: static;
+      }
+
+
+      .circles-nav {
+        flex-direction: row;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        scrollbar-width: none;
+      }
+
+      .circles-nav::-webkit-scrollbar {
+        display: none;
+      }
+
+      .circle-btn {
+        width: auto;
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 0.45rem 0.85rem;
+      }
+
+      .community-sidebar-right {
+        grid-template-columns: 1fr;
+      }
+
+      .cf-form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- ── Navigation ─────────────────────────────────────────── -->
+  <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+    <div class="container nav-inner">
+      <a href="index.html" class="nav-logo" aria-label="ClimbFit homepage">
+        <img src="assets/brand/logo.png" alt="ClimbFit" class="nav-logo-img logo-dark-theme" height="30">
+        <img src="assets/brand/logo-dark.png" alt="ClimbFit" class="nav-logo-img logo-light-theme" height="30">
+      </a>
+      <div class="nav-links" role="menubar" aria-label="Site navigation">
+        <a href="index.html" role="menuitem">Home</a>
+
+        <!-- Services Dropdown -->
+        <div class="nav-dropdown" role="none">
+          <button type="button" class="nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false"
+            id="services-menu-btn">
+            <span>Services</span>
+            <svg class="dropdown-chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none"
+              stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+          <div class="nav-dropdown-menu" role="menu" aria-labelledby="services-menu-btn">
+            <a href="services.html" class="nav-dropdown-item" role="menuitem">
+              <span class="dropdown-item-title">All Services &amp; Products</span>
+              <span class="dropdown-item-desc">Turnkey setups, hardware &amp; installation</span>
+            </a>
+            <a href="training-board.html" class="nav-dropdown-item" role="menuitem">
+              <span class="dropdown-item-title">Modular Training Boards</span>
+              <span class="dropdown-item-desc">Sizes S, M, L with RGB LED holds</span>
+            </a>
+            <a href="training-board.html#mobile-app" class="nav-dropdown-item" role="menuitem">
+              <span class="dropdown-item-title">Mobile App</span>
+              <span class="dropdown-item-desc">Route setter, LED sync &amp; climber logbook</span>
+            </a>
+            <a href="services.html#custom-solutions" class="nav-dropdown-item" role="menuitem">
+              <span class="dropdown-item-title">Custom Solutions</span>
+              <span class="dropdown-item-desc">Atrium adventure towers &amp; bespoke geometries</span>
+            </a>
+          </div>
+        </div>
+
+        <a href="community.html" role="menuitem">Community</a>
+
+        <!-- Company Dropdown -->
+        <div class="nav-dropdown" role="none">
+          <button type="button" class="nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false"
+            id="company-menu-btn">
+            <span>Company</span>
+            <svg class="dropdown-chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none"
+              stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+          <div class="nav-dropdown-menu" role="menu" aria-labelledby="company-menu-btn">
+            <a href="about.html" class="nav-dropdown-item" role="menuitem">
+              <span class="dropdown-item-title">About Us</span>
+              <span class="dropdown-item-desc">Our mission, story &amp; founder's note</span>
+            </a>
+            <a href="blog.html" class="nav-dropdown-item" role="menuitem">
+              <span class="dropdown-item-title">Blog &amp; Stories</span>
+              <span class="dropdown-item-desc">Engineering updates &amp; PE case studies</span>
+            </a>
+            <a href="support.html" class="nav-dropdown-item" role="menuitem">
+              <span class="dropdown-item-title">Help &amp; Support</span>
+              <span class="dropdown-item-desc">Pairing guides, FAQs &amp; technical care</span>
+            </a>
+            <a href="about.html#contact" class="nav-dropdown-item" role="menuitem">
+              <span class="dropdown-item-title">Contact</span>
+              <span class="dropdown-item-desc">Discuss your facility layout &amp; pricing</span>
+            </a>
+          </div>
+        </div>
+
+        <a href="about.html#contact" class="nav-cta" role="menuitem">Get in Touch</a>
+      </div>
+      <div class="nav-controls">
+        <button class="theme-toggle" aria-label="Switch to light mode" id="theme-btn">
+          <span class="icon-moon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </span>
+        </button>
+        <button class="nav-menu-btn" aria-label="Open navigation menu" aria-expanded="false"
+          aria-controls="nav-links-mobile">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main-content">
+
+    <!-- ── Compact Community Header ───────────────────────────── -->
+    <section class="community-header" aria-labelledby="community-heading">
+      <div class="glow-orb community-header-orb-1" aria-hidden="true"></div>
+      <div class="glow-orb community-header-orb-2" aria-hidden="true"></div>
+      <div class="container">
+        <div class="community-header-top">
+          <div class="community-title-wrap">
+            <span class="tag tag-cyan">ClimbFit Community · Forum</span>
+            <h1 id="community-heading">Climb, Share, <span class="gradient-text">Progress.</span></h1>
+            <p>Post a thread, log board sends, read workshop blogs, and discover climbers, coaches, and setters across
+              India.</p>
+          </div>
+          <div class="community-header-actions">
+            <button type="button" class="btn btn-primary" data-open-composer="thread">
+              + Post Thread
+            </button>
+            <button type="button" class="btn btn-outline" data-open-composer="progress">
+              ⚡ Share Progress
+            </button>
+          </div>
+        </div>
+
+        <div class="community-search-row">
+          <div class="community-search-box">
+            <span class="community-search-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </span>
+            <input type="text" id="community-search" placeholder="Search threads, progress logs, grades, or climbers..."
+              aria-label="Search community posts">
+          </div>
+          <div class="community-live-stats" aria-label="Community activity overview">
+            <span><strong class="community-stat-num" id="stat-total-threads">0</strong>Threads</span>
+            <span><strong class="community-stat-num" id="stat-total-sends">0</strong>Progress Logs</span>
+            <span><strong class="community-stat-num" id="stat-total-users">0</strong>Climbers</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Main Forum Workspace ───────────────────────────────── -->
+    <section class="community-workspace" aria-label="Community feed and circles">
+      <div class="container">
+        <div class="community-shell">
+
+          <!-- Left Column: Circles -->
+          <aside class="community-sidebar-left" aria-label="Community circles">
+            <div class="cf-panel">
+              <div class="cf-panel-title">
+                <span>Circles</span>
+              </div>
+              <nav class="circles-nav" id="circles-nav" aria-label="Filter by circle">
+                <button type="button" class="circle-btn active" data-circle="all">
+                  <span class="circle-btn-left"><span>🌐</span><span>All Feed</span></span>
+                  <span class="circle-count" data-count-circle="all">0</span>
+                </button>
+                <button type="button" class="circle-btn" data-circle="progress">
+                  <span class="circle-btn-left"><span>⚡</span><span>Progress &amp; Sends</span></span>
+                  <span class="circle-count" data-count-circle="progress">0</span>
+                </button>
+                <button type="button" class="circle-btn" data-circle="training">
+                  <span class="circle-btn-left"><span>🧗</span><span>Training &amp; Routes</span></span>
+                  <span class="circle-count" data-count-circle="training">0</span>
+                </button>
+                <button type="button" class="circle-btn" data-circle="hardware">
+                  <span class="circle-btn-left"><span>💡</span><span>Board &amp; App Q&amp;A</span></span>
+                  <span class="circle-count" data-count-circle="hardware">0</span>
+                </button>
+                <button type="button" class="circle-btn" data-circle="blogs">
+                  <span class="circle-btn-left"><span>📖</span><span>Blogs &amp; Stories</span></span>
+                  <span class="circle-count" data-count-circle="blogs">0</span>
+                </button>
+                <button type="button" class="circle-btn" data-circle="facilities">
+                  <span class="circle-btn-left"><span>🏫</span><span>Gyms &amp; Schools</span></span>
+                  <span class="circle-count" data-count-circle="facilities">0</span>
+                </button>
+              </nav>
+            </div>
+          </aside>
+
+          <!-- Center Column: Composer + Spotlight + Feed -->
+          <div class="community-main-col">
+
+            <!-- Quick Composer Trigger -->
+            <div class="composer-trigger-card">
+              <div class="composer-trigger-row">
+                <div class="user-avatar" id="composer-user-avatar" aria-hidden="true">GC</div>
+                <button type="button" class="composer-fake-input" data-open-composer="thread">
+                  Share a climb, ask for beta, or start a thread...
+                </button>
+              </div>
+              <div class="composer-quick-modes">
+                <button type="button" class="quick-mode-btn" data-open-composer="thread">💬 New Thread</button>
+                <button type="button" class="quick-mode-btn" data-open-composer="progress">⚡ Log Board Send</button>
+                <button type="button" class="quick-mode-btn" data-open-composer="question">❓ Ask Q&amp;A</button>
+              </div>
+            </div>
+
+            <!-- Feed Sort & Filter Bar -->
+            <div class="feed-controls">
+              <div class="feed-tabs" role="tablist" aria-label="Sort community feed">
+                <button type="button" class="feed-tab-btn active" data-sort="latest" role="tab"
+                  aria-selected="true">Latest</button>
+                <button type="button" class="feed-tab-btn" data-sort="top" role="tab" aria-selected="false">Top
+                  Voted</button>
+                <button type="button" class="feed-tab-btn" data-sort="progress" role="tab"
+                  aria-selected="false">Progress Only</button>
+                <button type="button" class="feed-tab-btn" data-sort="saved" role="tab"
+                  aria-selected="false">Saved</button>
+              </div>
+              <div id="active-filter-indicator"></div>
+            </div>
+
+            <!-- Thread Feed Container -->
+            <div class="thread-list" id="community-feed" aria-live="polite">
+              <!-- Populated by js/community.js -->
+            </div>
+
+          </div>
+
+          <!-- Right Column: Weekly Leaderboard & First Session CTA -->
+          <aside class="community-sidebar-right" aria-label="Weekly leaderboard and welcome">
+
+            <div class="cf-panel">
+              <div class="cf-panel-title">
+                <span>Weekly Leaderboard</span>
+                <span style="font-size:0.72rem;text-transform:none;letter-spacing:0;color:var(--text-muted);">By
+                  climbs</span>
+              </div>
+              <div class="leaderboard-list" id="weekly-leaderboard-list">
+                <!-- Populated by js/community.js -->
+              </div>
+            </div>
+
+            <!-- First Session CTA Box -->
+            <div class="spotlight-banner" role="region" aria-label="Community welcome">
+              <div class="spotlight-copy">
+                <span class="tag tag-yellow" style="font-size:0.68rem;">First Session · Welcome</span>
+                <h2>Start Your ClimbFit Journey — Log Your First Send or Thread</h2>
+                <p>Introduce yourself, share what grade or drill you are working on, or ask questions about Standard
+                  Wall &amp; app setup.</p>
+              </div>
+              <button type="button" class="btn btn-primary" data-open-composer="progress"
+                style="padding:0.55rem 1.15rem;font-size:0.84rem;">
+                Log First Send →
+              </button>
+            </div>
+
+            <!-- External Community & Social Channels -->
+            <div class="cf-panel">
+              <div class="cf-panel-title">
+                <span>Also Connect On</span>
+              </div>
+              <div class="footer-social">
+                <a href="https://www.reddit.com/r/climbfitwall/" target="_blank" rel="noopener noreferrer" class="footer-social-link">r/climbfitwall</a>
+                <a href="https://www.reddit.com/r/interactiveclimbing/" target="_blank" rel="noopener noreferrer" class="footer-social-link">r/interactiveclimbing</a>
+                <a href="https://www.instagram.com/climbfit.walls/" target="_blank" rel="noopener noreferrer" class="footer-social-link">@climbfit.walls</a>
+                <a href="https://www.linkedin.com/company/145566906/" target="_blank" rel="noopener noreferrer" class="footer-social-link">LinkedIn</a>
+              </div>
+            </div>
+
+          </aside>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── Composer Modal (Post Thread / Share Progress) ──────── -->
+  <div class="cf-modal-backdrop" id="composer-modal" role="dialog" aria-modal="true"
+    aria-labelledby="composer-modal-title">
+    <div class="cf-modal-sheet">
+      <button type="button" class="cf-modal-close" data-close-modal="composer-modal"
+        aria-label="Close composer">✕</button>
+      <h2 id="composer-modal-title"
+        style="font-family:var(--font-display);font-size:1.35rem;font-weight:700;margin-bottom:0.3rem;">Create Community
+        Post</h2>
+      <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:1rem;">Start a discussion, ask for route beta,
+        or log a climbing session on your board.</p>
+
+      <div class="composer-type-tabs" role="tablist" aria-label="Post type">
+        <button type="button" class="composer-type-btn active" data-composer-mode="thread" role="tab"
+          aria-selected="true">💬 Post a Thread</button>
+        <button type="button" class="composer-type-btn" data-composer-mode="progress" role="tab" aria-selected="false">⚡
+          Share Progress</button>
+      </div>
+
+      <form id="community-composer-form">
+        <input type="hidden" id="composer-mode" value="thread">
+
+        <div class="cf-form-grid">
+          <div class="cf-field">
+            <label for="composer-circle">Circle</label>
+            <select id="composer-circle" required>
+              <option value="training">🧗 Training &amp; Routes</option>
+              <option value="progress">⚡ Progress &amp; Sends</option>
+              <option value="hardware">💡 Board &amp; App Q&amp;A</option>
+              <option value="facilities">🏫 Gyms &amp; Schools</option>
+            </select>
+          </div>
+          <div class="cf-field">
+            <label for="composer-tags">Tags (comma separated)</label>
+            <input type="text" id="composer-tags" placeholder="e.g. beta, warmup, size-m">
+          </div>
+        </div>
+
+        <div class="cf-field">
+          <label for="composer-title" id="composer-title-label">Thread Title *</label>
+          <input type="text" id="composer-title" required maxlength="140"
+            placeholder="e.g. Best 20-minute endurance circuit on Size M?">
+        </div>
+
+        <!-- Extra fields shown when Share Progress is selected -->
+        <div class="cf-progress-fields" id="composer-progress-fields" hidden>
+          <div
+            style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--accent-cyan);margin-bottom:0.65rem;">
+            Session &amp; Send Metrics
+          </div>
+          <div class="cf-form-grid" style="margin-bottom:0;">
+            <div class="cf-field" style="margin-bottom:0;">
+              <label for="progress-grade">Grade / Level</label>
+              <select id="progress-grade">
+                <option value="V0–V1">V0–V1 (Beginner)</option>
+                <option value="V2">V2</option>
+                <option value="V3" selected>V3</option>
+                <option value="V4">V4</option>
+                <option value="V5">V5</option>
+                <option value="V6+">V6+</option>
+                <option value="Game Drill">Interactive Game</option>
+              </select>
+            </div>
+            <div class="cf-field" style="margin-bottom:0;">
+              <label for="progress-board">Board Size</label>
+              <select id="progress-board">
+                <option value="Size S (8×12)">Size S (8×12 ft)</option>
+                <option value="Size M (12×12)" selected>Size M (12×12 ft)</option>
+                <option value="Size L (15×12)">Size L (15×12 ft)</option>
+                <option value="Custom Wall">Custom Wall</option>
+              </select>
+            </div>
+            <div class="cf-field" style="margin-bottom:0;">
+              <label for="progress-angle">Wall Angle</label>
+              <select id="progress-angle">
+                <option value="Vertical (0°)">Vertical (0°)</option>
+                <option value="15° Overhang">15° Overhang</option>
+                <option value="25° Overhang" selected>25° Overhang</option>
+                <option value="35° Overhang">35° Overhang</option>
+              </select>
+            </div>
+            <div class="cf-field" style="margin-bottom:0;">
+              <label for="progress-milestone">Milestone / Attempts</label>
+              <input type="text" id="progress-milestone" maxlength="40" placeholder="e.g. Flash · 2nd try · 5 sends">
+            </div>
+          </div>
+        </div>
+
+        <div class="cf-field">
+          <label for="composer-body">Details / Notes *</label>
+          <textarea id="composer-body" rows="4" required maxlength="1500"
+            placeholder="Write your thoughts, climb beta, setup feedback, or progress update..."></textarea>
+        </div>
+
+        <div
+          style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:0.5rem;">
+          <span style="font-size:0.78rem;color:var(--text-muted);">Posting as <strong id="composer-posting-as">Guest
+              Climber</strong> · <button type="button" id="edit-profile-btn"
+              style="color:var(--accent-cyan);font-weight:600;font-size:0.78rem;">Edit name</button></span>
+          <div style="display:flex;gap:0.65rem;">
+            <button type="button" class="btn btn-outline" data-close-modal="composer-modal"
+              style="padding:0.55rem 1.1rem;font-size:0.86rem;">Cancel</button>
+            <button type="submit" class="btn btn-primary" style="padding:0.55rem 1.35rem;font-size:0.86rem;">Publish
+              →</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Thread Detail & Replies Modal ──────────────────────── -->
+  <div class="cf-modal-backdrop" id="thread-modal" role="dialog" aria-modal="true" aria-label="Thread discussion">
+    <div class="cf-modal-sheet">
+      <button type="button" class="cf-modal-close" data-close-modal="thread-modal" aria-label="Close thread">✕</button>
+      <div id="thread-modal-body">
+        <!-- Populated dynamically by js/community.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Edit Profile Modal ─────────────────────────────────── -->
+  <div class="cf-modal-backdrop" id="profile-modal" role="dialog" aria-modal="true"
+    aria-labelledby="profile-modal-title">
+    <div class="cf-modal-sheet" style="max-width:460px;">
+      <button type="button" class="cf-modal-close" data-close-modal="profile-modal"
+        aria-label="Close profile editor">✕</button>
+      <h2 id="profile-modal-title"
+        style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;margin-bottom:0.35rem;">Edit Climber
+        Profile</h2>
+      <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:1rem;">Personalize how your name and home board
+        appear when you post threads or replies.</p>
+      <form id="profile-editor-form">
+        <div class="cf-field">
+          <label for="profile-name">Display Name *</label>
+          <input type="text" id="profile-name" required maxlength="36" placeholder="e.g. Aarav Sharma">
+        </div>
+        <div class="cf-field">
+          <label for="profile-handle">Handle</label>
+          <input type="text" id="profile-handle" maxlength="24" placeholder="e.g. @aarav_climbs">
+        </div>
+        <div class="cf-form-grid">
+          <div class="cf-field">
+            <label for="profile-role">Role</label>
+            <select id="profile-role">
+              <option value="Climber">Climber</option>
+              <option value="Route Setter">Route Setter</option>
+              <option value="PE Coach">PE Coach</option>
+              <option value="Gym Owner">Gym Owner</option>
+            </select>
+          </div>
+          <div class="cf-field">
+            <label for="profile-board">Home Wall</label>
+            <select id="profile-board">
+              <option value="Standard Wall S">Standard Wall S</option>
+              <option value="Standard Wall M">Standard Wall M</option>
+              <option value="Standard Wall L">Standard Wall L</option>
+              <option value="Custom Setup">Custom Setup</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.65rem;margin-top:0.4rem;">
+          <button type="button" class="btn btn-outline" data-close-modal="profile-modal"
+            style="padding:0.5rem 1rem;font-size:0.85rem;">Cancel</button>
+          <button type="submit" class="btn btn-primary" style="padding:0.5rem 1.25rem;font-size:0.85rem;">Save
+            Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="cf-toast" id="cf-toast" role="status" aria-live="polite"></div>
+
+  <!-- ── Footer ─────────────────────────────────────────────── -->
+  <footer class="site-footer" aria-label="Site footer">
+    <div class="container footer-inner">
+      <a href="index.html" class="nav-logo" aria-label="ClimbFit homepage">
+        <img src="assets/brand/logo.png" alt="ClimbFit" class="nav-logo-img logo-dark-theme" height="26" loading="lazy">
+        <img src="assets/brand/logo-dark.png" alt="ClimbFit" class="nav-logo-img logo-light-theme" height="26"
+          loading="lazy">
+      </a>
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="services.html">Our Services</a>
+        <a href="training-board.html">Training Board</a>
+        <a href="community.html" aria-current="page">Community</a>
+        <a href="about.html">About Us</a>
+        <a href="blog.html">Blog &amp; Stories</a>
+        <a href="support.html">Help &amp; Support</a>
+        <a href="about.html#contact">Contact</a>
+        <a href="assets/ClimbFit-Brochure-2026.pdf" download="ClimbFit-Brochure-2026.pdf"
+          style="color:var(--accent-yellow);">2026 Brochure (PDF)</a>
+        <button type="button" class="footer-link-btn" data-cookie-settings
+          style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:0.875rem;">Cookie
+          Settings</button>
+      </nav>
+      <div class="footer-social" aria-label="ClimbFit social and community channels">
+        <a href="https://www.instagram.com/climbfit.walls/" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="ClimbFit on Instagram (@climbfit.walls)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+          <span>@climbfit.walls</span>
+        </a>
+        <a href="https://www.linkedin.com/company/145566906/" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="ClimbFit on LinkedIn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>
+          <span>LinkedIn</span>
+        </a>
+        <a href="https://www.reddit.com/r/climbfitwall/" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="r/climbfitwall on Reddit">
+          <span>r/climbfitwall</span>
+        </a>
+        <a href="https://www.reddit.com/r/interactiveclimbing/" target="_blank" rel="noopener noreferrer" class="footer-social-link" aria-label="r/interactiveclimbing on Reddit">
+          <span>r/interactiveclimbing</span>
+        </a>
+      </div>
+      <p class="body-s text-muted">
+        <small>© 2026 ClimbFit Technologies. Proudly built in India. Started in 2023. All rights reserved.</small>
+      </p>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+  <script src="js/community.js"></script>
+  <script src="js/cookie-consent.js" defer></script>
+</body>
+
+</html>
