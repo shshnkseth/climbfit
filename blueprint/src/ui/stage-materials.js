@@ -1,5 +1,5 @@
-import { formatDims2D, formatLength } from '../engine/units.js?v=14';
-import { ICONS } from './icons.js?v=14';
+import { formatDims2D, formatLength } from '../engine/units.js?v=15';
+import { ICONS } from './icons.js?v=15';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {

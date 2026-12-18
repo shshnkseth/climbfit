@@ -2,11 +2,11 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=14';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=14';
-import { buildAllViews } from '../drawings/views.js?v=14';
-import { BASE_SVG_H, BASE_SVG_W, renderSceneToSvg } from '../drawings/svg-renderer.js?v=14';
-import { ICONS } from './icons.js?v=14';
+} from '../engine/constants.js?v=15';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=15';
+import { buildAllViews } from '../drawings/views.js?v=15';
+import { BASE_SVG_H, BASE_SVG_W, renderSceneToSvg } from '../drawings/svg-renderer.js?v=15';
+import { ICONS } from './icons.js?v=15';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },

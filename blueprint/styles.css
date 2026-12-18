@@ -76,21 +76,23 @@ body {
 }
 
 .app-shell {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 /* Top Bar */
 .top-bar {
+  flex-shrink: 0;
   background: var(--bg-header);
   color: var(--text-on-dark);
   display: flex;
   align-items: stretch;
   justify-content: space-between;
   border-bottom: 1px solid #393939;
-  min-height: 46px;
+  min-height: 44px;
   flex-wrap: wrap;
 }
 
@@ -237,7 +239,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 11px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -262,6 +264,8 @@ body {
 /* Main Workspace with subtle drafting grid */
 .workspace {
   flex: 1;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background-color: var(--bg-shell);
@@ -273,8 +277,14 @@ body {
 
 .stage-panel {
   flex: 1;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+#stage-materials {
+  overflow-y: auto;
 }
 
 .stage-panel[hidden] {
@@ -283,9 +293,10 @@ body {
 
 /* Footer */
 .bottom-bar {
+  flex-shrink: 0;
   background: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
-  padding: 7px 18px;
+  padding: 5px 16px;
   font-size: 11.5px;
   color: var(--text-secondary);
   display: flex;
@@ -707,6 +718,9 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 .drawing-toolbar {
@@ -769,11 +783,11 @@ body {
 
 .svg-viewport {
   flex: 1;
-  min-height: 480px;
-  padding: 12px;
+  min-height: 0;
+  padding: 8px;
   display: flex;
-  align-items: stretch;
-  justify-content: stretch;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   position: relative;
   cursor: grab;
@@ -786,6 +800,8 @@ body {
 .svg-canvas {
   width: 100%;
   height: 100%;
+  max-width: 100%;
+  max-height: 100%;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   display: block;
@@ -1104,27 +1120,30 @@ body {
 /* Merged Design & Blueprint Side-by-Side Layout */
 .design-workspace {
   flex: 1;
+  height: 100%;
   display: grid;
-  grid-template-columns: 348px minmax(0, 1fr);
+  grid-template-columns: clamp(288px, 23vw, 332px) minmax(0, 1fr);
   min-height: 0;
 }
 
 .config-sidebar {
   background: var(--bg-surface);
   border-right: 1px solid var(--border-subtle);
-  padding: 14px 16px;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
   overflow-y: auto;
 }
 
 .cfg-block {
   border-bottom: 1px solid var(--border-subtle);
-  padding-bottom: 13px;
+  padding-bottom: 9px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 7px;
 }
 
 .cfg-head {
@@ -1206,7 +1225,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 6px 9px;
   background: var(--bg-shell);
   border: 1px solid var(--border-subtle);
   cursor: pointer;
@@ -1287,7 +1306,7 @@ body {
   text-align: left;
   background: var(--bg-shell);
   border: 1px solid var(--border-subtle);
-  padding: 9px 10px;
+  padding: 7px 9px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1382,10 +1401,10 @@ body {
 }
 
 .angle-btn--sm {
-  padding: 7px 4px;
+  padding: 5px 4px;
   font-size: 12px;
   text-align: center;
-  min-height: 34px;
+  min-height: 30px;
 }
 
 .custom-angle-inline {
@@ -1414,6 +1433,7 @@ body {
 }
 
 .drawing-toolbar {
+  flex-shrink: 0;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
   padding: 0 12px;
@@ -1421,10 +1441,12 @@ body {
   align-items: stretch;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .view-tabs {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: stretch;
   overflow-x: auto;
@@ -1442,11 +1464,12 @@ body {
 }
 
 .toolbar-right-group {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  padding: 5px 0;
+  flex-wrap: nowrap;
+  padding: 4px 0;
   margin-left: auto;
 }
 
@@ -1526,8 +1549,8 @@ body {
 
 .svg-viewport {
   flex: 1;
-  min-height: 420px;
-  padding: 10px;
+  min-height: 0;
+  padding: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1538,18 +1561,19 @@ body {
 
 .svg-canvas {
   width: 100%;
-  height: auto;
+  height: 100%;
+  max-width: 100%;
   max-height: 100%;
-  aspect-ratio: 1120 / 740;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   display: block;
 }
 
 .blueprint-bottom-bar {
+  flex-shrink: 0;
   background: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
-  padding: 8px 14px;
+  padding: 6px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1614,19 +1638,44 @@ body {
   z-index: 20;
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 960px) {
+  .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .workspace,
+  .stage-panel,
+  #stage-materials,
+  .design-workspace,
+  .blueprint-main {
+    height: auto;
+    min-height: auto;
+    overflow: visible;
+  }
+
   .design-workspace {
     grid-template-columns: 1fr;
   }
 
   .config-sidebar {
+    height: auto;
+    overflow: visible;
     border-right: none;
     border-bottom: 1px solid var(--border-subtle);
   }
 
   .svg-viewport {
-    min-height: 280px;
+    min-height: 260px;
     padding: 8px;
+  }
+
+  .svg-canvas {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1260 / 720;
+    max-height: 68dvh;
   }
 }
 

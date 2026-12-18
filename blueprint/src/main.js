@@ -1,15 +1,15 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=14';
-import { calculateBlueprint } from './engine/calculator.js?v=14';
-import { parseShareSearch, buildShareUrl } from './engine/share.js?v=14';
-import { formatDims2D } from './engine/units.js?v=14';
-import { validateBlueprint } from './engine/validator.js?v=14';
-import { buildAllViews } from './drawings/views.js?v=14';
-import { exportSvgToPng, renderSceneToSvg } from './drawings/svg-renderer.js?v=14';
-import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=14';
-import { ICONS } from './ui/icons.js?v=14';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=14';
-import { renderDesignStage } from './ui/stage-design.js?v=14';
-import { renderMaterialsStage } from './ui/stage-materials.js?v=14';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=15';
+import { calculateBlueprint } from './engine/calculator.js?v=15';
+import { parseShareSearch, buildShareUrl } from './engine/share.js?v=15';
+import { formatDims2D } from './engine/units.js?v=15';
+import { validateBlueprint } from './engine/validator.js?v=15';
+import { buildAllViews } from './drawings/views.js?v=15';
+import { exportSvgToPng, renderSceneToSvg } from './drawings/svg-renderer.js?v=15';
+import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=15';
+import { ICONS } from './ui/icons.js?v=15';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=15';
+import { renderDesignStage } from './ui/stage-design.js?v=15';
+import { renderMaterialsStage } from './ui/stage-materials.js?v=15';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',

@@ -1,11 +1,11 @@
 /**
  * Interactive SVG Renderer for shared DrawingScene IR.
- * Uses a 1120 x 740 base coordinate space with pan/zoom via viewBox.
+ * Uses a 1260 x 720 (1.75:1 widescreen) base coordinate space with pan/zoom via viewBox.
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-export const BASE_SVG_W = 1120;
-export const BASE_SVG_H = 740;
+export const BASE_SVG_W = 1260;
+export const BASE_SVG_H = 720;
 
 function el(tag, attrs = {}, textContent = null) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -284,7 +284,11 @@ function renderTitleBlock(svg, scene, meta, scale, isDark) {
     })
   );
 
-  const dividers = [barX + 390, barX + 680, barX + 910];
+  const dividers = [
+    barX + Math.round(barW * 0.37),
+    barX + Math.round(barW * 0.65),
+    barX + Math.round(barW * 0.85)
+  ];
   for (const dx of dividers) {
     svg.appendChild(
       el('line', {
