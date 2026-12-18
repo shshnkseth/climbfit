@@ -57,17 +57,17 @@ export const FRAME_CONFIGS = {
 export const ANGLE_PRESETS = [5, 10, 15, 20, 25, 30];
 
 export const PIPE_PROFILES = {
-  '40x20x1.8': {
-    id: '40x20x1.8',
-    label: '40 × 20 × 1.8 mm MS RHS',
+  '20x40x2.0': {
+    id: '20x40x2.0',
+    label: '20 × 40 × 2.0 mm MS RHS (Modular)',
     widthMm: 20,
     depthMm: 40,
-    thicknessMm: 1.8,
+    thicknessMm: 2.0,
     shape: 'rect'
   },
   '40x40x2.0': {
     id: '40x40x2.0',
-    label: '40 × 40 × 2.0 mm MS SHS',
+    label: '40 × 40 × 2.0 mm MS SHS (Fixed)',
     widthMm: 40,
     depthMm: 40,
     thicknessMm: 2.0,
@@ -89,14 +89,6 @@ export const PIPE_PROFILES = {
     thicknessMm: 2.5,
     shape: 'square'
   },
-  '50x50x3.0': {
-    id: '50x50x3.0',
-    label: '50 × 50 × 3.0 mm MS SHS',
-    widthMm: 50,
-    depthMm: 50,
-    thicknessMm: 3.0,
-    shape: 'square'
-  },
   '60x40x2.5': {
     id: '60x40x2.5',
     label: '60 × 40 × 2.5 mm MS RHS',
@@ -110,7 +102,7 @@ export const PIPE_PROFILES = {
 export const DEFAULT_ADVANCED_PARAMS = {
   widthFt: 12,
   heightFt: 12,
-  pipeProfileId: '40x20x1.8',
+  pipeProfileId: 'auto',
   plywoodThicknessMm: 18,
   studSpacingMm: 610,         // 2 ft centers
   gridPitchXMm: 200,
@@ -136,7 +128,7 @@ export const DEFAULT_ADVANCED_PARAMS = {
  * Default unit prices in INR (editable by user and persisted in localStorage).
  */
 export const DEFAULT_UNIT_PRICES_INR = {
-  steel_pipe_m: 145,        // INR per running meter of 40x20x1.8mm MS RHS pipe
+  steel_pipe_m: 175,        // INR per running meter of MS hollow pipe
   plywood_sheet: 3200,      // INR per 8x4 ft 18mm BWP plywood sheet
   tnut_set: 18,             // INR per M10 4-prong T-nut
   led_node: 45,             // INR per addressable RGB LED node

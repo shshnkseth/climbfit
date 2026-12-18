@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=5';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=5';
-import { roundTo } from '../engine/calculator.js?v=5';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=5';
+import { DrawingScene } from './primitives.js?v=6';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=6';
+import { roundTo } from '../engine/calculator.js?v=6';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=6';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
@@ -69,12 +69,29 @@ export function buildFrontView(blueprint, unit = 'mm') {
     });
   }
 
-  // Outer perimeter outline
+  // Outer perimeter outline + dashed inner edge of hidden perimeter steel pipe (inside board edges)
+  const pw = spec.pipeProfile.widthMm;
   scene.rect(0, 0, widthMm, heightMm, {
     fill: 'none',
     stroke: '#161616',
     width: 2.0
   });
+  scene.rect(pw, pw, Math.max(0, widthMm - 2 * pw), Math.max(0, heightMm - 2 * pw), {
+    fill: 'none',
+    stroke: '#0f62fe',
+    width: 0.8,
+    dash: '4 3',
+    opacity: 0.7
+  });
+  if (spec.includeKicker && spec.kickerHeightMm > 2 * pw) {
+    scene.rect(pw, -spec.kickerHeightMm + pw, Math.max(0, widthMm - 2 * pw), spec.kickerHeightMm - 2 * pw, {
+      fill: 'none',
+      stroke: '#0f62fe',
+      width: 0.8,
+      dash: '4 3',
+      opacity: 0.7
+    });
+  }
 
   // Panel seam dashed emphasis & subtle T-nut grid marks
   for (const sx of panelLayout.xSeamsMm) {
@@ -135,48 +152,62 @@ export function buildRearView(blueprint, unit = 'mm') {
   const { widthMm, heightMm } = spec;
   const isModular = frame.type === 'modular';
   const uLen = (mm) => formatLength(mm, unit);
+  const pw = spec.pipeProfile.widthMm;
+  const profileDesc = `${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm ${
+    isModular ? 'Hollow Rect (RHS)' : 'Hollow Square (SHS)'
+  }`;
 
   const scene = new DrawingScene({
     id: 'rear',
     title: isModular
-      ? 'REAR STRUCTURAL FRAME — MODULAR (8-FT / 4-FT)'
-      : 'REAR STRUCTURAL FRAME — FIXED PERIMETER',
-    subtitle: `${spec.pipeProfile.label} | ${frame.sectionsCount} section(s) | ${uLen(frame.totalPipeLengthMm)} pipe`,
-    scaleNote: 'REAR ELEVATION LOOKING AT STEEL STRUCTURE'
+      ? `REAR FRAME — MODULAR (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm RHS)`
+      : `REAR FRAME — FIXED (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm SHS)`,
+    subtitle: `${profileDesc} | Pipe ${uLen(pw)} inside board edges | ${uLen(frame.totalPipeLengthMm)} total`,
+    scaleNote: 'TRUE-SCALE PIPE THICKNESS FLUSH INSIDE BOARD EDGES'
   });
 
-  // Light wall face backing envelope
+  // Plywood board backing envelope (outer edges)
   scene.rect(0, 0, widthMm, heightMm, {
-    fill: '#f4f4f4',
-    stroke: '#c6c6c6',
-    width: 0.8
+    fill: '#f9f9fb',
+    stroke: '#161616',
+    width: 1.4
   });
 
-  const pw = spec.pipeProfile.widthMm;
+  const drawPipeMember = (m, fillHex = '#d0d7de', strokeHex = '#161616') => {
+    const isHoriz = Math.abs(m.y1 - m.y2) < 0.5;
+    const isVert = Math.abs(m.x1 - m.x2) < 0.5;
+    if (isHoriz) {
+      const x = Math.min(m.x1, m.x2);
+      const w = Math.abs(m.x2 - m.x1);
+      scene.rect(x, m.y1 - pw / 2, w, pw, { fill: fillHex, stroke: strokeHex, width: 0.9 });
+    } else if (isVert) {
+      const y = Math.min(m.y1, m.y2);
+      const h = Math.abs(m.y2 - m.y1);
+      scene.rect(m.x1 - pw / 2, y, pw, h, { fill: fillHex, stroke: strokeHex, width: 0.9 });
+    } else {
+      scene.line(m.x1, m.y1, m.x2, m.y2, {
+        stroke: '#0043ce',
+        width: 1.5,
+        dash: '5 3'
+      });
+    }
+  };
 
-  // Draw structural steel members
+  // Draw true-scale structural steel members inside board edges
   for (const m of frame.members) {
-    const isDiagonal = m.role.includes('Brace') || m.role.includes('Diagonal');
     const isOuter = m.role.includes('Top Rail') || m.role.includes('Bottom Rail') || m.role.includes('Stile');
-    scene.line(m.x1, m.y1, m.x2, m.y2, {
-      stroke: isDiagonal ? '#0043ce' : isOuter ? '#161616' : '#525252',
-      width: isOuter ? Math.max(2.2, pw * 0.05) : isDiagonal ? 1.4 : 1.7,
-      dash: isDiagonal ? '5 3' : undefined
-    });
+    drawPipeMember(m, isOuter ? '#c6ced8' : '#e0e4ea', '#161616');
   }
 
-  // Draw optional 1-ft kicker steel frame below y = 0
+  // Draw optional 1-ft kicker steel frame below y = 0 (flush inside kicker edges)
   if (spec.includeKicker && frame.kickerMembers?.length) {
     scene.rect(0, -spec.kickerHeightMm, widthMm, spec.kickerHeightMm, {
       fill: '#edf5ff',
-      stroke: '#8d8d8d',
-      width: 0.8
+      stroke: '#161616',
+      width: 1.3
     });
     for (const km of frame.kickerMembers) {
-      scene.line(km.x1, km.y1, km.x2, km.y2, {
-        stroke: '#161616',
-        width: 1.6
-      });
+      drawPipeMember(km, '#c6ced8', '#161616');
     }
     for (const ks of frame.kickerSeams || []) {
       for (let i = 1; i <= ks.boltCount; i += 1) {
@@ -186,6 +217,17 @@ export function buildRearView(blueprint, unit = 'mm') {
     }
     scene.dimension(0, -spec.kickerHeightMm, 0, 0, 270, `KICKER ${uLen(spec.kickerHeightMm)}`);
   }
+
+  // Callout noting pipe face width sits inside the board perimeter edge
+  scene.line(pw, heightMm - pw - 60, pw + 180, heightMm + 110, { stroke: '#0f62fe', width: 1.0 });
+  scene.text(pw + 195, heightMm + 115, `PIPE FACE ${uLen(pw)} INSIDE BOARD EDGE`, {
+    color: '#0f62fe',
+    size: 8.5,
+    align: 'left',
+    baseline: 'middle',
+    bold: true,
+    mono: true
+  });
 
   if (isModular) {
     for (const mod of frame.modules) {

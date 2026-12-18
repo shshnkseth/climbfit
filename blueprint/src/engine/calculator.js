@@ -13,7 +13,7 @@ import {
   STANDARD_PIPE_STOCK_MM,
   STEEL_DENSITY_KG_M3,
   WALL_SIZE_PRESETS
-} from './constants.js?v=5';
+} from './constants.js?v=6';
 
 export function roundTo(value, decimals = 2) {
   const factor = 10 ** decimals;
@@ -56,7 +56,12 @@ export function resolveConfig(rawConfig = {}) {
   const heightMm = ftToMm(heightFt);
 
   const angleDeg = clampNumber(rawConfig.angleDeg ?? 20, 0, 55, 20);
-  const pipeProfile = PIPE_PROFILES[adv.pipeProfileId] || PIPE_PROFILES['40x20x1.8'];
+  const autoProfile = frameConfig === 'modular' ? PIPE_PROFILES['20x40x2.0'] : PIPE_PROFILES['40x40x2.0'];
+  const pipeProfile =
+    adv.pipeProfileId && adv.pipeProfileId !== 'auto' && PIPE_PROFILES[adv.pipeProfileId]
+      ? PIPE_PROFILES[adv.pipeProfileId]
+      : autoProfile;
+  const isAutoPipe = !adv.pipeProfileId || adv.pipeProfileId === 'auto' || !PIPE_PROFILES[adv.pipeProfileId];
   const includeKicker = Boolean(rawConfig.includeKicker);
   const kickerHeightFt = includeKicker ? KICKER_HEIGHT_FT : 0;
   const kickerHeightMm = includeKicker ? KICKER_HEIGHT_MM : 0;
@@ -79,6 +84,7 @@ export function resolveConfig(rawConfig = {}) {
     areaSqFt: roundTo(widthFt * (heightFt + kickerHeightFt), 2),
     areaSqM: roundTo((widthMm * (heightMm + kickerHeightMm)) / 1e6, 2),
     angleDeg,
+    pipeProfileIdSetting: isAutoPipe ? 'auto' : pipeProfile.id,
     pipeProfile,
     pipeKgPerM: computePipeLinearMassKgPerM(pipeProfile),
     plywoodThicknessMm: clampNumber(adv.plywoodThicknessMm, 12, 25, 18),
@@ -1195,20 +1201,30 @@ export function calculateBlueprint(rawConfig = {}, unitPrices = {}) {
   const drillingGrid = calculateDrillingGrid(spec, panelLayout);
   const angleGeometry = calculateAngleGeometry(spec);
 
-  const modularFrame = calculateModularFrame(spec);
-  const fixedFrame = calculateFixedFrame(spec, panelLayout);
+  const modularSpec =
+    spec.pipeProfileIdSetting === 'auto'
+      ? resolveConfig({ ...rawConfig, frameConfig: 'modular' })
+      : { ...spec, frameConfig: 'modular' };
+  const fixedSpec =
+    spec.pipeProfileIdSetting === 'auto'
+      ? resolveConfig({ ...rawConfig, frameConfig: 'fixed' })
+      : { ...spec, frameConfig: 'fixed' };
+
+  const modularFrame = calculateModularFrame(modularSpec);
+  const fixedFrame = calculateFixedFrame(fixedSpec, panelLayout);
 
   const activeFrame = spec.frameConfig === 'modular' ? modularFrame : fixedFrame;
 
-  const modularBom = buildBOM(spec, modularFrame, panelLayout, drillingGrid, angleGeometry, unitPrices);
-  const fixedBom = buildBOM(spec, fixedFrame, panelLayout, drillingGrid, angleGeometry, unitPrices);
+  const modularBom = buildBOM(modularSpec, modularFrame, panelLayout, drillingGrid, angleGeometry, unitPrices);
+  const fixedBom = buildBOM(fixedSpec, fixedFrame, panelLayout, drillingGrid, angleGeometry, unitPrices);
   const activeBom = spec.frameConfig === 'modular' ? modularBom : fixedBom;
 
   const comparison = {
     disclaimer:
       'Comparison is based on preliminary geometry and material estimates only — not structural engineering approval.',
     modular: {
-      label: 'Modular Frame (8-ft / 4-ft)',
+      label: `Modular (${modularSpec.pipeProfile.widthMm}×${modularSpec.pipeProfile.depthMm}×${modularSpec.pipeProfile.thicknessMm} RHS)`,
+      pipeLabel: `${modularSpec.pipeProfile.widthMm}×${modularSpec.pipeProfile.depthMm}×${modularSpec.pipeProfile.thicknessMm} mm RHS`,
       pipeLengthM: modularFrame.totalPipeLengthM,
       stockPipes6m: modularFrame.stockPipes6m,
       pipeWeightKg: modularFrame.totalPipeWeightKg,
@@ -1220,7 +1236,8 @@ export function calculateBlueprint(rawConfig = {}, unitPrices = {}) {
       sectionsLabel: `${modularFrame.sectionsCount} bolted module(s)`
     },
     fixed: {
-      label: 'Fixed Perimeter Frame',
+      label: `Fixed (${fixedSpec.pipeProfile.widthMm}×${fixedSpec.pipeProfile.depthMm}×${fixedSpec.pipeProfile.thicknessMm} SHS)`,
+      pipeLabel: `${fixedSpec.pipeProfile.widthMm}×${fixedSpec.pipeProfile.depthMm}×${fixedSpec.pipeProfile.thicknessMm} mm SHS`,
       pipeLengthM: fixedFrame.totalPipeLengthM,
       stockPipes6m: fixedFrame.stockPipes6m,
       pipeWeightKg: fixedFrame.totalPipeWeightKg,

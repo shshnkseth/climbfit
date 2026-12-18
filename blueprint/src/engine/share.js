@@ -1,5 +1,5 @@
-import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=5';
-import { normalizeUnit } from './units.js?v=5';
+import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=6';
+import { normalizeUnit } from './units.js?v=6';
 
 const ADV_PARAM_MAP = [
   ['pp', 'pipeProfileId', 'str'],
@@ -88,7 +88,7 @@ export function parseShareSearch(searchStr) {
     if (kind === 'num') {
       const n = Number(raw);
       if (Number.isFinite(n)) advPatch[advKey] = n;
-    } else if (advKey === 'pipeProfileId' && PIPE_PROFILES[raw]) {
+    } else if (advKey === 'pipeProfileId' && (raw === 'auto' || PIPE_PROFILES[raw])) {
       advPatch[advKey] = raw;
     } else if (advKey === 'gridPattern' && (raw === 'square' || raw === 'staggered')) {
       advPatch[advKey] = raw;

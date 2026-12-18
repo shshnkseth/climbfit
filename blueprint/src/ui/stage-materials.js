@@ -1,7 +1,7 @@
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=5';
-import { buildShareUrl } from '../engine/share.js?v=5';
-import { formatDims2D, formatLength } from '../engine/units.js?v=5';
-import { ICONS } from './icons.js?v=5';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=6';
+import { buildShareUrl } from '../engine/share.js?v=6';
+import { formatDims2D, formatLength } from '../engine/units.js?v=6';
+import { ICONS } from './icons.js?v=6';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -135,8 +135,8 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
               <thead>
                 <tr>
                   <th>Metric</th>
-                  <th class="num-col ${activeIsModular ? 'highlight-cell' : ''}">Modular (8/4 ft)</th>
-                  <th class="num-col ${!activeIsModular ? 'highlight-cell' : ''}">Fixed Perimeter</th>
+                  <th class="num-col ${activeIsModular ? 'highlight-cell' : ''}">Modular (${comparison.modular.pipeLabel})</th>
+                  <th class="num-col ${!activeIsModular ? 'highlight-cell' : ''}">Fixed (${comparison.fixed.pipeLabel})</th>
                 </tr>
               </thead>
               <tbody>

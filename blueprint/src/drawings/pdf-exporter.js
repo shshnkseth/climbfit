@@ -4,8 +4,8 @@
  * Page format: A4 Landscape (841.89 x 595.28 pt), Y-up PDF user space.
  */
 
-import { buildAllViews } from './views.js?v=5';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=5';
+import { buildAllViews } from './views.js?v=6';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=6';
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;

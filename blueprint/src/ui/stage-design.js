@@ -2,13 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=5';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=5';
-import { buildAllViews } from '../drawings/views.js?v=5';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=5';
-import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=5';
-import { buildShareUrl } from '../engine/share.js?v=5';
-import { ICONS } from './icons.js?v=5';
+} from '../engine/constants.js?v=6';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=6';
+import { buildAllViews } from '../drawings/views.js?v=6';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=6';
+import { downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=6';
+import { buildShareUrl } from '../engine/share.js?v=6';
+import { ICONS } from './icons.js?v=6';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -21,7 +21,6 @@ const VIEW_TABS = [
 export function renderDesignStage(container, state, blueprint, validation, handlers) {
   const { config, unit } = state;
   const { spec, frame, angleGeometry, panelLayout, drillingGrid } = blueprint;
-  const isCustomAngle = !ANGLE_PRESETS.includes(config.angleDeg);
   const uLen = (mm) => formatLength(mm, unit);
 
   const activeTab = VIEW_TABS.some((t) => t.id === state.blueprintTab) ? state.blueprintTab : 'front';
@@ -33,32 +32,28 @@ export function renderDesignStage(container, state, blueprint, validation, handl
 
   container.innerHTML = `
     <div class="design-workspace">
-      <!-- LEFT: Compact Configure Sidebar -->
+      <!-- LEFT: Clean Aligned Configure Sidebar -->
       <aside class="config-sidebar" aria-label="Wall Configuration">
-        <!-- 1. Size -->
+        <!-- 1. Wall Size -->
         <div class="cfg-block">
           <div class="cfg-head">
-            <span class="section-title-row">${ICONS.dimensions()} <strong>1. Size</strong></span>
-            <span class="section-hint mono">${formatDims2D(spec.widthMm, spec.heightMm, unit)}</span>
+            <span class="cfg-title">${ICONS.dimensions()} Wall Size</span>
+            <span class="cfg-value mono">${formatDims2D(spec.widthMm, spec.heightMm, unit)}</span>
           </div>
-          <div class="size-strip">
+
+          <div class="segmented-bar" role="group" aria-label="Wall size">
             ${Object.values(WALL_SIZE_PRESETS)
               .map((p) => {
                 const selected = config.sizePreset === p.id && !config.useCustomDimensions;
-                const sheets = p.id === 'S' ? 3 : p.id === 'M' ? 5 : 6;
                 return `
-                  <button type="button" class="size-pill ${selected ? 'is-selected' : ''}" data-size="${p.id}">
-                    <span class="size-pill__id">${p.id}</span>
-                    <span class="size-pill__dim">${p.nominalLabel}</span>
-                    <span class="size-pill__sub">${sheets} sh</span>
+                  <button type="button" class="seg-btn ${selected ? 'is-selected' : ''}" data-size="${p.id}" title="${p.nominalLabel}">
+                    ${p.id}
                   </button>
                 `;
               })
               .join('')}
-            <button type="button" id="btn-size-custom" class="size-pill ${config.useCustomDimensions ? 'is-selected' : ''}">
-              <span class="size-pill__id">Custom</span>
-              <span class="size-pill__dim">${spec.widthFt}×${spec.heightFt}ft</span>
-              <span class="size-pill__sub">Edit W×H</span>
+            <button type="button" id="btn-size-custom" class="seg-btn ${config.useCustomDimensions ? 'is-selected' : ''}">
+              Custom
             </button>
           </div>
 
@@ -76,57 +71,83 @@ export function renderDesignStage(container, state, blueprint, validation, handl
                   </div>
                 </div>
               `
-              : ''
+              : `<div class="cfg-subline mono">${spec.widthFt}×${spec.heightFt} ft · ${panelLayout.totalStockSheets} sheets</div>`
           }
 
-          <label class="kicker-toggle ${config.includeKicker ? 'is-active' : ''}">
-            <input id="cfg-include-kicker" type="checkbox" ${config.includeKicker ? 'checked' : ''} />
-            <span class="kicker-toggle__label">Add 1 ft Kicker (${formatDims2D(spec.widthMm, 305, unit)})</span>
-            <span class="kicker-badge mono">${
-              config.includeKicker
-                ? `+${drillingGrid.kickerHolesCount}H · +${drillingGrid.kickerLedsCount} LED`
-                : 'Off'
-            }</span>
+          <label class="switch-row ${config.includeKicker ? 'is-active' : ''}">
+            <span class="switch-row__text">
+              <span>1 ft Kicker</span>
+              <span class="switch-row__sub mono">${
+                config.includeKicker
+                  ? `+${drillingGrid.kickerHolesCount} holes / +${drillingGrid.kickerLedsCount} LED`
+                  : formatDims2D(spec.widthMm, 305, unit)
+              }</span>
+            </span>
+            <span class="toggle-wrap">
+              <input id="cfg-include-kicker" class="toggle-input" type="checkbox" ${config.includeKicker ? 'checked' : ''} />
+              <span class="toggle-track"></span>
+            </span>
           </label>
         </div>
 
-        <!-- 2. Frame -->
+        <!-- 2. Frame Pipe & Construction -->
         <div class="cfg-block">
           <div class="cfg-head">
-            <span class="section-title-row">${ICONS.modular()} <strong>2. Frame</strong></span>
-            <span class="section-hint mono">${frame.sectionsCount} sec · ${uLen(frame.totalPipeLengthMm)}</span>
+            <span class="cfg-title">${ICONS.modular()} Frame Pipe</span>
+            <span class="cfg-value mono">${uLen(spec.pipeProfile.widthMm)} inside edge</span>
           </div>
-          <div class="frame-stack">
-            <button type="button" class="option-tile option-tile--compact ${config.frameConfig === 'modular' ? 'is-selected' : ''}" data-frame="modular">
-              <div class="option-tile__top">
-                <span class="option-tile__title">${ICONS.modular()} Modular (8/4 ft)</span>
-                <span class="option-tile__badge">${blueprint.comparison.modular.sectionsCount} mod</span>
-              </div>
-              <div class="option-tile__meta">
-                <span class="meta-pill">${blueprint.comparison.modular.joiningHardwareCount} bolts</span>
-                <span class="meta-pill">${uLen(blueprint.comparison.modular.pipeLengthM * 1000)}</span>
-              </div>
+
+          <div class="radio-stack">
+            <button type="button" class="radio-card ${config.frameConfig === 'modular' ? 'is-selected' : ''}" data-frame="modular">
+              <span class="radio-dot"></span>
+              <span class="radio-card__main">
+                <span class="radio-card__title">Modular Frame</span>
+                <span class="radio-card__sub">${blueprint.comparison.modular.sectionsCount} bolted sections</span>
+              </span>
+              <span class="radio-card__spec mono">20×40×2 RHS</span>
             </button>
 
-            <button type="button" class="option-tile option-tile--compact ${config.frameConfig === 'fixed' ? 'is-selected' : ''}" data-frame="fixed">
-              <div class="option-tile__top">
-                <span class="option-tile__title">${ICONS.fixedFrame()} Fixed Perimeter</span>
-                <span class="option-tile__badge">1 frame</span>
-              </div>
-              <div class="option-tile__meta">
-                <span class="meta-pill">Welded</span>
-                <span class="meta-pill">${uLen(blueprint.comparison.fixed.pipeLengthM * 1000)}</span>
-              </div>
+            <button type="button" class="radio-card ${config.frameConfig === 'fixed' ? 'is-selected' : ''}" data-frame="fixed">
+              <span class="radio-dot"></span>
+              <span class="radio-card__main">
+                <span class="radio-card__title">Fixed Perimeter</span>
+                <span class="radio-card__sub">Continuous welded</span>
+              </span>
+              <span class="radio-card__spec mono">40×40×2 SHS</span>
             </button>
           </div>
         </div>
 
-        <!-- 3. Angle -->
+        <!-- 3. Overhang Angle -->
         <div class="cfg-block">
           <div class="cfg-head">
-            <span class="section-title-row">${ICONS.angle()} <strong>3. Angle</strong></span>
-            <span class="section-hint mono">Proj. ${uLen(angleGeometry.overhangProjectionMm)}</span>
+            <span class="cfg-title">${ICONS.angle()} Overhang Angle</span>
+            <div class="angle-input-wrap">
+              <input
+                id="custom-angle-input"
+                type="number"
+                class="input input--mono angle-num-input"
+                min="0"
+                max="55"
+                step="1"
+                value="${config.angleDeg}"
+                aria-label="Overhang angle in degrees"
+              />
+              <span class="mono" style="font-size:12px; color:var(--text-secondary);">°</span>
+            </div>
           </div>
+
+          <input
+            id="angle-range-slider"
+            type="range"
+            class="range-slider"
+            min="0"
+            max="45"
+            step="1"
+            value="${Math.min(45, config.angleDeg)}"
+            aria-label="Adjust overhang angle"
+          />
+
           <div class="angle-grid">
             ${ANGLE_PRESETS.map(
               (deg) => `
@@ -136,67 +157,54 @@ export function renderDesignStage(container, state, blueprint, validation, handl
               `
             ).join('')}
           </div>
-          <div class="custom-angle-inline">
-            <label for="custom-angle-input" class="section-hint">Custom (°)</label>
-            <input
-              id="custom-angle-input"
-              type="number"
-              class="input input--mono"
-              style="width:74px; height:28px;"
-              min="0"
-              max="55"
-              step="1"
-              value="${config.angleDeg}"
-              aria-label="Custom overhang angle in degrees"
-            />
-            ${isCustomAngle ? '<span class="option-tile__badge">Custom</span>' : ''}
-          </div>
+          <div class="cfg-subline mono">Overhang proj: ${uLen(angleGeometry.overhangProjectionMm)} · Rope: ${uLen(angleGeometry.cableTotalMm)}</div>
         </div>
 
         <!-- 4. Collapsed Advanced Parameters -->
         <details id="advanced-params-details" class="advanced-details advanced-details--sidebar" ${advancedWasOpen ? 'open' : ''}>
           <summary>
             <span class="section-title-row">${ICONS.sliders()} <span>Advanced Engineering</span></span>
-            <span class="section-hint mono">${spec.pipeProfile.id}</span>
+            <span class="section-hint mono">${spec.pipeProfileIdSetting === 'auto' ? 'Auto pipe' : spec.pipeProfile.id}</span>
           </summary>
           <div class="advanced-body advanced-body--sidebar">
             <div class="field" style="grid-column: span 2;">
-              <label for="adv-pipe-profile">Steel Pipe</label>
+              <label for="adv-pipe-profile">Steel Pipe Profile</label>
               <select id="adv-pipe-profile" class="select">
+                <option value="auto" ${spec.pipeProfileIdSetting === 'auto' ? 'selected' : ''}>Auto (20×40×2 Modular / 40×40×2 Fixed)</option>
                 ${Object.values(PIPE_PROFILES)
                   .map(
-                    (p) => `<option value="${p.id}" ${spec.pipeProfile.id === p.id ? 'selected' : ''}>${p.label}</option>`
+                    (p) => `<option value="${p.id}" ${spec.pipeProfileIdSetting === p.id ? 'selected' : ''}>${p.label}</option>`
                   )
                   .join('')}
               </select>
             </div>
 
             <div class="field">
-              <label for="adv-ply-thickness">Ply (mm)</label>
+              <label for="adv-ply-thickness">Plywood (mm)</label>
               <input id="adv-ply-thickness" class="input input--mono" type="number" min="12" max="25" step="1"
                 value="${spec.plywoodThicknessMm}" />
             </div>
 
             <div class="field">
-              <label for="adv-stud-spacing">Stud (mm)</label>
+              <label for="adv-stud-spacing">Stud Pitch (mm)</label>
               <input id="adv-stud-spacing" class="input input--mono" type="number" min="300" max="1220" step="10"
                 value="${spec.studSpacingMm}" />
             </div>
 
             <div class="field">
-              <label for="adv-grid-pitch">Pitch (mm)</label>
+              <label for="adv-grid-pitch">Hole Pitch (mm)</label>
               <input id="adv-grid-pitch" class="input input--mono" type="number" min="100" max="400" step="10"
                 value="${spec.gridPitchXMm}" />
             </div>
 
             <div class="field">
-              <label for="adv-leds-per-hole">LEDs/Hole</label>
+              <label for="adv-leds-per-hole">LEDs / Hole</label>
               <input id="adv-leds-per-hole" class="input input--mono" type="number" min="0" max="4" step="1"
                 value="${spec.ledsPerHole}" />
             </div>
 
             <div class="field">
-              <label for="adv-grid-pattern">Pattern</label>
+              <label for="adv-grid-pattern">Grid Pattern</label>
               <select id="adv-grid-pattern" class="select">
                 <option value="square" ${spec.gridPattern === 'square' ? 'selected' : ''}>Square</option>
                 <option value="staggered" ${spec.gridPattern === 'staggered' ? 'selected' : ''}>Staggered</option>
@@ -204,7 +212,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             </div>
 
             <div class="field">
-              <label for="adv-edge-margin">Margin (mm)</label>
+              <label for="adv-edge-margin">Edge Margin (mm)</label>
               <input id="adv-edge-margin" class="input input--mono" type="number" min="50" max="300" step="10"
                 value="${spec.gridEdgeMarginMm}" />
             </div>
@@ -232,7 +240,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           </div>
         </details>
 
-        <!-- Key Matrix Summary + Materials CTA -->
+        <!-- Bottom Summary + Materials CTA -->
         <div class="cfg-footer">
           <div class="rail-kpi-grid">
             <div class="rail-kpi rail-kpi--accent">
@@ -341,11 +349,11 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     theme: state.theme,
     unit,
     configSummary: `${spec.sizePreset} ${formatDims2D(spec.widthMm, spec.heightMm, unit)} | ${
-      frame.type === 'modular' ? 'Modular' : 'Fixed'
+      frame.type === 'modular' ? '20×40×2 RHS' : '40×40×2 SHS'
     } | ${spec.angleDeg}°`
   });
 
-  // Wire Configure controls (live updates!)
+  // Wire Configure controls
   container.querySelectorAll('[data-size]').forEach((btn) => {
     btn.addEventListener('click', () => {
       handlers.updateConfig({ sizePreset: btn.dataset.size, useCustomDimensions: false });
@@ -374,6 +382,14 @@ export function renderDesignStage(container, state, blueprint, validation, handl
 
   container.querySelector('#custom-angle-input').addEventListener('change', (e) => {
     handlers.updateConfig({ angleDeg: Number(e.target.value) });
+  });
+
+  container.querySelector('#angle-range-slider').addEventListener('change', (e) => {
+    handlers.updateConfig({ angleDeg: Number(e.target.value) });
+  });
+  container.querySelector('#angle-range-slider').addEventListener('input', (e) => {
+    const numEl = container.querySelector('#custom-angle-input');
+    if (numEl) numEl.value = e.target.value;
   });
 
   const detailsEl = container.querySelector('#advanced-params-details');
@@ -539,9 +555,9 @@ function renderBottomKpis(tabId, blueprint, unit) {
   let items;
   if (tabId === 'rear') {
     items = [
+      ['Pipe Spec', `${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm`],
       ['Pipe Length', uLen(frame.totalPipeLengthMm)],
       ['Steel Weight', `${frame.totalPipeWeightKg} kg`],
-      ['6m Stock', `${frame.stockPipes6m} nos`],
       ['Seam Bolts', `${frame.joiningBoltsCount}`]
     ];
   } else if (tabId === 'side') {
@@ -570,7 +586,7 @@ function renderBottomKpis(tabId, blueprint, unit) {
       ['Rows × Cols', `${drillingGrid.actualRows} × ${drillingGrid.actualCols}`],
       ['Holes / LEDs', `${drillingGrid.totalHoles} / ${drillingGrid.totalLeds}`],
       ['Area', formatArea(spec.widthMm * spec.heightMm, unit)],
-      ['Proj. Top H', uLen(angleGeometry.wallTopHeightMm)]
+      ['Pipe Setback', `${uLen(spec.pipeProfile.widthMm)} inside`]
     ];
   }
 
