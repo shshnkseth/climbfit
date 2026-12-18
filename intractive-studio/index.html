@@ -12,14 +12,14 @@
     href="https://fonts.googleapis.com/css2?family=Geist+Pixel&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <div id="studio-app" class="app-shell">
-    <!-- Top Header matching Purple-Print -->
+    <!-- Minimal Header -->
     <header class="top-bar">
       <div class="top-bar__brand">
-        <button id="btn-toggle-left" type="button" class="btn btn--header btn--xs" title="Collapse/expand explorer" aria-label="Toggle explorer">
+        <button id="btn-toggle-left" type="button" class="btn btn--header btn--xs" title="Toggle sidebar" aria-label="Toggle sidebar">
           <svg class="icon" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
             <rect x="2.5" y="3" width="15" height="14"/><line x1="7.5" y1="3" x2="7.5" y2="17"/>
           </svg>
@@ -39,60 +39,41 @@
           maxlength="48"
           spellcheck="false"
           autocomplete="off"
-          aria-label="Intractive Studio project title"
-          title="Click to rename project"
+          aria-label="Project title"
         />
       </div>
 
-      <!-- View Mode Tabs -->
-      <nav id="view-mode-nav" class="top-view-modes" aria-label="Studio workspace modes">
-        <button type="button" class="mode-tab is-active" data-view-mode="edit">Edit</button>
-        <button type="button" class="mode-tab" data-view-mode="lighting">Lighting</button>
-        <button type="button" class="mode-tab" data-view-mode="simulate">Simulate</button>
-        <button type="button" class="mode-tab" data-view-mode="hardware">Hardware</button>
+      <!-- 3 Focused Modes -->
+      <nav id="view-mode-nav" class="top-view-modes" aria-label="Studio modes">
+        <button type="button" class="mode-tab is-active" data-view-mode="edit">Routes</button>
+        <button type="button" class="mode-tab" data-view-mode="simulate">Games</button>
+        <button type="button" class="mode-tab" data-view-mode="export">Export</button>
       </nav>
 
-      <!-- Operating Environment (Simulation | Hardware) & Global Actions -->
       <div class="top-bar__right">
-        <div id="env-mode-switch" class="env-switch" role="group" aria-label="Execution environment">
-          <button type="button" class="env-btn is-active" data-env-mode="simulation">SIMULATION</button>
-          <button type="button" class="env-btn" data-env-mode="hardware">HARDWARE</button>
-        </div>
-
-        <span id="controller-status-pill" class="ctrl-pill ctrl-pill--sim mono" title="Controller status">
-          <span class="ctrl-dot"></span>
-          <span id="controller-status-text">SIM: v-esp32-01</span>
-        </span>
-
-        <button id="hdr-btn-export" type="button" class="btn btn--primary btn--sm">Export</button>
         <button id="hdr-btn-theme" type="button" class="btn btn--header btn--sm" title="Switch dark / light theme">Light</button>
       </div>
     </header>
 
-    <!-- Three-Panel Workspace -->
+    <!-- Clean Three-Panel Workspace -->
     <main class="studio-main">
       <div id="studio-grid" class="studio-grid">
-        <!-- Left Sidebar: Project Explorer -->
-        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Project Explorer"></aside>
+        <aside id="explorer-sidebar" class="explorer-sidebar" aria-label="Library & AI Assistant"></aside>
 
-        <!-- Center: Interactive Wall Canvas + Collapsible Device Monitor -->
-        <section class="center-column" aria-label="Wall Canvas & Simulator">
+        <section class="center-column" aria-label="Interactive Wall Canvas">
           <div id="center-canvas-wrap" class="center-canvas-wrap"></div>
-          <div id="device-monitor-panel" class="device-monitor-panel" hidden></div>
         </section>
 
-        <!-- Right Sidebar: Contextual Inspector -->
-        <aside id="inspector-sidebar" class="inspector-sidebar" aria-label="Contextual Inspector"></aside>
+        <aside id="inspector-sidebar" class="inspector-sidebar" aria-label="Properties"></aside>
       </div>
     </main>
 
-    <!-- Compact Status Footer -->
     <footer class="bottom-bar">
-      <span id="footer-left-status" class="mono">ClimbFit Intractive Studio · Protocol v1.0</span>
-      <span id="footer-right-status" class="mono"></span>
+      <span id="footer-left-status" class="mono">Intractive Studio</span>
+      <span id="footer-right-status" class="mono">Virtual Wall Ready</span>
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=3"></script>
+  <script type="module" src="./src/main.js?v=4"></script>
 </body>
 </html>

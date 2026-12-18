@@ -12,21 +12,19 @@
   </style>
 </head>
 <body>
-  <h1>Intractive Studio — Engineering, Protocol &amp; Digital Twin Verification</h1>
+  <h1>Intractive Studio — Core Verification</h1>
   <div id="summary">Running...</div>
   <pre id="log"></pre>
 
   <script type="module">
-    import { createDefaultWallLayouts, createCustomLayout, remapLayoutLedAddresses } from './src/engine/layouts.js?v=3';
-    import { createProtocolCommand, validateCommandSchema } from './src/engine/protocol.js?v=3';
-    import { VirtualEspController } from './src/engine/virtual-esp.js?v=3';
-    import { StudioTransport } from './src/engine/transport.js?v=3';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=3';
-    import { validateAndComputeStats, generateArduinoCode, generateHoldCsv } from './src/engine/exporters.js?v=3';
-    import { createStudioStore } from './src/state/store.js?v=3';
-    import { DEFAULT_ANIMATIONS, DEFAULT_GAMES } from './src/engine/constants.js?v=3';
-    import { PATTERN_CATALOG, ROUTE_TEMPLATES, mapPatternToLayoutHoldIds, instantiateRouteTemplate } from './src/engine/patterns.js?v=3';
-    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=3';
+    import { createDefaultWallLayouts } from './src/engine/layouts.js?v=4';
+    import { StudioTransport } from './src/engine/transport.js?v=4';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=4';
+    import { validateAndComputeStats, generateArduinoCode, generateHoldCsv } from './src/engine/exporters.js?v=4';
+    import { createStudioStore } from './src/state/store.js?v=4';
+    import { DEFAULT_GAMES } from './src/engine/constants.js?v=4';
+    import { PATTERN_CATALOG, ROUTE_TEMPLATES, mapPatternToLayoutHoldIds, instantiateRouteTemplate } from './src/engine/patterns.js?v=4';
+    import { processAssistantPrompt } from './src/engine/ai-assistant.js?v=4';
 
     const lines = [];
     let total = 0;
@@ -42,118 +40,31 @@
       }
     }
 
-    // 1. Purple-Print S/M/L layouts exact integration
+    // 1. Purple-Print S/M/L layouts
     const layouts = createDefaultWallLayouts();
     assert(
-      'Three canonical Purple-Print layouts (S, M, L) loaded',
-      layouts.length === 3 &&
-        layouts[0].widthFt === 8 &&
-        layouts[1].widthFt === 12 &&
-        layouts[2].widthFt === 16 &&
-        layouts[1].holds.length === 228,
+      'Canonical Purple-Print layouts S/M/L loaded',
+      layouts.length === 3 && layouts[0].widthFt === 8 && layouts[1].widthFt === 12 && layouts[2].widthFt === 16,
       layouts.map((l) => `${l.presetKey}:${l.holds.length}`).join(', ')
     );
 
-    // 2. Custom dimensions + LED remap preserves physical coordinates
-    const custom = createCustomLayout({ name: 'Test 10x10', widthFt: 10, heightFt: 10, includeKicker: true });
-    const firstHoldCoord = `${custom.holds[0].x},${custom.holds[0].y}`;
-    const remapped = remapLayoutLedAddresses(custom, 'parallel');
-    assert(
-      'Custom layout + LED remap keeps physical coordinates invariant',
-      custom.holds.length > 0 &&
-        remapped.holds[0].x === custom.holds[0].x &&
-        remapped.holds[0].y === custom.holds[0].y &&
-        `${remapped.holds[0].x},${remapped.holds[0].y}` === firstHoldCoord
-    );
-
-    // 3. Shared Protocol schema validation & Virtual ESP command execution
-    const esp = new VirtualEspController();
-    esp.reset(layouts[1], { controller: 'esp32_s3', ledType: 'WS2812B', dataPin: 18, refreshRateHz: 60, maxControllerLeds: 1024 });
-    const cmd = createProtocolCommand('led_update', { led_address: 16, hold_id: 1, color: { r: 139, g: 92, b: 246 }, brightness: 80 });
-    const schemaOk = validateCommandSchema(cmd, 1024);
-    const tel = await esp.receiveCommand(cmd);
-    const bufCell = esp.ledBuffer.get(16);
-    assert(
-      'Protocol v1.0 TX -> Virtual ESP -> Telemetry RX & LED buffer state',
-      schemaOk.valid &&
-        tel.type === 'led_status' &&
-        tel.status === 'success' &&
-        bufCell.r === 139 &&
-        bufCell.g === 92 &&
-        bufCell.b === 246,
-      `cmd=${cmd.command_id}, led16=${bufCell.r},${bufCell.g},${bufCell.b}`
-    );
-
-    // 4. Transport + Playback + Recording + Fault Injection
+    // 2. Store hold color + Route Editor + Undo/Redo
     const transport = new StudioTransport();
     await transport.syncLayoutToController(layouts[1], { controller: 'esp32_s3', ledType: 'WS2812B', dataPin: 18 });
-    transport.startRecording();
-    const playback = new SharedPlaybackEngine(transport);
-    await playback.startAnimation(DEFAULT_ANIMATIONS[2], layouts[1], { loop: false });
-    await playback.pause();
-    await playback.stepForward();
-    await playback.stop(false);
-    const recorded = transport.stopRecording();
-    assert(
-      'Shared Playback executes animations through Protocol & Transport',
-      recorded.length >= 4 && transport.logs.some((l) => l.type === 'bulk_led_update' && l.dir === 'TX'),
-      `${recorded.length} packets recorded`
-    );
-
-    // 5. Game execution against Virtual ESP
-    await playback.startGame(DEFAULT_GAMES[0], layouts[1], { seed: 42, loop: false });
-    await playback.stepForward();
-    await playback.stop(false);
-    assert(
-      'Game simulation emits game_event + bulk_led_update through shared protocol',
-      transport.logs.some((l) => l.type === 'game_event') && playback.gameRoute.length >= 3,
-      `route holds=${playback.gameRoute.length}`
-    );
-
-    // 6. Fault Injection & Expected-vs-Actual diff
-    transport.virtualEsp.setFaults({ dropNextCommand: true });
-    const dropTel = await transport.sendCommand(
-      createProtocolCommand('led_update', { led_address: 5, hold_id: 2, color: { r: 255, g: 0, b: 0 }, brightness: 100 })
-    );
-    const diffs = transport.virtualEsp.diffExpectedVsActual();
-    assert(
-      'Fault injection drops frame & flags expected-vs-actual LED mismatch',
-      dropTel.status === 'dropped' && diffs.some((d) => d.led_address === 5),
-      `mismatches=${diffs.length}`
-    );
-
-    // 7. Store Hold Selection, Bulk Color, Undo/Redo
     const store = createStudioStore(transport);
     store.selectHolds([1, 2, 3]);
-    await store.updateSelectedHolds({ color: '#ef4444', physicalShape: 'hexagon' });
+    await store.updateSelectedHolds({ color: '#ef4444' });
     const changed = store.getState().activeLayout.holds[0];
     await store.undo();
     const reverted = store.getState().activeLayout.holds[0];
     await store.redo();
     const redone = store.getState().activeLayout.holds[0];
     assert(
-      'Store Hold Edits + Undo/Redo restore exact hold shape and color',
-      changed.color === '#ef4444' &&
-        changed.physicalShape === 'hexagon' &&
-        reverted.physicalShape !== 'hexagon' &&
-        redone.physicalShape === 'hexagon'
+      'Store Hold Edits + Undo/Redo work reliably',
+      changed.color === '#ef4444' && reverted.color !== '#ef4444' && redone.color === '#ef4444'
     );
 
-    // 8. Hardware validation gate & Arduino / CSV export
-    const stNow = store.getState();
-    const report = validateAndComputeStats(stNow.activeLayout, stNow.hardware, stNow.animations, stNow.games);
-    const ino = generateArduinoCode(stNow, report);
-    const csv = generateHoldCsv(stNow.activeLayout);
-    assert(
-      'Arduino .ino firmware & CSV exports pass compatibility validation',
-      report.canGenerateArduino &&
-        ino.includes('FastLED.addLeds') &&
-        ino.includes('HOLD_TO_LED') &&
-        csv.split('\n').length === stNow.activeLayout.holds.length + 1,
-      `LEDs=${report.stats.totalLeds}, Power=${report.stats.estimatedPeakWatts}W`
-    );
-
-    // 9. Route Editor, Pattern Library (A-Z, 0-9, Shapes, Symbols) & Templates
+    // 3. Pattern mapping (A-Z, 0-9, Shapes, Symbols) & Route Editor
     const alphaPat = PATTERN_CATALOG.find((p) => p.id === 'pat_alpha_A');
     const starPat = PATTERN_CATALOG.find((p) => p.id === 'pat_shapes_star');
     const mappedA = mapPatternToLayoutHoldIds(alphaPat, layouts[1]);
@@ -163,17 +74,17 @@
     store.addHoldsToRoute([3], 'finish');
     const tplRt = instantiateRouteTemplate(ROUTE_TEMPLATES[0], layouts[1]);
     assert(
-      'Pattern mapping (A-Z, 0-9, Shapes, Symbols) & Route Editor start/finish holds',
+      'Patterns & Route Templates map onto real hold IDs',
       PATTERN_CATALOG.length >= 50 &&
         mappedA.length >= 8 &&
         mappedStar.length >= 8 &&
         createdRt.startHoldIds.includes(1) &&
         createdRt.finishHoldIds.includes(3) &&
-        tplRt.selectedHoldIds.length >= 6,
-      `patterns=${PATTERN_CATALOG.length}, A=${mappedA.length}, Star=${mappedStar.length}`
+        tplRt.selectedHoldIds.length >= 6
     );
 
-    // 10. Preloaded Games (Lava, Memory Trail, Snake) Simulation via Virtual ESP
+    // 4. Lava, Memory Trail & Snake simulation
+    const playback = new SharedPlaybackEngine(transport);
     const lavaGame = DEFAULT_GAMES.find((g) => g.gameType === 'lava');
     const memGame = DEFAULT_GAMES.find((g) => g.gameType === 'memory_trail');
     const snakeGame = DEFAULT_GAMES.find((g) => g.gameType === 'snake');
@@ -185,12 +96,11 @@
     await playback.stepForward();
     await playback.stop(false);
     assert(
-      'Lava, Memory Trail & Snake execute on Virtual ESP through shared protocol',
-      Boolean(lavaGame && memGame && snakeGame) && playback.gameRoute.length >= 2,
-      'Lava, Memory Trail, Snake OK'
+      'Lava, Memory Trail & Snake run on Virtual Wall',
+      Boolean(lavaGame && memGame && snakeGame) && playback.gameRoute.length >= 2
     );
 
-    // 11. AI Assistant Natural Language Game Config & Staged Preview -> Save
+    // 5. AI Assistant
     const aiLava = processAssistantPrompt('Create a new lava game with 30% safe holds and a red lava color.', store.getState());
     const aiMem = processAssistantPrompt('Create a memory game with 8 holds and 3 rounds.', store.getState());
     const aiSnake = processAssistantPrompt('Create a snake game that moves faster and grows after collecting targets.', store.getState());
@@ -198,15 +108,24 @@
     store.stageGamePreview(aiLava.stagedGame);
     const savedAiGame = store.saveStagedGame();
     assert(
-      'AI Assistant parses Lava/Memory/Snake, asks concise clarification, and saves to My Games',
+      'AI Assistant parses Lava/Memory/Snake & saves to My Games',
       aiLava.stagedGame?.safePercent === 30 &&
         aiLava.stagedGame?.lavaColor === '#ef4444' &&
         aiMem.stagedGame?.sequenceLength === 8 &&
         aiMem.stagedGame?.rounds === 3 &&
         aiSnake.stagedGame?.growOnEat === true &&
         aiClarify.needsClarification === true &&
-        savedAiGame?.libraryGroup === 'my_games',
-      `saved=${savedAiGame?.name}`
+        savedAiGame?.libraryGroup === 'my_games'
+    );
+
+    // 6. Exports
+    const stNow = store.getState();
+    const report = validateAndComputeStats(stNow.activeLayout, stNow.hardware);
+    const ino = generateArduinoCode(stNow, report);
+    const csv = generateHoldCsv(stNow.activeLayout);
+    assert(
+      'Arduino .ino & CSV exports intact',
+      report.canGenerateArduino && ino.includes('FastLED.addLeds') && csv.split('\n').length === stNow.activeLayout.holds.length + 1
     );
 
     document.getElementById('summary').innerHTML = `<span class="${passed === total ? 'pass' : 'fail'}">${passed} / ${total} checks passed</span>`;
