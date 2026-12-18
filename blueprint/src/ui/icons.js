@@ -90,6 +90,8 @@ export const ICONS = {
     svgIcon('<rect x="2.5" y="3.5" width="15" height="13"/><circle cx="7" cy="8" r="1.3"/><polyline points="3.5 15 8.5 10.5 12 13.5 14.5 11.5 16.5 14"/>', 15),
   share: () =>
     svgIcon('<circle cx="14.5" cy="5" r="2"/><circle cx="5.5" cy="10" r="2"/><circle cx="14.5" cy="15" r="2"/><line x1="7.3" y1="9" x2="12.7" y2="6"/><line x1="7.3" y1="11" x2="12.7" y2="14"/>', 15),
+  download: () =>
+    svgIcon('<path d="M10 3v9.5"/><polyline points="6.5 9 10 12.5 13.5 9"/><path d="M3.5 14v3h13v-3"/>', 15),
   compare: () =>
     svgIcon('<rect x="2.5" y="4" width="6" height="12"/><rect x="11.5" y="4" width="6" height="12"/>', 16),
   arrowRight: () =>

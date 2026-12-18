@@ -2,11 +2,13 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=15';
-import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=15';
-import { buildAllViews } from '../drawings/views.js?v=15';
-import { BASE_SVG_H, BASE_SVG_W, renderSceneToSvg } from '../drawings/svg-renderer.js?v=15';
-import { ICONS } from './icons.js?v=15';
+} from '../engine/constants.js?v=16';
+import { formatArea, formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=16';
+import { buildAllViews } from '../drawings/views.js?v=16';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=16';
+import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=16';
+import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=16';
+import { ICONS } from './icons.js?v=16';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -14,7 +16,8 @@ const VIEW_TABS = [
   { id: 'side', label: 'Side', icon: 'side' },
   { id: 'panels', label: 'Panel layout', icon: 'panels' },
   { id: 'drilling', label: 'Drilling grid', icon: 'drilling' },
-  { id: 'led', label: 'LED config', icon: 'led' }
+  { id: 'led', label: 'LED config', icon: 'led' },
+  { id: 'materials', label: 'Materials', icon: 'bom' }
 ];
 
 export function renderDesignStage(container, state, blueprint, validation, handlers) {
@@ -23,11 +26,14 @@ export function renderDesignStage(container, state, blueprint, validation, handl
   const uLen = (mm) => formatLength(mm, unit);
 
   const activeTab = VIEW_TABS.some((t) => t.id === state.blueprintTab) ? state.blueprintTab : 'front';
-  const scenes = buildAllViews(blueprint, unit);
-  const activeScene = scenes[activeTab];
+  const isMaterials = activeTab === 'materials';
+  const scenes = !isMaterials ? buildAllViews(blueprint, unit) : null;
+  const activeScene = scenes ? scenes[activeTab] : null;
 
   const prevDetails = container.querySelector('#advanced-params-details');
   const advancedWasOpen = prevDetails ? prevDetails.open : Boolean(state.advancedExpanded);
+  const prevSidebarScroll = container.querySelector('.config-sidebar')?.scrollTop || 0;
+  const prevMatScroll = container.querySelector('#materials-viewport')?.scrollTop || 0;
 
   container.innerHTML = `
     <div class="design-workspace">
@@ -324,22 +330,22 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           </div>
         </details>
 
-        <!-- Bottom Materials CTA -->
+        <!-- Quiet Live Telemetry Footer -->
         <div class="cfg-footer">
-          <div class="cfg-subline mono" style="text-align:center;">
-            ${drillingGrid.actualRows}×${drillingGrid.actualCols} grid · ${drillingGrid.totalHoles} holes · ${drillingGrid.totalLeds} LEDs
+          <div class="cfg-summary-pill mono">
+            <span>${drillingGrid.actualRows}×${drillingGrid.actualCols} grid</span>
+            <span>·</span>
+            <span>${drillingGrid.totalHoles} holes</span>
+            <span>·</span>
+            <span>${drillingGrid.totalLeds} LEDs</span>
           </div>
-          <button id="btn-to-materials" type="button" class="btn btn--primary" style="width:100%; justify-content:center;">
-            <span>Materials &amp; BOM</span>
-            ${ICONS.arrowRight()}
-          </button>
         </div>
       </aside>
 
-      <!-- RIGHT: Live Blueprint Workspace -->
+      <!-- RIGHT: Dynamic Live Workspace (Drawings + Materials) -->
       <div class="blueprint-main">
         <div class="drawing-toolbar">
-          <div class="view-tabs" role="tablist" aria-label="Blueprint views">
+          <div class="view-tabs" role="tablist" aria-label="Blueprint and materials views">
             ${VIEW_TABS.map(
               (t) => `
                 <button
@@ -354,12 +360,32 @@ export function renderDesignStage(container, state, blueprint, validation, handl
           </div>
 
           <div class="toolbar-right-group">
-            <div class="zoom-controls">
-              <button id="btn-zoom-out" type="button" class="btn btn--ghost btn--sm" title="Zoom out" aria-label="Zoom out">${ICONS.zoomOut()}</button>
-              <span id="zoom-readout" class="zoom-readout">100%</span>
-              <button id="btn-zoom-in" type="button" class="btn btn--ghost btn--sm" title="Zoom in" aria-label="Zoom in">${ICONS.zoomIn()}</button>
-              <button id="btn-zoom-fit" type="button" class="btn btn--ghost btn--sm" title="Fit to screen">${ICONS.fit()}<span>Fit</span></button>
-            </div>
+            <span id="tab-dl-status" class="mono bp-status-msg" aria-live="polite"></span>
+            ${
+              !isMaterials
+                ? `
+                  <div class="zoom-controls">
+                    <button id="btn-zoom-out" type="button" class="btn btn--ghost btn--sm" title="Zoom out" aria-label="Zoom out">${ICONS.zoomOut()}</button>
+                    <span id="zoom-readout" class="zoom-readout">100%</span>
+                    <button id="btn-zoom-in" type="button" class="btn btn--ghost btn--sm" title="Zoom in" aria-label="Zoom in">${ICONS.zoomIn()}</button>
+                    <button id="btn-zoom-fit" type="button" class="btn btn--ghost btn--sm" title="Fit to screen">${ICONS.fit()}<span>Fit</span></button>
+                  </div>
+                `
+                : ''
+            }
+            <details id="tab-download-menu" class="tab-download-details">
+              <summary class="btn btn--ghost btn--sm tab-download-btn" title="Download this page as PNG or PDF" aria-label="Download this page">
+                ${ICONS.download()}<span>Download ▾</span>
+              </summary>
+              <div class="tab-download-popover">
+                <button id="btn-tab-dl-png" type="button" class="tab-dl-item">
+                  ${ICONS.image()}<span>Download PNG</span>
+                </button>
+                <button id="btn-tab-dl-pdf" type="button" class="tab-dl-item">
+                  ${ICONS.pdf()}<span>Download PDF</span>
+                </button>
+              </div>
+            </details>
           </div>
         </div>
 
@@ -384,54 +410,71 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             : ''
         }
 
-        <div id="svg-viewport" class="svg-viewport">
-          <svg id="blueprint-svg" class="svg-canvas" role="img" aria-label="${activeScene.meta.title}"></svg>
-        </div>
+        ${
+          isMaterials
+            ? `<div id="materials-viewport" class="materials-viewport"></div>`
+            : `
+              <div id="svg-viewport" class="svg-viewport">
+                <svg id="blueprint-svg" class="svg-canvas" role="img" aria-label="${activeScene.meta.title}"></svg>
+              </div>
 
-        <!-- Bottom Highlight Telemetry & Validation Strip -->
-        <div class="blueprint-bottom-bar">
-          <div class="bp-kpis">
-            ${renderBottomKpis(activeTab, blueprint, unit)}
-          </div>
+              <!-- Bottom Highlight Telemetry & Validation Strip -->
+              <div class="blueprint-bottom-bar">
+                <div class="bp-kpis">
+                  ${renderBottomKpis(activeTab, blueprint, unit)}
+                </div>
 
-          <div class="bp-actions-right">
-            ${renderDetailPopover(activeTab, blueprint, unit)}
-            <details class="validation-details validation-details--up">
-              <summary class="status-pill ${validation.valid ? 'status-pill--ok' : 'status-pill--err'}">
-                <span style="display:inline-flex;align-items:center;gap:5px;">${ICONS.check()} ${validation.passedCount}/${validation.totalCount} PASS</span>
-              </summary>
-              <div class="validation-popover">
-                <div class="check-list">
-                  ${validation.checks
-                    .map(
-                      (c) => `
-                        <div class="check-item" title="${c.detail}">
-                          <span>${c.label}</span>
-                          <span class="mono" style="color:${c.passed ? 'var(--success)' : 'var(--danger)'}">${
-                            c.passed ? 'PASS' : 'FAIL'
-                          }</span>
-                        </div>
-                      `
-                    )
-                    .join('')}
+                <div class="bp-actions-right">
+                  ${renderDetailPopover(activeTab, blueprint, unit)}
+                  <details class="validation-details validation-details--up">
+                    <summary class="status-pill ${validation.valid ? 'status-pill--ok' : 'status-pill--err'}">
+                      <span style="display:inline-flex;align-items:center;gap:5px;">${ICONS.check()} ${validation.passedCount}/${validation.totalCount} PASS</span>
+                    </summary>
+                    <div class="validation-popover">
+                      <div class="check-list">
+                        ${validation.checks
+                          .map(
+                            (c) => `
+                              <div class="check-item" title="${c.detail}">
+                                <span>${c.label}</span>
+                                <span class="mono" style="color:${c.passed ? 'var(--success)' : 'var(--danger)'}">${
+                                  c.passed ? 'PASS' : 'FAIL'
+                                }</span>
+                              </div>
+                            `
+                          )
+                          .join('')}
+                      </div>
+                    </div>
+                  </details>
                 </div>
               </div>
-            </details>
-          </div>
-        </div>
+            `
+        }
       </div>
     </div>
   `;
 
-  // Render SVG
+  // Restore scroll positions cleanly on live updates
+  const sidebarEl = container.querySelector('.config-sidebar');
+  if (sidebarEl && prevSidebarScroll > 0) sidebarEl.scrollTop = prevSidebarScroll;
+
   const svgEl = container.querySelector('#blueprint-svg');
-  renderSceneToSvg(svgEl, activeScene, {
-    theme: state.theme,
-    unit,
-    configSummary: `${spec.sizePreset} ${formatDims2D(spec.widthMm, spec.heightMm, unit)} | ${
-      frame.type === 'modular' ? '20×40×2 RHS' : '40×40×2 SHS'
-    } | ${spec.angleDeg}°`
-  });
+  if (isMaterials) {
+    const matViewport = container.querySelector('#materials-viewport');
+    if (matViewport) {
+      renderMaterialsPanel(matViewport, state, blueprint, handlers);
+      if (prevMatScroll > 0) matViewport.scrollTop = prevMatScroll;
+    }
+  } else if (svgEl && activeScene) {
+    renderSceneToSvg(svgEl, activeScene, {
+      theme: state.theme,
+      unit,
+      configSummary: `${spec.sizePreset} ${formatDims2D(spec.widthMm, spec.heightMm, unit)} | ${
+        frame.type === 'modular' ? '20×40×2 RHS' : '40×40×2 SHS'
+      } | ${spec.angleDeg}°`
+    });
+  }
 
   // Wire Configure controls
   container.querySelectorAll('[data-size]').forEach((btn) => {
@@ -520,67 +563,69 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     });
   }
 
-  // Pan & Zoom
+  // Pan & Zoom (drawing tabs only)
   const viewportEl = container.querySelector('#svg-viewport');
   const zoomReadout = container.querySelector('#zoom-readout');
   const panZoom = state.panZoom || { zoom: 1, panX: 0, panY: 0 };
   state.panZoom = panZoom;
 
-  const applyViewBox = () => {
-    const vbW = BASE_SVG_W / panZoom.zoom;
-    const vbH = BASE_SVG_H / panZoom.zoom;
-    const vbX = (BASE_SVG_W - vbW) / 2 + panZoom.panX;
-    const vbY = (BASE_SVG_H - vbH) / 2 + panZoom.panY;
-    svgEl.setAttribute('viewBox', `${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}`);
-    zoomReadout.textContent = `${Math.round(panZoom.zoom * 100)}%`;
-  };
+  if (!isMaterials && viewportEl && svgEl && zoomReadout) {
+    const applyViewBox = () => {
+      const vbW = BASE_SVG_W / panZoom.zoom;
+      const vbH = BASE_SVG_H / panZoom.zoom;
+      const vbX = (BASE_SVG_W - vbW) / 2 + panZoom.panX;
+      const vbY = (BASE_SVG_H - vbH) / 2 + panZoom.panY;
+      svgEl.setAttribute('viewBox', `${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}`);
+      zoomReadout.textContent = `${Math.round(panZoom.zoom * 100)}%`;
+    };
 
-  const resetFit = () => {
-    panZoom.zoom = 1;
-    panZoom.panX = 0;
-    panZoom.panY = 0;
+    const resetFit = () => {
+      panZoom.zoom = 1;
+      panZoom.panX = 0;
+      panZoom.panY = 0;
+      applyViewBox();
+    };
+
+    const zoomBy = (factor) => {
+      panZoom.zoom = Math.min(4.5, Math.max(0.45, panZoom.zoom * factor));
+      applyViewBox();
+    };
+
     applyViewBox();
-  };
 
-  const zoomBy = (factor) => {
-    panZoom.zoom = Math.min(4.5, Math.max(0.45, panZoom.zoom * factor));
-    applyViewBox();
-  };
+    container.querySelector('#btn-zoom-in')?.addEventListener('click', () => zoomBy(1.25));
+    container.querySelector('#btn-zoom-out')?.addEventListener('click', () => zoomBy(0.8));
+    container.querySelector('#btn-zoom-fit')?.addEventListener('click', resetFit);
 
-  applyViewBox();
+    viewportEl.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        zoomBy(e.deltaY < 0 ? 1.12 : 0.89);
+      },
+      { passive: false }
+    );
 
-  container.querySelector('#btn-zoom-in').addEventListener('click', () => zoomBy(1.25));
-  container.querySelector('#btn-zoom-out').addEventListener('click', () => zoomBy(0.8));
-  container.querySelector('#btn-zoom-fit').addEventListener('click', resetFit);
-
-  viewportEl.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      zoomBy(e.deltaY < 0 ? 1.12 : 0.89);
-    },
-    { passive: false }
-  );
-
-  let isDragging = false;
-  let dragStart = { x: 0, y: 0, panX: 0, panY: 0 };
-  viewportEl.addEventListener('pointerdown', (e) => {
-    isDragging = true;
-    dragStart = { x: e.clientX, y: e.clientY, panX: panZoom.panX, panY: panZoom.panY };
-    viewportEl.setPointerCapture(e.pointerId);
-  });
-  viewportEl.addEventListener('pointermove', (e) => {
-    if (!isDragging) return;
-    const rect = svgEl.getBoundingClientRect();
-    const scaleX = BASE_SVG_W / panZoom.zoom / Math.max(1, rect.width);
-    const scaleY = BASE_SVG_H / panZoom.zoom / Math.max(1, rect.height);
-    panZoom.panX = dragStart.panX - (e.clientX - dragStart.x) * scaleX;
-    panZoom.panY = dragStart.panY - (e.clientY - dragStart.y) * scaleY;
-    applyViewBox();
-  });
-  viewportEl.addEventListener('pointerup', () => {
-    isDragging = false;
-  });
+    let isDragging = false;
+    let dragStart = { x: 0, y: 0, panX: 0, panY: 0 };
+    viewportEl.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      dragStart = { x: e.clientX, y: e.clientY, panX: panZoom.panX, panY: panZoom.panY };
+      viewportEl.setPointerCapture(e.pointerId);
+    });
+    viewportEl.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const rect = svgEl.getBoundingClientRect();
+      const scaleX = BASE_SVG_W / panZoom.zoom / Math.max(1, rect.width);
+      const scaleY = BASE_SVG_H / panZoom.zoom / Math.max(1, rect.height);
+      panZoom.panX = dragStart.panX - (e.clientX - dragStart.x) * scaleX;
+      panZoom.panY = dragStart.panY - (e.clientY - dragStart.y) * scaleY;
+      applyViewBox();
+    });
+    viewportEl.addEventListener('pointerup', () => {
+      isDragging = false;
+    });
+  }
 
   // View tabs
   container.querySelectorAll('[data-view-tab]').forEach((btn) => {
@@ -655,8 +700,44 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     });
   }
 
-  container.querySelector('#btn-to-materials').addEventListener('click', () => {
-    handlers.goToStage('materials');
+  // Per-tab Download (PNG / PDF for active tab)
+  const dlMenu = container.querySelector('#tab-download-menu');
+  const dlStatusEl = container.querySelector('#tab-dl-status');
+  const showTabDlStatus = (msg) => {
+    if (!dlStatusEl) return;
+    dlStatusEl.textContent = msg;
+    setTimeout(() => {
+      if (dlStatusEl.textContent === msg) dlStatusEl.textContent = '';
+    }, 3000);
+  };
+
+  container.querySelector('#btn-tab-dl-png')?.addEventListener('click', async () => {
+    if (dlMenu) dlMenu.open = false;
+    try {
+      const latest = handlers.getLatest();
+      const { blueprint: latestBp } = latest;
+      if (activeTab === 'materials') {
+        const fn = await exportMaterialsSummaryPng(latestBp, state.unit, state.theme);
+        showTabDlStatus(`Saved ${fn}`);
+      } else if (svgEl) {
+        const fn = `climbfit-${latestBp.spec.sizePreset}-${latestBp.spec.frameConfig}-${activeTab}.png`;
+        await exportSvgToPng(svgEl, fn);
+        showTabDlStatus(`Saved ${fn}`);
+      }
+    } catch {
+      showTabDlStatus('PNG failed');
+    }
+  });
+
+  container.querySelector('#btn-tab-dl-pdf')?.addEventListener('click', () => {
+    if (dlMenu) dlMenu.open = false;
+    try {
+      const latest = handlers.getLatest();
+      const fn = downloadSingleTabPdf(latest.blueprint, latest.validation, state.unit, activeTab);
+      showTabDlStatus(`Saved ${fn}`);
+    } catch {
+      showTabDlStatus('PDF failed');
+    }
   });
 }
 

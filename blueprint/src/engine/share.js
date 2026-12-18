@@ -1,5 +1,5 @@
-import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=15';
-import { normalizeUnit } from './units.js?v=15';
+import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=16';
+import { normalizeUnit } from './units.js?v=16';
 
 const ADV_PARAM_MAP = [
   ['pp', 'pipeProfileId', 'str'],
@@ -108,7 +108,7 @@ export function parseShareSearch(searchStr) {
   }
 
   const v = params.get('v');
-  const validTabs = ['front', 'rear', 'side', 'panels', 'drilling', 'led'];
+  const validTabs = ['front', 'rear', 'side', 'panels', 'drilling', 'led', 'materials'];
   const blueprintTab = validTabs.includes(v) ? v : null;
   const unit = params.has('u') ? normalizeUnit(params.get('u')) : null;
 

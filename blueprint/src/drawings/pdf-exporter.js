@@ -4,8 +4,8 @@
  * Page format: A4 Landscape (841.89 x 595.28 pt), Y-up PDF user space.
  */
 
-import { buildAllViews } from './views.js?v=15';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=15';
+import { buildAllViews } from './views.js?v=16';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=16';
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -523,72 +523,7 @@ export function generateBlueprintPdfBytes(blueprint, validation, unit = 'mm', se
 
   if (activeSet.has('bom')) {
     pageNum += 1;
-    const p5 = new PdfPageCanvas();
-    drawPageChrome(p5, pageNum, totalPages, spec, 'BILL OF MATERIALS & COST ESTIMATE (INR)');
-    p5.text(32, PAGE_H - 68, 'BILL OF MATERIALS (PRELIMINARY ESTIMATE — USER EDITABLE RATES)', {
-      size: 9.5,
-      bold: true,
-      color: '#0f62fe'
-    });
-
-    const includedBomItems = bom.items.filter((item) => item.included !== false);
-    const excludedBomItems = bom.items.filter((item) => item.included === false);
-    const bomRows = (includedBomItems.length ? includedBomItems : [{ material: 'No items selected in BOM', qty: 0, unit: '-', weightKg: 0, unitPriceInr: 0, lineTotalInr: 0 }]).map((item) => [
-      item.material,
-      item.qty,
-      item.unit,
-      item.weightKg.toFixed(1),
-      item.unitPriceInr.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      item.lineTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    ]);
-
-    const bomBottomY = drawTable(
-      p5,
-      32,
-      PAGE_H - 78,
-      [350, 62, 54, 80, 110, 120],
-      [
-        'Material & Specification',
-        { label: 'Qty', align: 'right', mono: true },
-        'Unit',
-        { label: 'Weight (kg)', align: 'right', mono: true },
-        { label: 'Unit Price (INR)', align: 'right', mono: true },
-        { label: 'Total (INR)', align: 'right', mono: true }
-      ],
-      bomRows,
-      { rowH: 19, fontSize: 7.6 }
-    );
-
-    const sumX = 480;
-    const sumY = bomBottomY - 18;
-    drawTable(
-      p5,
-      sumX,
-      sumY,
-      [208, 120],
-      ['Cost Component', { label: 'Amount (INR)', align: 'right', mono: true }],
-      [
-        ['Total Estimated Material Weight', `${bom.totalWeightKg.toFixed(1)} kg`],
-        ['Material Subtotal', `INR ${bom.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
-        [`Wastage Allowance (${bom.wastagePct}%)`, `INR ${bom.wastageInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
-        [`Labour Allowance (${bom.labourPct}%)`, `INR ${bom.labourInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
-        [`GST (${bom.gstPct}%)`, `INR ${bom.gstInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
-        ['APPROXIMATE GRAND TOTAL', `INR ${bom.grandTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`]
-      ],
-      { rowH: 17, fontSize: 8 }
-    );
-
-    p5.text(32, sumY - 14, 'DESIGN & SAFETY NOTES:', { size: 8.5, bold: true });
-    p5.text(32, sumY - 28, '1. Manual hand winch must be mounted to an independent supporting column/wall.', { size: 7.5, color: '#525252' });
-    p5.text(32, sumY - 40, '2. Engage mechanical pin-lock safety strut at the target angle before climbing.', { size: 7.5, color: '#525252' });
-    p5.text(32, sumY - 52, '3. Pipe sizes, anchors, and weld details require structural engineer verification.', { size: 7.5, color: '#525252' });
-    if (excludedBomItems.length > 0) {
-      p5.text(32, sumY - 68, `Excluded BOM items (${excludedBomItems.length}): ${excludedBomItems.map((i) => i.material).join(', ')}`, {
-        size: 7.0,
-        color: '#525252'
-      });
-    }
-    builtPages.push(p5);
+    builtPages.push(buildBomPdfPage(blueprint, pageNum, totalPages));
   }
 
   if (activeSet.has('led')) {
@@ -683,12 +618,117 @@ function assemblePdfBytes(pages) {
   return result;
 }
 
+function buildBomPdfPage(blueprint, pageNum, totalPages) {
+  const { spec, bom } = blueprint;
+  const page = new PdfPageCanvas();
+  drawPageChrome(page, pageNum, totalPages, spec, 'BILL OF MATERIALS & COST ESTIMATE (INR)');
+  page.text(32, PAGE_H - 68, 'BILL OF MATERIALS (PRELIMINARY ESTIMATE — USER EDITABLE RATES)', {
+    size: 9.5,
+    bold: true,
+    color: '#0f62fe'
+  });
+
+  const includedBomItems = bom.items.filter((item) => item.included !== false);
+  const excludedBomItems = bom.items.filter((item) => item.included === false);
+  const bomRows = (
+    includedBomItems.length
+      ? includedBomItems
+      : [{ material: 'No items selected in BOM', qty: 0, unit: '-', weightKg: 0, unitPriceInr: 0, lineTotalInr: 0 }]
+  ).map((item) => [
+    item.material,
+    item.qty,
+    item.unit,
+    item.weightKg.toFixed(1),
+    item.unitPriceInr.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    item.lineTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  ]);
+
+  const bomBottomY = drawTable(
+    page,
+    32,
+    PAGE_H - 78,
+    [350, 62, 54, 80, 110, 120],
+    [
+      'Material & Specification',
+      { label: 'Qty', align: 'right', mono: true },
+      'Unit',
+      { label: 'Weight (kg)', align: 'right', mono: true },
+      { label: 'Unit Price (INR)', align: 'right', mono: true },
+      { label: 'Total (INR)', align: 'right', mono: true }
+    ],
+    bomRows,
+    { rowH: 19, fontSize: 7.6 }
+  );
+
+  const sumX = 480;
+  const sumY = bomBottomY - 18;
+  drawTable(
+    page,
+    sumX,
+    sumY,
+    [208, 120],
+    ['Cost Component', { label: 'Amount (INR)', align: 'right', mono: true }],
+    [
+      ['Total Estimated Material Weight', `${bom.totalWeightKg.toFixed(1)} kg`],
+      ['Material Subtotal', `INR ${bom.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+      [`Wastage Allowance (${bom.wastagePct}%)`, `INR ${bom.wastageInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+      [`Labour Allowance (${bom.labourPct}%)`, `INR ${bom.labourInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+      [`GST (${bom.gstPct}%)`, `INR ${bom.gstInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+      ['APPROXIMATE GRAND TOTAL', `INR ${bom.grandTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`]
+    ],
+    { rowH: 17, fontSize: 8 }
+  );
+
+  page.text(32, sumY - 14, 'DESIGN & SAFETY NOTES:', { size: 8.5, bold: true });
+  page.text(32, sumY - 28, '1. Manual hand winch must be mounted to an independent supporting column/wall.', { size: 7.5, color: '#525252' });
+  page.text(32, sumY - 40, '2. Engage mechanical pin-lock safety strut at the target angle before climbing.', { size: 7.5, color: '#525252' });
+  page.text(32, sumY - 52, '3. Pipe sizes, anchors, and weld details require structural engineer verification.', { size: 7.5, color: '#525252' });
+  if (excludedBomItems.length > 0) {
+    page.text(32, sumY - 68, `Excluded BOM items (${excludedBomItems.length}): ${excludedBomItems.map((i) => i.material).join(', ')}`, {
+      size: 7.0,
+      color: '#525252'
+    });
+  }
+  return page;
+}
+
 export function downloadBlueprintPdf(blueprint, validation, unit = 'mm', selectedSheets = null) {
   const bytes = generateBlueprintPdfBytes(blueprint, validation, unit, selectedSheets);
   const blob = new Blob([bytes], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const { spec } = blueprint;
   const filename = `climbfit-wall-${spec.sizePreset}-${spec.frameConfig}-${spec.angleDeg}deg.pdf`;
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return filename;
+}
+
+export function downloadSingleTabPdf(blueprint, validation, unit = 'mm', tabId = 'front') {
+  const { spec } = blueprint;
+  let bytes;
+
+  if (tabId === 'drilling' || tabId === 'led' || tabId === 'materials') {
+    const sheetId = tabId === 'materials' ? 'bom' : tabId;
+    bytes = generateBlueprintPdfBytes(blueprint, validation, unit, [sheetId]);
+  } else {
+    const views = buildAllViews(blueprint, unit);
+    const scene = views[tabId] || views.front;
+    const p = new PdfPageCanvas();
+    const heading = (scene.meta?.title || `${tabId} view`).toUpperCase();
+    drawPageChrome(p, 1, 1, spec, heading);
+    p.drawSceneInBox(scene, 28, 48, PAGE_W - 56, PAGE_H - 110, scene.meta?.title || heading);
+    bytes = assemblePdfBytes([p]);
+  }
+
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const filename = `climbfit-${spec.sizePreset}-${spec.frameConfig}-${tabId}.pdf`;
 
   const a = document.createElement('a');
   a.href = url;

@@ -1,5 +1,6 @@
-import { formatDims2D, formatLength } from '../engine/units.js?v=15';
-import { ICONS } from './icons.js?v=15';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=16';
+import { formatDims2D, formatLength } from '../engine/units.js?v=16';
+import { ICONS } from './icons.js?v=16';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -8,14 +9,14 @@ function formatInr(val) {
   })}`;
 }
 
-export function renderMaterialsStage(container, state, blueprint, validation, handlers) {
+export function renderMaterialsPanel(container, state, blueprint, handlers) {
   const { spec, bom, comparison, frame, drillingGrid } = blueprint;
   const unit = state.unit || 'mm';
   const activeIsModular = spec.frameConfig === 'modular';
 
   container.innerHTML = `
     <div class="materials-container">
-      <!-- Top Highlighted Summary Strip -->
+      <!-- Primary Highlight KPI Strip -->
       <div class="kpi-strip">
         <div class="kpi-card kpi-card--accent">
           <div class="kpi-card__label">${ICONS.bom()} Approx. Grand Total</div>
@@ -34,18 +35,15 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
         </div>
       </div>
 
-      <!-- Compact Action Header -->
+      <!-- Compact BOM Header (Secondary Reset Action Only) -->
       <div class="section-block" style="padding:10px 14px;">
         <div class="bom-header">
           <div class="section-title-row">
             ${ICONS.bom()}
             <h2 class="section-title">Bill of Materials</h2>
-            <span class="section-hint mono">· ${spec.sizePreset} (${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ' +K' : ''})</span>
+            <span class="section-hint mono">· ${spec.sizePreset} (${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ' +K' : ''}) · ${spec.angleDeg}°</span>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <button id="btn-reset-prices" type="button" class="btn btn--ghost btn--sm">${ICONS.reset()}<span>Reset Rates</span></button>
-            <button id="btn-back-blueprint" type="button" class="btn btn--ghost btn--sm">${ICONS.arrowLeft()}<span>Blueprint</span></button>
-          </div>
+          <button id="btn-reset-prices" type="button" class="btn btn--ghost btn--sm">${ICONS.reset()}<span>Reset Rates</span></button>
         </div>
       </div>
 
@@ -202,7 +200,6 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
             <span>Approx. Grand Total</span>
             <span id="sum-grand" class="mono">${formatInr(bom.grandTotalInr)}</span>
           </div>
-          <div id="pdf-export-feedback" class="mono" style="font-size:11px; color:var(--success); min-height:14px;"></div>
         </div>
       </div>
     </div>
@@ -261,8 +258,179 @@ export function renderMaterialsStage(container, state, blueprint, validation, ha
   container.querySelector('#btn-reset-prices').addEventListener('click', () => {
     handlers.resetUnitPrices();
   });
+}
 
-  container.querySelector('#btn-back-blueprint').addEventListener('click', () => {
-    handlers.goToStage('design');
+function svgEl(tag, attrs = {}, text = null) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+  }
+  if (text !== null) node.textContent = text;
+  return node;
+}
+
+/**
+ * Rasterize a clean high-resolution PNG sheet for the Materials & Cost BOM tab.
+ */
+export async function exportMaterialsSummaryPng(blueprint, unit = 'mm', theme = 'light') {
+  const { spec, bom, drillingGrid, frame } = blueprint;
+  const isDark = theme === 'dark';
+  const bg = isDark ? '#1a1a1a' : '#ffffff';
+  const cardBg = isDark ? '#262626' : '#f4f4f4';
+  const border = isDark ? '#3f3f3f' : '#d0d0d0';
+  const textPrimary = isDark ? '#f4f4f4' : '#161616';
+  const textSecondary = isDark ? '#b8b8b8' : '#525252';
+  const accent = isDark ? '#78a9ff' : '#0f62fe';
+  const monoFont = 'Consolas, "IBM Plex Mono", monospace';
+  const sansFont = '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
+
+  const svg = svgEl('svg', {
+    xmlns: 'http://www.w3.org/2000/svg',
+    viewBox: `0 0 ${BASE_SVG_W} ${BASE_SVG_H}`
   });
+
+  svg.appendChild(svgEl('rect', { x: 0, y: 0, width: BASE_SVG_W, height: BASE_SVG_H, fill: bg }));
+  svg.appendChild(
+    svgEl('rect', {
+      x: 16,
+      y: 16,
+      width: BASE_SVG_W - 32,
+      height: BASE_SVG_H - 32,
+      fill: 'none',
+      stroke: border,
+      'stroke-width': 1.2
+    })
+  );
+
+  // Header strip
+  svg.appendChild(svgEl('rect', { x: 16, y: 16, width: BASE_SVG_W - 32, height: 52, fill: cardBg, stroke: border }));
+  svg.appendChild(
+    svgEl(
+      'text',
+      { x: 34, y: 40, fill: accent, 'font-size': 12, 'font-weight': 700, 'font-family': sansFont },
+      'CLIMBFIT WALLS — BILL OF MATERIALS & COST ESTIMATE'
+    )
+  );
+  svg.appendChild(
+    svgEl(
+      'text',
+      { x: 34, y: 58, fill: textSecondary, 'font-size': 11, 'font-family': monoFont },
+      `${spec.sizePreset}: ${formatDims2D(spec.widthMm, spec.heightMm, unit)}${spec.includeKicker ? ' + Kicker' : ''} · ${
+        spec.frameConfig === 'modular' ? 'Modular 20x40x2 RHS' : 'Fixed 40x40x2 SHS'
+      } · ${spec.angleDeg} deg · ${drillingGrid.actualRows}x${drillingGrid.actualCols} Grid (${drillingGrid.totalLeds} LEDs)`
+    )
+  );
+
+  // Summary cards
+  const cards = [
+    ['APPROX. GRAND TOTAL', `INR ${bom.grandTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, accent],
+    ['MATERIAL SUBTOTAL', `INR ${bom.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, textPrimary],
+    ['TOTAL WEIGHT', `${bom.totalWeightKg.toFixed(1)} kg`, textPrimary],
+    ['PIPE RUN / ITEMS', `${formatLength(frame.totalPipeLengthMm, unit)} · ${bom.includedCount}/${bom.totalItemCount}`, textPrimary]
+  ];
+  const cardW = (BASE_SVG_W - 92) / 4;
+  cards.forEach(([lbl, val, col], idx) => {
+    const cx = 32 + idx * (cardW + 10);
+    svg.appendChild(svgEl('rect', { x: cx, y: 84, width: cardW, height: 58, fill: cardBg, stroke: border }));
+    svg.appendChild(svgEl('text', { x: cx + 12, y: 104, fill: textSecondary, 'font-size': 10, 'font-weight': 600, 'font-family': sansFont }, lbl));
+    svg.appendChild(svgEl('text', { x: cx + 12, y: 129, fill: col, 'font-size': 16, 'font-weight': 700, 'font-family': monoFont }, val));
+  });
+
+  // Table header
+  const tableX = 32;
+  const tableW = BASE_SVG_W - 64;
+  const cols = [440, 90, 90, 110, 195, 271];
+  let ty = 160;
+  svg.appendChild(svgEl('rect', { x: tableX, y: ty, width: tableW, height: 30, fill: cardBg, stroke: border }));
+  const hdrs = ['Material & Specification', 'Qty', 'Unit', 'Weight (kg)', 'Unit Price (INR)', 'Line Total (INR)'];
+  let hx = tableX;
+  hdrs.forEach((h, i) => {
+    const right = i === 1 || i >= 3;
+    svg.appendChild(
+      svgEl(
+        'text',
+        {
+          x: right ? hx + cols[i] - 12 : hx + 12,
+          y: ty + 19,
+          'text-anchor': right ? 'end' : 'start',
+          fill: textPrimary,
+          'font-size': 11,
+          'font-weight': 700,
+          'font-family': sansFont
+        },
+        h
+      )
+    );
+    hx += cols[i];
+  });
+
+  ty += 30;
+  const items = bom.items.filter((i) => i.included !== false).slice(0, 12);
+  const rowH = 30;
+  items.forEach((item, idx) => {
+    svg.appendChild(
+      svgEl('rect', {
+        x: tableX,
+        y: ty,
+        width: tableW,
+        height: rowH,
+        fill: idx % 2 === 1 ? cardBg : bg,
+        stroke: border,
+        'stroke-width': 0.7
+      })
+    );
+    const cells = [
+      item.material,
+      String(item.qty),
+      item.unit,
+      item.weightKg.toFixed(1),
+      item.unitPriceInr.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      item.lineTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    ];
+    let rx = tableX;
+    cells.forEach((c, i) => {
+      const right = i === 1 || i >= 3;
+      svg.appendChild(
+        svgEl(
+          'text',
+          {
+            x: right ? rx + cols[i] - 12 : rx + 12,
+            y: ty + 19,
+            'text-anchor': right ? 'end' : 'start',
+            fill: textPrimary,
+            'font-size': 11,
+            'font-family': i === 0 ? sansFont : monoFont
+          },
+          c
+        )
+      );
+      rx += cols[i];
+    });
+    ty += rowH;
+  });
+
+  // Footer cost bar
+  svg.appendChild(svgEl('rect', { x: 32, y: BASE_SVG_H - 76, width: tableW, height: 42, fill: cardBg, stroke: border }));
+  svg.appendChild(
+    svgEl(
+      'text',
+      { x: 46, y: BASE_SVG_H - 50, fill: textSecondary, 'font-size': 11, 'font-family': monoFont },
+      `Subtotal: INR ${bom.subtotalInr.toLocaleString('en-IN')}  |  Wastage (${bom.wastagePct}%): INR ${bom.wastageInr.toLocaleString(
+        'en-IN'
+      )}  |  Labour (${bom.labourPct}%): INR ${bom.labourInr.toLocaleString('en-IN')}  |  GST (${bom.gstPct}%): INR ${bom.gstInr.toLocaleString(
+        'en-IN'
+      )}`
+    )
+  );
+  svg.appendChild(
+    svgEl(
+      'text',
+      { x: BASE_SVG_W - 46, y: BASE_SVG_H - 50, 'text-anchor': 'end', fill: accent, 'font-size': 13, 'font-weight': 700, 'font-family': monoFont },
+      `GRAND TOTAL: INR ${bom.grandTotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+    )
+  );
+
+  const filename = `climbfit-${spec.sizePreset}-${spec.frameConfig}-materials.png`;
+  await exportSvgToPng(svg, filename);
+  return filename;
 }

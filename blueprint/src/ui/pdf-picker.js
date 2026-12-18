@@ -1,5 +1,5 @@
-import { PDF_SHEET_DEFS, downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=15';
-import { ICONS } from './icons.js?v=15';
+import { PDF_SHEET_DEFS, downloadBlueprintPdf } from '../drawings/pdf-exporter.js?v=16';
+import { ICONS } from './icons.js?v=16';
 
 /**
  * Shared PDF sheet selector popover + Export PDF trigger.

@@ -1,15 +1,11 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=15';
-import { calculateBlueprint } from './engine/calculator.js?v=15';
-import { parseShareSearch, buildShareUrl } from './engine/share.js?v=15';
-import { formatDims2D } from './engine/units.js?v=15';
-import { validateBlueprint } from './engine/validator.js?v=15';
-import { buildAllViews } from './drawings/views.js?v=15';
-import { exportSvgToPng, renderSceneToSvg } from './drawings/svg-renderer.js?v=15';
-import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=15';
-import { ICONS } from './ui/icons.js?v=15';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=15';
-import { renderDesignStage } from './ui/stage-design.js?v=15';
-import { renderMaterialsStage } from './ui/stage-materials.js?v=15';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=16';
+import { calculateBlueprint } from './engine/calculator.js?v=16';
+import { parseShareSearch, buildShareUrl } from './engine/share.js?v=16';
+import { validateBlueprint } from './engine/validator.js?v=16';
+import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=16';
+import { ICONS } from './ui/icons.js?v=16';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=16';
+import { renderDesignStage } from './ui/stage-design.js?v=16';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
@@ -86,7 +82,6 @@ if (sharedFromUrl.hasParams) {
 }
 
 const state = {
-  stage: 'design',
   blueprintTab: sharedFromUrl.blueprintTab || 'front',
   advancedExpanded: false,
   theme: loadTheme(),
@@ -101,11 +96,7 @@ const state = {
   pdfSheets: initialPdfSheets.length ? initialPdfSheets : defaultSheetIds
 };
 
-const stageContainers = {
-  design: document.getElementById('stage-design'),
-  materials: document.getElementById('stage-materials')
-};
-
+const stageDesignEl = document.getElementById('stage-design');
 const headerExportBarEl = document.getElementById('header-export-bar');
 const validationFooterEl = document.getElementById('validation-footer-status');
 
@@ -131,9 +122,6 @@ function renderHeaderExports(blueprint, validation) {
   headerExportBarEl.innerHTML = `
     <span id="header-export-status" class="mono header-status-msg" aria-live="polite"></span>
     <div class="header-export-controls">
-      <button id="btn-header-png" type="button" class="btn btn--header btn--sm" title="Download high-res PNG of active view">
-        ${ICONS.image()}<span>PNG</span>
-      </button>
       ${renderPdfPickerMarkup(state.pdfSheets, 'btn-header-pdf', { headerStyle: true })}
       <button id="btn-header-share" type="button" class="btn btn--header btn--sm" title="Copy shareable link">
         ${ICONS.share()}<span>Share</span>
@@ -149,32 +137,6 @@ function renderHeaderExports(blueprint, validation) {
   bindPdfPickerEvents(headerExportBarEl, state, handlers, {
     btnId: 'btn-header-pdf',
     onExported: (filename) => showHeaderStatus(`Saved ${filename}`)
-  });
-
-  headerExportBarEl.querySelector('#btn-header-png').addEventListener('click', async () => {
-    const { spec, frame } = blueprint;
-    const activeTab = state.blueprintTab || 'front';
-    const filename = `climbfit-${spec.sizePreset}-${spec.frameConfig}-${activeTab}.png`;
-    try {
-      let svgEl = document.getElementById('blueprint-svg');
-      let tempSvg = null;
-      if (!svgEl || state.stage !== 'design') {
-        tempSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        const scenes = buildAllViews(blueprint, state.unit);
-        renderSceneToSvg(tempSvg, scenes[activeTab] || scenes.front, {
-          theme: state.theme,
-          unit: state.unit,
-          configSummary: `${spec.sizePreset} ${formatDims2D(spec.widthMm, spec.heightMm, state.unit)} | ${
-            frame.type === 'modular' ? '20×40×2 RHS' : '40×40×2 SHS'
-          } | ${spec.angleDeg}°`
-        });
-        svgEl = tempSvg;
-      }
-      await exportSvgToPng(svgEl, filename);
-      showHeaderStatus(`Saved ${filename}`);
-    } catch {
-      showHeaderStatus('PNG failed');
-    }
   });
 
   headerExportBarEl.querySelector('#btn-header-share').addEventListener('click', async () => {
@@ -202,10 +164,6 @@ function renderHeaderExports(blueprint, validation) {
 }
 
 const handlers = {
-  goToStage(stageName) {
-    state.stage = stageName === 'materials' ? 'materials' : 'design';
-    render();
-  },
   setBlueprintTab(tabId) {
     state.blueprintTab = tabId;
     render();
@@ -295,35 +253,18 @@ function render() {
     const { blueprint, validation } = computeAll();
     renderHeaderExports(blueprint, validation);
 
-    document.querySelectorAll('.stage-tab').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.stage === state.stage);
-    });
-
-    Object.entries(stageContainers).forEach(([key, el]) => {
-      if (el) el.hidden = key !== state.stage;
-    });
-
-    if (state.stage === 'design' && stageContainers.design) {
-      renderDesignStage(stageContainers.design, state, blueprint, validation, handlers);
-    } else if (stageContainers.materials) {
-      renderMaterialsStage(stageContainers.materials, state, blueprint, validation, handlers);
+    if (stageDesignEl) {
+      renderDesignStage(stageDesignEl, state, blueprint, validation, handlers);
     }
     window.__wallspecBooted = true;
   } catch (err) {
-    const target = stageContainers.design || stageContainers.materials;
-    if (target) {
-      target.hidden = false;
-      target.innerHTML = `<div style="max-width:640px;margin:32px auto;background:#fff;border:1px solid #da1e28;padding:18px;font-family:monospace;font-size:12px;color:#161616;">
+    if (stageDesignEl) {
+      stageDesignEl.hidden = false;
+      stageDesignEl.innerHTML = `<div style="max-width:640px;margin:32px auto;background:#fff;border:1px solid #da1e28;padding:18px;font-family:monospace;font-size:12px;color:#161616;">
         <strong style="color:#da1e28;">ClimbFit Walls render error:</strong> ${String(err?.message || err)}
       </div>`;
     }
   }
 }
-
-document.querySelectorAll('.stage-tab').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    handlers.goToStage(btn.dataset.stage);
-  });
-});
 
 render();
