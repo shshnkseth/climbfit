@@ -4,8 +4,8 @@
  * across S (8x12), M (12x12), L (16x12), Custom dimensions, and optional 1 ft kicker.
  */
 
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg } from '../drawings/svg-renderer.js?v=27';
-import { formatDims2D, formatLength } from '../engine/units.js?v=27';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg } from '../drawings/svg-renderer.js?v=28';
+import { formatDims2D, formatLength } from '../engine/units.js?v=28';
 
 export const DEFAULT_BG_PRINT = {
   opacity: 85,

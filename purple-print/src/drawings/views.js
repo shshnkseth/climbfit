@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=27';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=27';
-import { roundTo } from '../engine/calculator.js?v=27';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=27';
+import { DrawingScene } from './primitives.js?v=28';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=28';
+import { roundTo } from '../engine/calculator.js?v=28';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=28';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
@@ -12,12 +12,38 @@ export function buildFrontView(blueprint, unit = 'mm') {
   const uLen = (mm) => formatLength(mm, unit);
   const uNum = (mm) => formatLength(mm, unit, { withUnit: false });
 
+  const xs = [...new Set(drillingGrid.holes.map((h) => h.x))].sort((a, b) => a - b);
+  const ys = [...new Set(drillingGrid.holes.map((h) => h.y))].sort((a, b) => a - b);
+  const padLeft = xs.length ? roundTo(xs[0], 1) : spec.gridEdgeMarginMm;
+  const padRight = xs.length ? roundTo(widthMm - xs[xs.length - 1], 1) : spec.gridEdgeMarginMm;
+  const padBot = ys.length ? roundTo(ys[0], 1) : spec.gridEdgeMarginYMm;
+  const padTop = ys.length ? roundTo(heightMm - ys[ys.length - 1], 1) : spec.gridEdgeMarginYMm;
+  const pitchIn = roundTo(spec.gridPitchXMm / 25.4, 2);
+  const ledOff = spec.ledSideOffsetMm || 28;
+
+  const pitchStrX = unit === 'mm' ? `${roundTo(spec.gridPitchXMm, 2)} mm` : uLen(spec.gridPitchXMm);
+  const pitchStrY = unit === 'mm' ? `${roundTo(spec.gridPitchYMm, 2)} mm` : uLen(spec.gridPitchYMm);
+
   const scene = new DrawingScene({
     id: 'front',
     title: 'Front View',
-    subtitle: `${formatDims2D(widthMm, heightMm, unit)}${spec.includeKicker ? ` + ${uLen(spec.kickerHeightMm)} kicker` : ''} | ${drillingGrid.actualRows}×${drillingGrid.actualCols} grid | ${drillingGrid.totalHoles} holes`,
-    scaleNote: 'True wall face size'
+    subtitle: `${formatDims2D(widthMm, heightMm, unit)}${spec.includeKicker ? ` + ${uLen(spec.kickerHeightMm)} kicker` : ''} | ${drillingGrid.wallRows}×${drillingGrid.wallCols} (${drillingGrid.totalHoles} holds · ${drillingGrid.totalLeds} LEDs) | Pitch ${pitchStrX} (${pitchIn}")`,
+    scaleNote: `Pad L/R ${uLen(padLeft)}/${uLen(padRight)} · B/T ${uLen(padBot)}/${uLen(padTop)} | LED ±${uLen(ledOff)} (${drillingGrid.holesPerPosition} holes/hold)`
   });
+
+  const drawFrontCluster = (hole) => {
+    scene.circle(hole.x, hole.y, 12, {
+      fill: '#d0e2ff',
+      stroke: '#0f62fe',
+      width: 0.7
+    });
+    if (spec.ledsPerHole >= 2) {
+      scene.circle(hole.x - ledOff, hole.y, 6, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.6 });
+      scene.circle(hole.x + ledOff, hole.y, 6, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.6 });
+    } else if (spec.ledsPerHole === 1) {
+      scene.circle(hole.x - ledOff, hole.y, 6, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.6 });
+    }
+  };
 
   // Floor datum below hinge
   scene.line(-350, -hingeHeightMm, widthMm + 350, -hingeHeightMm, {
@@ -40,11 +66,7 @@ export function buildFrontView(blueprint, unit = 'mm') {
       });
     }
     for (const kh of drillingGrid.kickerHoles || []) {
-      scene.circle(kh.x, kh.y, 12, {
-        fill: '#d0e2ff',
-        stroke: '#0f62fe',
-        width: 0.7
-      });
+      drawFrontCluster(kh);
     }
   } else {
     // Hinge pivot supports (kickboard zone)
@@ -102,19 +124,8 @@ export function buildFrontView(blueprint, unit = 'mm') {
   }
 
   // T-nut hold + side-by-side LED preview dots
-  const ledOff = spec.ledSideOffsetMm || 28;
   for (const hole of drillingGrid.holes) {
-    scene.circle(hole.x, hole.y, 12, {
-      fill: '#d0e2ff',
-      stroke: '#0f62fe',
-      width: 0.7
-    });
-    if (spec.ledsPerHole >= 2) {
-      scene.circle(hole.x - ledOff, hole.y, 6, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.6 });
-      scene.circle(hole.x + ledOff, hole.y, 6, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.6 });
-    } else if (spec.ledsPerHole === 1) {
-      scene.circle(hole.x - ledOff, hole.y, 6, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.6 });
-    }
+    drawFrontCluster(hole);
   }
 
   // Hinge axis line
@@ -128,15 +139,30 @@ export function buildFrontView(blueprint, unit = 'mm') {
     bold: true
   });
 
-  // Dimensions
-  scene.dimension(0, heightMm, widthMm, heightMm, 260, `W = ${uLen(widthMm)}`);
-  scene.dimension(0, 0, 0, heightMm, 280, `FACE L = ${uLen(heightMm)}`);
+  // Top Dimensions: Tier 1 Left/Right Pad, Tier 2 Pitch X, Tier 3 Overall Width
+  if (padLeft > 0) scene.dimension(0, heightMm, padLeft, heightMm, 105, `PadL ${uNum(padLeft)}`);
+  if (padRight > 0) scene.dimension(widthMm - padRight, heightMm, widthMm, heightMm, 105, `PadR ${uNum(padRight)}`);
+  if (xs.length >= 2) {
+    const pStart = xs[0];
+    const pEnd = roundTo(xs[0] + spec.gridPitchXMm, 2);
+    scene.dimension(pStart, heightMm, pEnd, heightMm, 200, `c/c ${pitchStrX} (${pitchIn}")`, { color: '#8a3ffc' });
+  }
+  scene.dimension(0, heightMm, widthMm, heightMm, 315, `W = ${uLen(widthMm)}`);
+
+  // Left Dimensions: Tier 1 Bottom/Top Pad, Tier 2 Pitch Y, Tier 3 Overall Height & Base/Kicker
+  if (padBot > 0) scene.dimension(0, 0, 0, padBot, 115, `PadB ${uNum(padBot)}`);
+  if (padTop > 0) scene.dimension(0, heightMm - padTop, 0, heightMm, 115, `PadT ${uNum(padTop)}`);
+  if (ys.length >= 2) {
+    const pyEnd = roundTo(ys[0] + spec.gridPitchYMm, 2);
+    scene.dimension(0, ys[0], 0, pyEnd, 225, `c/cY ${pitchStrY}`, { color: '#8a3ffc' });
+  }
+  scene.dimension(0, 0, 0, heightMm, 360, `FACE L = ${uLen(heightMm)}`);
   scene.dimension(
     0,
     -hingeHeightMm,
     0,
     0,
-    280,
+    360,
     spec.includeKicker ? `KICKER ${uLen(hingeHeightMm)}` : `BASE ${uNum(hingeHeightMm)}`
   );
   scene.dimension(
@@ -148,6 +174,20 @@ export function buildFrontView(blueprint, unit = 'mm') {
     `PROJ. H = ${uLen(angleGeometry.wallTopHeightMm - hingeHeightMm)} @ ${spec.angleDeg}°`
   );
 
+  // Dynamic Front View engineering summary readout below floor line
+  scene.text(
+    widthMm / 2,
+    -hingeHeightMm - 115,
+    `GRID: ${drillingGrid.wallRows}×${drillingGrid.wallCols} (${drillingGrid.totalHoles} holds · ${drillingGrid.totalLeds} LEDs) | PITCH: ${pitchStrX}×${pitchStrY} (${pitchIn}") | PAD L/R: ${uNum(padLeft)}/${uNum(padRight)} · B/T: ${uNum(padBot)}/${uNum(padTop)} | LED ±${uNum(ledOff)}`,
+    {
+      color: '#525252',
+      size: 7.5,
+      align: 'center',
+      baseline: 'middle',
+      mono: true
+    }
+  );
+
   return scene;
 }
 
@@ -155,24 +195,59 @@ export function buildFrontView(blueprint, unit = 'mm') {
  * 2. REAR VIEW: Structural steel frame (Modular vs Fixed Perimeter).
  */
 export function buildRearView(blueprint, unit = 'mm') {
-  const { spec, frame } = blueprint;
+  const { spec, frame, panelLayout } = blueprint;
   const { widthMm, heightMm } = spec;
   const isModular = frame.type === 'modular';
   const uLen = (mm) => formatLength(mm, unit);
+  const uNum = (mm) => formatLength(mm, unit, { withUnit: false });
   const pw = spec.pipeProfile.widthMm;
+  const brLeg = spec.angleBracketMm ?? 40;
+  const brCount = (frame.angleBrackets || []).length;
+  const clearEdgeMm = pw + brLeg;
   const profileDesc = `${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm ${
     spec.pipeProfile.shape === 'rect' ? 'Rect Pipe' : 'Square Pipe'
   }`;
+
+  // Accurate calculated stud spacing & vertical rail tier heights from active wall geometry
+  const firstBay = frame.modules[0] || { id: null, x: 0, widthMm };
+  const rawStudXs = frame.members
+    .filter(
+      (m) =>
+        (!firstBay.id || m.moduleId === firstBay.id) &&
+        Math.abs(m.x1 - m.x2) < 0.5 &&
+        !m.role.includes('Stile') &&
+        m.x1 > firstBay.x + pw &&
+        m.x1 < firstBay.x + firstBay.widthMm - pw
+    )
+    .map((m) => m.x1);
+  const firstBayVertXs = Array.from(
+    new Set([firstBay.x + pw / 2, ...rawStudXs, firstBay.x + firstBay.widthMm - pw / 2].map((x) => roundTo(x, 1)))
+  ).sort((a, b) => a - b);
+  const studSpanA = firstBayVertXs.length >= 3 ? firstBayVertXs[1] : firstBayVertXs[0];
+  const studSpanB = firstBayVertXs.length >= 3 ? firstBayVertXs[2] : firstBayVertXs[1];
+  const actualStudSpanMm =
+    firstBayVertXs.length >= 2 ? roundTo(studSpanB - studSpanA, 1) : spec.studSpacingMm;
+
+  const railYs = [
+    0,
+    ...Array.from(
+      new Set([
+        ...(panelLayout?.ySeamsMm || []).filter((y) => y > 0 && y < heightMm),
+        ...(isModular ? frame.seams.filter((s) => s.orientation === 'horizontal').map((s) => s.y) : [])
+      ])
+    ).sort((a, b) => a - b),
+    heightMm
+  ];
 
   const scene = new DrawingScene({
     id: 'rear',
     title: isModular
       ? `Rear Frame - Modular (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm)`
       : `Rear Frame - Fixed 45° Miter (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm)`,
-    subtitle: `${profileDesc} | ${uLen(pw)} inset${isModular ? '' : ' · 45° miter'} | ${uLen(frame.totalPipeLengthMm)} total`,
+    subtitle: `${profileDesc} | ${uLen(pw)} inset + ${uLen(brLeg)} brk (${brCount}) | Stud ${uLen(actualStudSpanMm)} | ${uLen(frame.totalPipeLengthMm)} (${frame.stockPipes6m}×6m)`,
     scaleNote: isModular
-      ? 'Pipe sits flush inside board edges'
-      : `${uLen(pw)} pipe inset | 45° mitered corners${frame.seams.length ? ' | Bolted vertical seam' : ''}`
+      ? `Inset ${uLen(pw)} + ${uLen(brLeg)} L-bracket (${uLen(clearEdgeMm)} clear) · ${frame.sectionsCount} modules · ${frame.joiningBoltsCount} bolts`
+      : `Inset ${uLen(pw)} + ${uLen(brLeg)} L-bracket (${uLen(clearEdgeMm)} clear) · 45° miter · ${frame.sectionsCount} bay(s) · ${frame.joiningBoltsCount} bolts`
   });
 
   // Plywood board backing envelope (outer edges)
@@ -278,19 +353,26 @@ export function buildRearView(blueprint, unit = 'mm') {
         scene.circle(ks.x, by, 24, { fill: '#da1e28', stroke: '#161616', width: 0.8 });
       }
     }
-    scene.dimension(0, -spec.kickerHeightMm, 0, 0, 270, `KICKER ${uLen(spec.kickerHeightMm)}`);
+    scene.dimension(0, -spec.kickerHeightMm, 0, 0, 315, `KICKER ${uLen(spec.kickerHeightMm)}`);
   }
 
-  // Callout noting pipe face width sits inside the board perimeter edge
-  scene.line(pw, heightMm - pw - 60, pw + 180, heightMm + 110, { stroke: '#0f62fe', width: 1.0 });
-  scene.text(pw + 195, heightMm + 115, isModular ? `Pipe ${uLen(pw)} inside edge` : `Pipe ${uLen(pw)} inset · 45° miter`, {
-    color: '#0f62fe',
-    size: 8.5,
-    align: 'left',
-    baseline: 'middle',
-    bold: true,
-    mono: true
-  });
+  // Callout noting pipe inset & L-angle bracket clear zone inside board edges
+  scene.line(pw, heightMm - pw - 60, pw + 180, heightMm + 115, { stroke: '#0f62fe', width: 1.0 });
+  scene.text(
+    pw + 195,
+    heightMm + 120,
+    isModular
+      ? `Inset ${uLen(pw)} + L-Brk ${uLen(brLeg)} (${uNum(clearEdgeMm)} clear)`
+      : `Inset ${uLen(pw)} + L-Brk ${uLen(brLeg)} · 45° miter`,
+    {
+      color: '#0f62fe',
+      size: 8.2,
+      align: 'left',
+      baseline: 'middle',
+      bold: true,
+      mono: true
+    }
+  );
 
   for (const mod of frame.modules) {
     const accent = isModular ? '#0f62fe' : '#161616';
@@ -366,18 +448,48 @@ export function buildRearView(blueprint, unit = 'mm') {
     });
   }
 
-  scene.dimension(0, heightMm, widthMm, heightMm, 250, `W = ${uLen(widthMm)}`);
-  scene.dimension(0, 0, 0, heightMm, 270, `H = ${uLen(heightMm)}`);
+  // Top width + right-side clear-zone callout
+  if (clearEdgeMm > 0) {
+    scene.dimension(widthMm - clearEdgeMm, heightMm, widthMm, heightMm, 115, `Clear ${uNum(clearEdgeMm)} (${uNum(pw)}+${uNum(brLeg)})`);
+  }
+  scene.dimension(0, heightMm, widthMm, heightMm, 275, `W = ${uLen(widthMm)}`);
+
+  // Left side: Tier 1 exact rail tier heights, Tier 2 overall height
+  for (let i = 0; i < railYs.length - 1; i += 1) {
+    const segH = roundTo(railYs[i + 1] - railYs[i], 1);
+    if (segH > 0) {
+      scene.dimension(0, railYs[i], 0, railYs[i + 1], 130, `${uNum(segH)}`);
+    }
+  }
+  scene.dimension(0, 0, 0, heightMm, 315, `H = ${uLen(heightMm)}`);
 
   const baseYDim = spec.includeKicker ? -spec.kickerHeightMm : 0;
+  if (firstBayVertXs.length >= 2) {
+    scene.dimension(studSpanA, baseYDim, studSpanB, baseYDim, -120, `Stud c/c ${uLen(actualStudSpanMm)}`, {
+      color: '#525252'
+    });
+  }
   const bottomModules = frame.modules.filter((m) => m.row === 0);
   if (bottomModules.length > 0) {
     for (const m of bottomModules) {
-      scene.dimension(m.x, baseYDim, m.x + m.widthMm, baseYDim, -230, `${uLen(m.widthMm)}`);
+      scene.dimension(m.x, baseYDim, m.x + m.widthMm, baseYDim, -260, `${m.id}: ${uLen(m.widthMm)}`);
     }
   } else {
-    scene.dimension(0, baseYDim, Math.min(spec.studSpacingMm, widthMm), baseYDim, -230, `STUD ~${uLen(spec.studSpacingMm)}`);
+    scene.dimension(0, baseYDim, Math.min(actualStudSpanMm, widthMm), baseYDim, -260, `STUD ~${uLen(actualStudSpanMm)}`);
   }
+
+  scene.text(
+    widthMm / 2,
+    baseYDim - 400,
+    `PIPE: ${profileDesc} | INSET: ${uLen(pw)} | L-BRACKETS: ${brCount}×${uLen(brLeg)} (${uNum(clearEdgeMm)} clear) | STUD c/c: ${uNum(actualStudSpanMm)} | BOLTS: ${frame.joiningBoltsCount} | TOTAL: ${uLen(frame.totalPipeLengthMm)} (${frame.stockPipes6m}×6m)`,
+    {
+      color: '#525252',
+      size: 7.5,
+      align: 'center',
+      baseline: 'middle',
+      mono: true
+    }
+  );
 
   return scene;
 }

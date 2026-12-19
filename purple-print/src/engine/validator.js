@@ -1,5 +1,5 @@
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=27';
-import { buildFrameObstacleData, getHoldClusterSpec, roundTo } from './calculator.js?v=27';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=28';
+import { buildFrameObstacleData, getHoldClusterSpec, roundTo } from './calculator.js?v=28';
 
 /**
  * Automated validation for dimensions, drilling coordinates, panel boundaries, and material totals.
