@@ -4,7 +4,7 @@
  */
 
 import { StudioTransport } from './engine/transport.js?v=14';
-import { SharedPlaybackEngine } from './engine/playback.js?v=14';
+import { SharedPlaybackEngine } from './engine/playback.js?v=15';
 import { StudioCloudSync } from './engine/cloud-sync.js?v=14';
 import {
   downloadTextFile,
@@ -17,7 +17,7 @@ import {
 import { createStudioStore } from './state/store.js?v=14';
 import { renderExplorer } from './ui/explorer.js?v=14';
 import { renderCanvasWorkspace, updateCanvasLedStatesInPlace } from './ui/canvas.js?v=14';
-import { renderInspector, updateInspectorPlaybackBar } from './ui/inspector.js?v=14';
+import { renderInspector, updateInspectorPlaybackBar } from './ui/inspector.js?v=15';
 
 const transport = new StudioTransport();
 const playback = new SharedPlaybackEngine(transport);

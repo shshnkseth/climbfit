@@ -19,7 +19,7 @@
   <script type="module">
     import { buildLayoutForGrid, createDefaultWallLayouts } from './src/engine/layouts.js?v=14';
     import { StudioTransport } from './src/engine/transport.js?v=14';
-    import { SharedPlaybackEngine } from './src/engine/playback.js?v=14';
+    import { SharedPlaybackEngine } from './src/engine/playback.js?v=15';
     import {
       validateAndComputeStats,
       generateArduinoCode,
@@ -192,7 +192,7 @@
     await playback.stop(false);
     const stoppedOk = playback.getState().status === 'stopped';
     const lastTx = transport.getTelemetrySnapshot().txCount > 0;
-    const allLedsClearedOk = Array.from(transport.virtualEsp.ledStates.values()).every((s) => !s.on || s.brightness === 0);
+    const allLedsClearedOk = Array.from(transport.virtualEsp.ledBuffer.values()).every((s) => s.brightness === 0);
 
     // Verify Butterfly perch vs flying color, Snake color change, Kilter 30 classics & BLE + Cloud snapshot
     await store.applyCloudSnapshot({
@@ -209,12 +209,12 @@
     store.updateGame('game_snake', { snakeColor: '#f43f5e', headColor: '#f43f5e' });
     const updatedSnake = store.getState().games.find((g) => g.id === 'game_snake');
     await playback.startGame(updatedSnake, store.getState().activeLayout, { seed: 22, loop: false });
-    const snakeHeadHex = Array.from(transport.virtualEsp.ledStates.values()).some((s) => s.on);
+    const snakeHeadHex = Array.from(transport.virtualEsp.ledBuffer.values()).some((s) => s.brightness > 0 && s.r === 244 && s.g === 63 && s.b === 94);
     await playback.stop(false);
 
     const bf = store.getState().games.find((g) => g.id === 'game_butterfly');
     await playback.startGame(bf, store.getState().activeLayout, { seed: 33, loop: false });
-    const bfStep0 = Array.from(transport.virtualEsp.ledStates.values()).filter((s) => s.on).map((s) => `${s.r},${s.g},${s.b}`);
+    const bfStep0 = Array.from(transport.virtualEsp.ledBuffer.values()).filter((s) => s.brightness > 0).map((s) => `${s.r},${s.g},${s.b}`);
     await playback.stop(false);
 
     assert(

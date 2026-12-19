@@ -997,9 +997,9 @@ export class SharedPlaybackEngine {
   }
 
   _computeSnakeFrame(game, layout, step) {
-    if (!this._snakeRuntime || step === 0) {
-      if (step > 0) this._initSnakeRuntime(game, layout, this.seed);
-    } else {
+    if (!this._snakeRuntime) {
+      this._initSnakeRuntime(game, layout, this.seed);
+    } else if (step > 0) {
       this._stepSnake(game);
     }
     const rt = this._snakeRuntime;

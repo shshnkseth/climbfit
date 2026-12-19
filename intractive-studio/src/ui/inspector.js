@@ -45,6 +45,16 @@ function render16SwatchPicker(attrName, activeHex) {
   `;
 }
 
+function wireSwatchPicker(container, attrName, onSelect) {
+  const fullAttr = `data-${attrName}`;
+  container.querySelectorAll(`[${fullAttr}]`).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const hex = btn.getAttribute(fullAttr);
+      if (hex) return onSelect(hex);
+    });
+  });
+}
+
 function buildPlaybackButtonsHtml(playback) {
   const pSt = playback.getState();
   const s = pSt.status;
@@ -772,14 +782,12 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
     container.querySelector('#insp-anim-clear-zone')?.addEventListener('click', () => {
       actions.updateAnimation(state.activeAnimation.id, { targetHolds: [] });
     });
-    container.querySelectorAll('[data-sel-color-16]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        if (state.activeStudioSection === 'route_editor' && state.activeRoute) {
-          await actions.setRouteHoldsColor(ids, b.dataset.selColor16);
-        } else {
-          await actions.updateSelectedHolds({ color: b.dataset.selColor16 });
-        }
-      });
+    wireSwatchPicker(container, 'sel-color-16', async (hex) => {
+      if (state.activeStudioSection === 'route_editor' && state.activeRoute) {
+        await actions.setRouteHoldsColor(ids, hex);
+      } else {
+        await actions.updateSelectedHolds({ color: hex });
+      }
     });
     return;
   }
@@ -852,9 +860,7 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
       }
     });
   });
-  container.querySelectorAll('[data-pat-color-16]').forEach((b) => {
-    b.addEventListener('click', () => actions.setPatternColor(b.dataset.patColor16));
-  });
+  wireSwatchPicker(container, 'pat-color-16', (hex) => actions.setPatternColor(hex));
   container.querySelector('#pat-save-route')?.addEventListener('click', () => {
     const pat = PATTERN_CATALOG.find((p) => p.id === state.activePatternId);
     if (pat) actions.savePatternAsRoute(pat);
@@ -878,12 +884,8 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   container.querySelector('#anim-rate')?.addEventListener('change', (e) => updateAndRestartAnim({ rate: Number(e.target.value) }));
   container.querySelector('#anim-bright')?.addEventListener('change', (e) => updateAndRestartAnim({ brightness: Number(e.target.value) }));
   container.querySelector('#anim-dir')?.addEventListener('change', (e) => updateAndRestartAnim({ direction: e.target.value }));
-  container.querySelectorAll('[data-anim-color-16]').forEach((b) => {
-    b.addEventListener('click', () => updateAndRestartAnim({ color: b.dataset.animColor16 }));
-  });
-  container.querySelectorAll('[data-anim-sec-16]').forEach((b) => {
-    b.addEventListener('click', () => updateAndRestartAnim({ secondaryColor: b.dataset.animSec16 }));
-  });
+  wireSwatchPicker(container, 'anim-color-16', (hex) => updateAndRestartAnim({ color: hex }));
+  wireSwatchPicker(container, 'anim-sec-16', (hex) => updateAndRestartAnim({ secondaryColor: hex }));
   container.querySelector('#anim-dup-btn')?.addEventListener('click', () => actions.duplicateAnimation(state.activeAnimation.id));
   container.querySelector('#anim-del-btn')?.addEventListener('click', () => {
     if (window.confirm(`Delete animation "${state.activeAnimation.name}"?`)) actions.deleteAnimation(state.activeAnimation.id);
@@ -892,7 +894,7 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   // Preset Games Settings
   const updateGameLive = async (patch, restartIfPlaying = false) => {
     actions.updateGame(state.activeGame.id, patch);
-    const updated = { ...state.activeGame, ...patch };
+    const updated = actions.getState().activeGame || { ...state.activeGame, ...patch };
     const status = playback.getState().status;
     if (status === 'playing') {
       if (restartIfPlaying) {
@@ -908,29 +910,27 @@ function wireInspectorEvents(container, state, actions, transport, playback, val
   container.querySelector('#gm-speed')?.addEventListener('change', (e) => updateGameLive({ stepMs: Number(e.target.value) }));
   container.querySelector('#gm-sn-speed')?.addEventListener('change', (e) => updateGameLive({ stepMs: Number(e.target.value) }));
   container.querySelector('#gm-sn-len')?.addEventListener('change', (e) => updateGameLive({ snakeLength: Number(e.target.value) }, true));
-  container.querySelectorAll('[data-gm-snake-16]').forEach((b) =>
-    b.addEventListener('click', () => updateGameLive({ snakeColor: b.dataset.gmSnake16, headColor: b.dataset.gmSnake16 }))
-  );
-  container.querySelectorAll('[data-gm-snake-tgt-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ targetColor: b.dataset.gmSnakeTgt16 })));
+  wireSwatchPicker(container, 'gm-snake-16', (hex) => updateGameLive({ snakeColor: hex, headColor: hex }));
+  wireSwatchPicker(container, 'gm-snake-tgt-16', (hex) => updateGameLive({ targetColor: hex }));
 
   container.querySelector('#gm-mem-len')?.addEventListener('change', (e) => updateGameLive({ sequenceLength: Number(e.target.value) }, true));
   container.querySelector('#gm-mem-rounds')?.addEventListener('change', (e) => updateGameLive({ rounds: Number(e.target.value) }, true));
-  container.querySelectorAll('[data-gm-hi-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ highlightColor: b.dataset.gmHi16 })));
+  wireSwatchPicker(container, 'gm-hi-16', (hex) => updateGameLive({ highlightColor: hex }));
 
   container.querySelector('#gm-bf-pause')?.addEventListener('change', (e) => updateGameLive({ pauseSec: Number(e.target.value) }));
-  container.querySelectorAll('[data-gm-bf-wing-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ wingColor: b.dataset.gmBfWing16 })));
-  container.querySelectorAll('[data-gm-bf-perch-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ perchColor: b.dataset.gmBfPerch16 })));
-  container.querySelectorAll('[data-gm-bf-body-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ bodyColor: b.dataset.gmBfBody16 })));
+  wireSwatchPicker(container, 'gm-bf-wing-16', (hex) => updateGameLive({ wingColor: hex }));
+  wireSwatchPicker(container, 'gm-bf-perch-16', (hex) => updateGameLive({ perchColor: hex }));
+  wireSwatchPicker(container, 'gm-bf-body-16', (hex) => updateGameLive({ bodyColor: hex }));
 
   container.querySelector('#gm-lv-count')?.addEventListener('change', (e) => updateGameLive({ islandCount: Number(e.target.value) }, true));
   container.querySelector('#gm-lv-size')?.addEventListener('change', (e) => updateGameLive({ islandSize: Number(e.target.value) }, true));
-  container.querySelectorAll('[data-gm-safe-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ safeColor: b.dataset.gmSafe16 })));
-  container.querySelectorAll('[data-gm-lava-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ lavaColor: b.dataset.gmLava16 })));
+  wireSwatchPicker(container, 'gm-safe-16', (hex) => updateGameLive({ safeColor: hex }));
+  wireSwatchPicker(container, 'gm-lava-16', (hex) => updateGameLive({ lavaColor: hex }));
 
   container.querySelector('#gm-mt-speed')?.addEventListener('change', (e) => updateGameLive({ stepMs: Number(e.target.value) }));
   container.querySelector('#gm-mt-density')?.addEventListener('change', (e) => updateGameLive({ meteorDensity: Number(e.target.value) }, true));
   container.querySelector('#gm-mt-rand')?.addEventListener('change', (e) => updateGameLive({ randomizeColors: e.target.checked }));
-  container.querySelectorAll('[data-gm-mt-col-16]').forEach((b) => b.addEventListener('click', () => updateGameLive({ meteorColor: b.dataset.gmMtCol16 })));
+  wireSwatchPicker(container, 'gm-mt-col-16', (hex) => updateGameLive({ meteorColor: hex }));
 
   // Hardware & Export
   container.querySelector('#hw-wiring')?.addEventListener('change', (e) => actions.updateLedConfig({ wiringMode: e.target.value }));
