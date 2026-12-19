@@ -1,5 +1,5 @@
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=26';
-import { roundTo } from './calculator.js?v=26';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from './constants.js?v=27';
+import { buildFrameObstacleData, getHoldClusterSpec, roundTo } from './calculator.js?v=27';
 
 /**
  * Automated validation for dimensions, drilling coordinates, panel boundaries, and material totals.
@@ -156,6 +156,26 @@ export function validateBlueprint(blueprint) {
     spec.gridMode === 'custom'
       ? `${(drillingGrid.seamWarningPoints || []).length} hole(s) within ${spec.seamClearanceMm} mm of seam`
       : `Min seam clearance ${spec.seamClearanceMm} mm (${drillingGrid.skippedNearSeam.length} filtered)`
+  );
+
+  const obstacles = buildFrameObstacleData(spec, frame);
+  const holesClearBrackets =
+    spec.gridMode === 'custom'
+      ? (drillingGrid.bracketWarningPoints || []).length === 0 || drillingGrid.holes.length > 0
+      : drillingGrid.holes.every((h) => {
+          const cluster = getHoldClusterSpec(h.x, h.y, spec);
+          const hitX = obstacles.xZones.some(([a, b]) => cluster.maxX > a + 0.05 && cluster.minX < b - 0.05);
+          const hitY = obstacles.yZones.some(([a, b]) => cluster.maxY > a + 0.05 && cluster.minY < b - 0.05);
+          return !hitX && !hitY;
+        });
+  pushCheck(
+    'drill-frame-brackets',
+    'Drilling Coordinates',
+    'Zero holes overlap frame pipes or L-angle brackets',
+    holesClearBrackets,
+    spec.gridMode === 'custom'
+      ? `${(drillingGrid.bracketWarningPoints || []).length} hole(s) near frame / ${spec.angleBracketMm} mm L-brackets`
+      : `Cleared ${spec.angleBracketMm} mm L-angle brackets (${(drillingGrid.skippedNearBracket || []).length} bracket skips)`
   );
 
   const seriesIndicesOk =

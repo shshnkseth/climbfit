@@ -2,14 +2,14 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=26';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=26';
-import { buildAllViews } from '../drawings/views.js?v=26';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=26';
-import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=26';
-import { bindBackgroundBarEvents, renderBackgroundBarMarkup, renderBackgroundPrintSvg } from './stage-background.js?v=26';
-import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=26';
-import { ICONS } from './icons.js?v=26';
+} from '../engine/constants.js?v=27';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=27';
+import { buildAllViews } from '../drawings/views.js?v=27';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=27';
+import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=27';
+import { bindBackgroundBarEvents, renderBackgroundBarMarkup, renderBackgroundPrintSvg } from './stage-background.js?v=27';
+import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=27';
+import { ICONS } from './icons.js?v=27';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -217,7 +217,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
                   </button>
                 </div>
               `
-              : `<div class="cfg-subline mono">Pad ${uLen(drillingGrid.actualStartXMm)} × ${uLen(drillingGrid.actualStartYMm)} · 6.8" c/c</div>`
+              : `<div class="cfg-subline mono">Pad ${uLen(drillingGrid.actualStartXMm)} × ${uLen(drillingGrid.actualStartYMm)} · ${drillingGrid.holesPerPosition || 3} holes/hold · ${uLen(spec.angleBracketMm ?? 40)} L-bracket clear</div>`
           }
         </div>
 
@@ -259,9 +259,21 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             </div>
 
             <div class="field">
-              <label for="adv-leds-per-hole">LEDs / Hole</label>
+              <label for="adv-leds-per-hole">LEDs / Hold</label>
               <input id="adv-leds-per-hole" class="input input--mono" type="number" min="0" max="4" step="1"
                 value="${spec.ledsPerHole}" />
+            </div>
+
+            <div class="field">
+              <label for="adv-led-offset">LED Offset ± (mm)</label>
+              <input id="adv-led-offset" class="input input--mono" type="number" min="16" max="55" step="1"
+                value="${spec.ledSideOffsetMm}" />
+            </div>
+
+            <div class="field">
+              <label for="adv-angle-bracket">L-Bracket Reach (mm)</label>
+              <input id="adv-angle-bracket" class="input input--mono" type="number" min="0" max="80" step="2"
+                value="${spec.angleBracketMm}" />
             </div>
 
             <div class="field">
@@ -504,6 +516,8 @@ export function renderDesignStage(container, state, blueprint, validation, handl
   bindAdvNum('adv-ply-thickness', 'plywoodThicknessMm');
   bindAdvNum('adv-stud-spacing', 'studSpacingMm');
   bindAdvNum('adv-leds-per-hole', 'ledsPerHole');
+  bindAdvNum('adv-led-offset', 'ledSideOffsetMm');
+  bindAdvNum('adv-angle-bracket', 'angleBracketMm');
   bindAdvNum('adv-custom-cols', 'customGridCols');
   bindAdvNum('adv-custom-rows', 'customGridRows');
   bindAdvNum('adv-edge-margin', 'gridEdgeMarginMm');

@@ -4,8 +4,8 @@
  * across S (8x12), M (12x12), L (16x12), Custom dimensions, and optional 1 ft kicker.
  */
 
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg } from '../drawings/svg-renderer.js?v=26';
-import { formatDims2D, formatLength } from '../engine/units.js?v=26';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg } from '../drawings/svg-renderer.js?v=27';
+import { formatDims2D, formatLength } from '../engine/units.js?v=27';
 
 export const DEFAULT_BG_PRINT = {
   opacity: 85,
@@ -324,16 +324,28 @@ export function renderBackgroundPrintSvg(svgEl, blueprint, state) {
     parts.push(`<line x1="${wx0.toFixed(1)}" y1="${foldY}" x2="${(wx0 + drawnW).toFixed(1)}" y2="${foldY}" stroke="${accentCol}" stroke-width="1.3" />`);
   }
 
-  // T-Nut / Hold Matrix overlay
+  // T-Nut + side-by-side LED Matrix overlay
   if (bg.showHoles && drillingGrid) {
     const allHoles = [...(drillingGrid.holes || []), ...(drillingGrid.kickerHoles || [])];
     const r = Math.max(1.8, Math.min(3.5, spec.gridPitchXMm * scale * 0.1));
+    const rLed = Math.max(1.0, r * 0.55);
+    const ledOff = spec.ledSideOffsetMm || 28;
+    const strokeCol = bg.uploadedImageDataUrl ? 'rgba(255,255,255,0.65)' : borderCol;
+    const fillCol = bg.uploadedImageDataUrl ? 'rgba(12,12,16,0.85)' : 'none';
     for (const h of allHoles) {
       parts.push(
-        `<circle cx="${toX(h.x).toFixed(1)}" cy="${toY(h.y).toFixed(1)}" r="${r.toFixed(1)}" fill="${
-          bg.uploadedImageDataUrl ? 'rgba(12,12,16,0.85)' : 'none'
-        }" stroke="${bg.uploadedImageDataUrl ? 'rgba(255,255,255,0.65)' : borderCol}" stroke-width="0.7" />`
+        `<circle cx="${toX(h.x).toFixed(1)}" cy="${toY(h.y).toFixed(1)}" r="${r.toFixed(1)}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="0.7" />`
       );
+      if (spec.ledsPerHole >= 2) {
+        parts.push(
+          `<circle cx="${toX(h.x - ledOff).toFixed(1)}" cy="${toY(h.y).toFixed(1)}" r="${rLed.toFixed(1)}" fill="none" stroke="${accentCol}" stroke-width="0.6" />`,
+          `<circle cx="${toX(h.x + ledOff).toFixed(1)}" cy="${toY(h.y).toFixed(1)}" r="${rLed.toFixed(1)}" fill="none" stroke="${accentCol}" stroke-width="0.6" />`
+        );
+      } else if (spec.ledsPerHole === 1) {
+        parts.push(
+          `<circle cx="${toX(h.x - ledOff).toFixed(1)}" cy="${toY(h.y).toFixed(1)}" r="${rLed.toFixed(1)}" fill="none" stroke="${accentCol}" stroke-width="0.6" />`
+        );
+      }
     }
   }
 

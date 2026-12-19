@@ -114,7 +114,9 @@ export const DEFAULT_ADVANCED_PARAMS = {
   gridEdgeMarginYMm: 275.52,  // Top/bottom edge padding (mm) -> 19 rows on 12 ft (3660 mm) wall
   seamClearanceMm: 35,
   gridPattern: 'square',      // 'square' | 'staggered'
-  ledsPerHole: 1,
+  ledsPerHole: 2,             // 2 LEDs flanking 1 center M10 T-nut (3 side-by-side holes)
+  ledSideOffsetMm: 28,        // Horizontal offset (mm) from center T-nut to left & right LED bores
+  angleBracketMm: 40,         // Inward L-angle mounting bracket leg (mm) beyond pipe face
   ledWiringMode: 'series',    // 'series' | 'parallel'
   includeKicker: false,
   hingeHeightMm: 300,         // 300 mm kickboard/base clearance

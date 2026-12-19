@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=26';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=26';
-import { roundTo } from '../engine/calculator.js?v=26';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=26';
+import { DrawingScene } from './primitives.js?v=27';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=27';
+import { roundTo } from '../engine/calculator.js?v=27';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=27';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
@@ -101,13 +101,20 @@ export function buildFrontView(blueprint, unit = 'mm') {
     scene.line(0, sy, widthMm, sy, { stroke: '#525252', width: 1.0, dash: '6 4' });
   }
 
-  // T-nut hold + LED preview dots
+  // T-nut hold + side-by-side LED preview dots
+  const ledOff = spec.ledSideOffsetMm || 28;
   for (const hole of drillingGrid.holes) {
     scene.circle(hole.x, hole.y, 12, {
       fill: '#d0e2ff',
       stroke: '#0f62fe',
       width: 0.7
     });
+    if (spec.ledsPerHole >= 2) {
+      scene.circle(hole.x - ledOff, hole.y, 6, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.6 });
+      scene.circle(hole.x + ledOff, hole.y, 6, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.6 });
+    } else if (spec.ledsPerHole === 1) {
+      scene.circle(hole.x - ledOff, hole.y, 6, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.6 });
+    }
   }
 
   // Hinge axis line
@@ -239,6 +246,20 @@ export function buildRearView(blueprint, unit = 'mm') {
   for (const m of frame.members) {
     const isOuter = m.role.includes('Top Rail') || m.role.includes('Bottom Rail') || m.role.includes('Stile');
     drawPipeMember(m, isOuter ? '#c6ced8' : '#e0e4ea', '#161616');
+  }
+
+  // Draw welded L-angle plywood/wall mounting brackets inside frame rails/studs
+  for (const ab of frame.angleBrackets || []) {
+    scene.rect(ab.x, ab.y, ab.w, ab.h, {
+      fill: '#a8b0bc',
+      stroke: '#161616',
+      width: 0.6
+    });
+    scene.circle(ab.x + ab.w / 2, ab.y + ab.h / 2, 5, {
+      fill: '#ffffff',
+      stroke: '#161616',
+      width: 0.5
+    });
   }
 
   // Draw optional 1-ft kicker steel frame below y = 0 (flush inside kicker edges)
@@ -729,11 +750,17 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
   const uNum = (mm) => formatLength(mm, unit, { withUnit: false });
 
   const pitchIn = roundTo(spec.gridPitchXMm / 25.4, 2);
+  const holeDesc =
+    spec.ledsPerHole >= 2
+      ? `3 holes/hold ([LED1]·[T-nut]·[LED2] ±${spec.ledSideOffsetMm || 28} mm)`
+      : spec.ledsPerHole === 1
+        ? `2 holes/hold ([LED]·[T-nut] -${spec.ledSideOffsetMm || 28} mm)`
+        : 'T-nut bore only';
   const scene = new DrawingScene({
     id: 'drilling',
     title: `Drilling Grid (${drillingGrid.actualRows}×${drillingGrid.actualCols})`,
-    subtitle: `${drillingGrid.totalHoles} holes · ${drillingGrid.totalLeds} LEDs${spec.includeKicker ? ` (incl. ${drillingGrid.kickerHolesCount} on kicker)` : ''} | ${spec.gridPitchXMm} mm (${pitchIn}") spacing`,
-    scaleNote: `Start (0,0) bottom-left | ${drillingGrid.holeDiameterMm} mm M10 T-nut hole`
+    subtitle: `${drillingGrid.totalHoles} holds (${drillingGrid.totalLeds} LEDs) · ${spec.gridPitchXMm} mm (${pitchIn}") c/c`,
+    scaleNote: `${holeDesc} | Clears ${spec.angleBracketMm ?? 40} mm L-angle brackets & seams`
   });
 
   scene.rect(0, 0, widthMm, heightMm, {
@@ -780,6 +807,33 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
     scene.line(0, sy, widthMm, sy, { stroke: '#da1e28', width: 1.0, dash: '6 4' });
   }
 
+  // Draw steel frame + L-angle bracket keep-out corridors & bracket footprints
+  const obs = drillingGrid.obstacles;
+  if (obs) {
+    for (const [xMin, xMax] of obs.xZones) {
+      scene.rect(xMin, 0, Math.max(0, xMax - xMin), heightMm, {
+        fill: '#fff8e1',
+        stroke: 'none',
+        opacity: 0.45
+      });
+    }
+    for (const [yMin, yMax] of obs.yZones) {
+      scene.rect(0, yMin, widthMm, Math.max(0, yMax - yMin), {
+        fill: '#fff8e1',
+        stroke: 'none',
+        opacity: 0.45
+      });
+    }
+    for (const ab of obs.angleBrackets || []) {
+      scene.rect(ab.x, ab.y, ab.w, ab.h, {
+        fill: '#e0e0e0',
+        stroke: '#8d8d8d',
+        width: 0.5,
+        opacity: 0.8
+      });
+    }
+  }
+
   const xCoords = new Set();
   const yCoords = new Set();
   for (const h of drillingGrid.holes) {
@@ -817,20 +871,33 @@ export function buildDrillingGridView(blueprint, unit = 'mm') {
     });
   }
 
-  // Draw holes on grid intersections
-  for (const h of drillingGrid.holes) {
-    scene.circle(h.x, h.y, 18, {
+  // Draw 3 side-by-side holes on grid intersections: [LED 1] - [T-nut] - [LED 2]
+  const sideOff = spec.ledSideOffsetMm || 28;
+  const drawHoldCluster = (h) => {
+    if (spec.ledsPerHole >= 2) {
+      scene.line(h.x - sideOff, h.y, h.x + sideOff, h.y, { stroke: '#8a3ffc', width: 0.6, opacity: 0.55 });
+      scene.circle(h.x - sideOff, h.y, 8, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.8 });
+      scene.circle(h.x + sideOff, h.y, 8, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.8 });
+    } else if (spec.ledsPerHole === 1) {
+      scene.line(h.x - sideOff, h.y, h.x, h.y, { stroke: '#8a3ffc', width: 0.6, opacity: 0.55 });
+      scene.circle(h.x - sideOff, h.y, 8, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.8 });
+    }
+    scene.circle(h.x, h.y, 15, {
       fill: '#0f62fe',
       stroke: '#002d9c',
       width: 0.9
     });
+  };
+  for (const h of drillingGrid.holes) drawHoldCluster(h);
+  for (const kh of drillingGrid.kickerHoles || []) drawHoldCluster(kh);
+
+  // Subtle × marks where fixed 6.8" grid skipped an L-angle bracket or seam zone
+  for (const sk of [...(drillingGrid.skippedNearBracket || []), ...(drillingGrid.skippedNearSeam || [])]) {
+    scene.line(sk.x - 14, sk.y - 14, sk.x + 14, sk.y + 14, { stroke: '#da1e28', width: 0.7, opacity: 0.45 });
+    scene.line(sk.x - 14, sk.y + 14, sk.x + 14, sk.y - 14, { stroke: '#da1e28', width: 0.7, opacity: 0.45 });
   }
-  for (const kh of drillingGrid.kickerHoles || []) {
-    scene.circle(kh.x, kh.y, 18, {
-      fill: '#0f62fe',
-      stroke: '#002d9c',
-      width: 0.9
-    });
+  for (const wk of drillingGrid.bracketWarningPoints || []) {
+    scene.circle(wk.x, wk.y, 22, { fill: 'none', stroke: '#da1e28', width: 1.1, dash: '3 2' });
   }
 
   // Column labels along top edge (C1..Cn) and Row labels along right edge (R1..Rm)
@@ -1001,11 +1068,16 @@ export function buildLedConfigView(blueprint, unit = 'mm') {
       scene.circle(node.x, pwrBusY, 16, { fill: '#da1e28', stroke: '#161616', width: 0.7 });
     }
 
-    // Draw numbered LED nodes
+    // Draw numbered LED nodes (+ side-by-side LED pair indicators when ledsPerHole >= 2)
+    const ledPairOff = spec.ledSideOffsetMm || 28;
     for (let i = 0; i < chain.length; i += 1) {
       const n = chain[i];
       const isStart = i === 0;
       const isEnd = i === chain.length - 1;
+      if (spec.ledsPerHole >= 2) {
+        scene.circle(n.x - ledPairOff, n.y, 10, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.7 });
+        scene.circle(n.x + ledPairOff, n.y, 10, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.7 });
+      }
       scene.circle(n.x, n.y, isStart || isEnd ? 44 : 35, {
         fill: isStart ? '#defbe6' : isEnd ? '#fff1f1' : '#ffffff',
         stroke: isStart ? '#198038' : isEnd ? '#da1e28' : '#0f62fe',

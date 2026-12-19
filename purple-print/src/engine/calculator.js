@@ -13,7 +13,7 @@ import {
   STANDARD_PIPE_STOCK_MM,
   STEEL_DENSITY_KG_M3,
   WALL_SIZE_PRESETS
-} from './constants.js?v=26';
+} from './constants.js?v=27';
 
 export function roundTo(value, decimals = 2) {
   const factor = 10 ** decimals;
@@ -98,7 +98,9 @@ export function resolveConfig(rawConfig = {}) {
     gridEdgeMarginYMm: clampNumber(adv.gridEdgeMarginYMm, 50, 500, 275.52),
     seamClearanceMm: clampNumber(adv.seamClearanceMm, 15, 80, 35),
     gridPattern: adv.gridPattern === 'staggered' ? 'staggered' : 'square',
-    ledsPerHole: clampNumber(adv.ledsPerHole, 0, 4, 1),
+    ledsPerHole: clampNumber(adv.ledsPerHole, 0, 4, 2),
+    ledSideOffsetMm: clampNumber(adv.ledSideOffsetMm, 16, 55, 28),
+    angleBracketMm: clampNumber(adv.angleBracketMm, 0, 80, 40),
     ledWiringMode: rawConfig.ledWiringMode === 'parallel' || adv.ledWiringMode === 'parallel' ? 'parallel' : 'series',
     hingeHeightMm,
     hingeOffsetXMm: clampNumber(adv.hingeOffsetXMm, 120, 800, 250),
@@ -319,7 +321,185 @@ function packPartialPanels(partials, sheetW, sheetH) {
  * Centers the matrix inside [edgeMargin, W - edgeMargin] x [edgeMargin, H - edgeMargin]
  * and enforces seam clearance from panel boundaries.
  */
-export function calculateDrillingGrid(spec, panelLayout) {
+function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+/**
+ * Derive physical L-angle mounting bracket placements + pipe/bracket keep-out zones for a built frame.
+ */
+export function buildFrameObstacleData(spec, frame) {
+  const pw = spec.pipeProfile.widthMm;
+  const bracketLeg = Math.max(0, spec.angleBracketMm ?? 40);
+  const bracketWidth = 36;
+  const xZones = [
+    [0, pw + bracketLeg],
+    [spec.widthMm - pw - bracketLeg, spec.widthMm]
+  ];
+  const yZones = [
+    [0, pw + bracketLeg],
+    [spec.heightMm - pw - bracketLeg, spec.heightMm]
+  ];
+  const diags = [];
+  const angleBrackets = [];
+
+  if (frame?.modules?.length) {
+    for (const mod of frame.modules) {
+      xZones.push([mod.x, mod.x + pw + bracketLeg]);
+      xZones.push([mod.x + mod.widthMm - pw - bracketLeg, mod.x + mod.widthMm]);
+      yZones.push([mod.y, mod.y + pw + bracketLeg]);
+      yZones.push([mod.y + mod.heightMm - pw - bracketLeg, mod.y + mod.heightMm]);
+
+      if (bracketLeg > 0) {
+        const horizSpan = Math.max(0, mod.widthMm - 2 * pw);
+        const hCount = Math.max(2, Math.round(horizSpan / 550));
+        for (let i = 1; i <= hCount; i += 1) {
+          const bx = roundTo(mod.x + pw + (i * horizSpan) / (hCount + 1) - bracketWidth / 2, 1);
+          angleBrackets.push({ x: bx, y: mod.y + pw, w: bracketWidth, h: bracketLeg, orient: 'h' });
+          angleBrackets.push({ x: bx, y: mod.y + mod.heightMm - pw - bracketLeg, w: bracketWidth, h: bracketLeg, orient: 'h' });
+        }
+        const vertSpan = Math.max(0, mod.heightMm - 2 * pw);
+        const vCount = Math.max(2, Math.round(vertSpan / 550));
+        for (let i = 1; i <= vCount; i += 1) {
+          const by = roundTo(mod.y + pw + (i * vertSpan) / (vCount + 1) - bracketWidth / 2, 1);
+          angleBrackets.push({ x: mod.x + pw, y: by, w: bracketLeg, h: bracketWidth, orient: 'v' });
+          angleBrackets.push({ x: mod.x + mod.widthMm - pw - bracketLeg, y: by, w: bracketLeg, h: bracketWidth, orient: 'v' });
+        }
+      }
+    }
+  }
+
+  if (frame?.members?.length) {
+    for (const m of frame.members) {
+      const isHoriz = Math.abs(m.y1 - m.y2) < 0.5;
+      const isVert = Math.abs(m.x1 - m.x2) < 0.5;
+      const isOuterOrSeam =
+        m.role.includes('Top Rail') ||
+        m.role.includes('Bottom Rail') ||
+        m.role.includes('Left Stile') ||
+        m.role.includes('Right Stile');
+      if (isOuterOrSeam) continue;
+
+      if (isVert) {
+        xZones.push([m.x1 - pw / 2 - bracketLeg, m.x1 + pw / 2 + bracketLeg]);
+        if (bracketLeg > 0) {
+          const yLo = Math.min(m.y1, m.y2);
+          const span = Math.abs(m.y2 - m.y1);
+          const cnt = Math.max(2, Math.round(span / 550));
+          for (let i = 1; i <= cnt; i += 1) {
+            const by = roundTo(yLo + (i * span) / (cnt + 1) - bracketWidth / 2, 1);
+            const sideRight = i % 2 === 1;
+            angleBrackets.push({
+              x: sideRight ? m.x1 + pw / 2 : m.x1 - pw / 2 - bracketLeg,
+              y: by,
+              w: bracketLeg,
+              h: bracketWidth,
+              orient: 'v'
+            });
+          }
+        }
+      } else if (isHoriz) {
+        yZones.push([m.y1 - pw / 2 - bracketLeg, m.y1 + pw / 2 + bracketLeg]);
+        if (bracketLeg > 0) {
+          const xLo = Math.min(m.x1, m.x2);
+          const span = Math.abs(m.x2 - m.x1);
+          const bx = roundTo(xLo + span / 2 - bracketWidth / 2, 1);
+          const sideUp = Math.round(xLo) % 2 === 0;
+          angleBrackets.push({
+            x: bx,
+            y: sideUp ? m.y1 + pw / 2 : m.y1 - pw / 2 - bracketLeg,
+            w: bracketWidth,
+            h: bracketLeg,
+            orient: 'h'
+          });
+        }
+      } else {
+        diags.push(m);
+      }
+    }
+  }
+
+  return { xZones, yZones, diags, angleBrackets };
+}
+
+/**
+ * Compute flanking LED positions + full horizontal/vertical envelope for one hold cluster.
+ * ledsPerHole >= 2 -> [LED 1] (left) - [T-nut] (center) - [LED 2] (right)
+ * ledsPerHole === 1 -> [LED 1] (left) - [T-nut] (center)
+ * ledsPerHole === 0 -> [T-nut] (center) only
+ */
+export function getHoldClusterSpec(x, y, spec) {
+  const ledsPerHole = Number(spec.ledsPerHole ?? 2);
+  const offset = spec.ledSideOffsetMm || 28;
+  const ledR = 5.5;
+  const tnutHalfX = 12;
+  const tnutHalfY = 17;
+
+  const leds = [];
+  if (ledsPerHole >= 2) {
+    leds.push({ x: roundTo(x - offset, 2), y, side: 'left' });
+    leds.push({ x: roundTo(x + offset, 2), y, side: 'right' });
+  } else if (ledsPerHole === 1) {
+    leds.push({ x: roundTo(x - offset, 2), y, side: 'left' });
+  }
+
+  let minX = x - tnutHalfX;
+  let maxX = x + tnutHalfX;
+  for (const l of leds) {
+    minX = Math.min(minX, l.x - ledR);
+    maxX = Math.max(maxX, l.x + ledR);
+  }
+  return {
+    x,
+    y,
+    leds,
+    minX: roundTo(minX, 2),
+    maxX: roundTo(maxX, 2),
+    minY: roundTo(y - tnutHalfY, 2),
+    maxY: roundTo(y + tnutHalfY, 2)
+  };
+}
+
+function checkHoldClearance(x, y, spec, panelLayout, obstacles, { isKicker = false } = {}) {
+  const cluster = getHoldClusterSpec(x, y, spec);
+  const pw = spec.pipeProfile.widthMm;
+  const ledR = 5.5;
+
+  const hitSeamX = panelLayout.xSeamsMm.some(
+    (sx) => cluster.maxX > sx - spec.seamClearanceMm + 0.1 && cluster.minX < sx + spec.seamClearanceMm - 0.1
+  );
+  const hitSeamY = isKicker
+    ? false
+    : panelLayout.ySeamsMm.some(
+        (sy) => cluster.maxY > sy - spec.seamClearanceMm + 0.1 && cluster.minY < sy + spec.seamClearanceMm - 0.1
+      );
+  const hitSeam = hitSeamX || hitSeamY;
+
+  let hitBracket = false;
+  if (!isKicker && obstacles) {
+    const hitVert = obstacles.xZones.some(([a, b]) => cluster.maxX > a + 0.1 && cluster.minX < b - 0.1);
+    const hitHoriz = obstacles.yZones.some(([a, b]) => cluster.maxY > a + 0.1 && cluster.minY < b - 0.1);
+    const hitDiag = obstacles.diags.some(
+      (d) =>
+        pointToSegmentDist(x, y, d.x1, d.y1, d.x2, d.y2) < pw / 2 + 12 ||
+        cluster.leds.some((l) => pointToSegmentDist(l.x, l.y, d.x1, d.y1, d.x2, d.y2) < pw / 2 + ledR)
+    );
+    hitBracket = hitVert || hitHoriz || hitDiag;
+  }
+
+  return { ok: !hitSeam && !hitBracket, hitSeam, hitBracket, cluster };
+}
+
+/**
+ * Compute T-nut & side-by-side LED drilling matrix at fixed pitch (e.g. 6.8" = 172.72 mm),
+ * enforcing plywood seam clearance AND steel frame / L-angle bracket avoidance.
+ */
+export function calculateDrillingGrid(spec, panelLayout, frame = null) {
   const {
     widthMm,
     heightMm,
@@ -330,34 +510,90 @@ export function calculateDrillingGrid(spec, panelLayout) {
     customGridRows,
     gridEdgeMarginMm,
     gridEdgeMarginYMm,
-    seamClearanceMm,
     gridPattern
   } = spec;
 
   const isCustomGrid = gridMode === 'custom';
+  const obstacles = frame ? buildFrameObstacleData(spec, frame) : null;
   const maxFitCols = Math.max(1, Math.floor((Math.max(0, widthMm - 50) + 0.01) / gridPitchXMm) + 1);
   const maxFitRows = Math.max(1, Math.floor((Math.max(0, heightMm - 50) + 0.01) / gridPitchYMm) + 1);
 
   let cols;
   let rows;
+  let startX;
+  let startY;
+
   if (isCustomGrid) {
     cols = Math.min(maxFitCols, Math.max(1, customGridCols));
     rows = Math.min(maxFitRows, Math.max(1, customGridRows));
+    startX = (widthMm - (cols - 1) * gridPitchXMm) / 2;
+    startY = (heightMm - (rows - 1) * gridPitchYMm) / 2;
   } else {
     const usableW = Math.max(0, widthMm - 2 * gridEdgeMarginMm);
     const usableH = Math.max(0, heightMm - 2 * gridEdgeMarginYMm);
-    cols = usableW >= 0 ? Math.floor((usableW + 0.01) / gridPitchXMm) + 1 : 0;
-    rows = usableH >= 0 ? Math.floor((usableH + 0.01) / gridPitchYMm) + 1 : 0;
-  }
+    const baseCols = usableW >= 0 ? Math.floor((usableW + 0.01) / gridPitchXMm) + 1 : 0;
+    const baseRows = usableH >= 0 ? Math.floor((usableH + 0.01) / gridPitchYMm) + 1 : 0;
+    const baseStartX = (widthMm - (baseCols - 1) * gridPitchXMm) / 2;
+    const baseStartY = (heightMm - (baseRows - 1) * gridPitchYMm) / 2;
 
-  const spanX = (cols - 1) * gridPitchXMm;
-  const spanY = (rows - 1) * gridPitchYMm;
-  const startX = (widthMm - spanX) / 2;
-  const startY = (heightMm - spanY) / 2;
+    // Evaluate Y phase: keep baseStartY unless shifting yields strictly more valid rows
+    const scoreRows = (sy) => {
+      const ys = [];
+      for (let y = sy; y <= heightMm - gridEdgeMarginYMm + 0.1; y += gridPitchYMm) {
+        const yr = roundTo(y, 2);
+        const fakeClusterHalfY = 17;
+        const hitSeam = panelLayout.ySeamsMm.some(
+          (s) => yr + fakeClusterHalfY > s - spec.seamClearanceMm + 0.1 && yr - fakeClusterHalfY < s + spec.seamClearanceMm - 0.1
+        );
+        const hitY = obstacles?.yZones.some(([a, b]) => yr + fakeClusterHalfY > a + 0.1 && yr - fakeClusterHalfY < b - 0.1);
+        if (!hitSeam && !hitY) ys.push(yr);
+      }
+      const sym = ys.length ? Math.abs(ys[0] - (heightMm - ys[ys.length - 1])) : Infinity;
+      return { count: ys.length, sym, sy };
+    };
+    let bestY = scoreRows(baseStartY);
+    for (let sy = gridEdgeMarginYMm; sy < gridEdgeMarginYMm + gridPitchYMm; sy += 2) {
+      const cand = scoreRows(sy);
+      if (cand.count > bestY.count) bestY = cand;
+    }
+
+    // Optimize X phase at fixed pitch to maximize holds clearing angle brackets & seams symmetrically
+    const xMarginFloor = gridPattern === 'staggered' ? gridEdgeMarginMm : gridEdgeMarginMm;
+    const scoreCols = (sx) => {
+      const xs = [];
+      for (let x = sx; x <= widthMm - xMarginFloor + 0.1; x += gridPitchXMm) {
+        const xr = roundTo(x, 2);
+        const cluster = getHoldClusterSpec(xr, heightMm / 2, spec);
+        const hitSeam = panelLayout.xSeamsMm.some(
+          (s) => cluster.maxX > s - spec.seamClearanceMm + 0.1 && cluster.minX < s + spec.seamClearanceMm - 0.1
+        );
+        const hitX = obstacles?.xZones.some(([a, b]) => cluster.maxX > a + 0.1 && cluster.minX < b - 0.1);
+        if (!hitSeam && !hitX) xs.push(xr);
+      }
+      const sym = xs.length ? Math.abs(xs[0] - (widthMm - xs[xs.length - 1])) : Infinity;
+      return { count: xs.length, sym, sx };
+    };
+
+    let bestX = scoreCols(baseStartX);
+    for (let sx = xMarginFloor; sx < xMarginFloor + gridPitchXMm; sx += 1) {
+      const cand = scoreCols(sx);
+      if (cand.count > bestX.count || (cand.count === bestX.count && cand.sym < bestX.sym - 0.2)) {
+        bestX = cand;
+      }
+    }
+
+    startX = bestX.sx;
+    startY = bestY.sy;
+    cols = Math.floor((widthMm - gridEdgeMarginMm - startX + 0.1) / gridPitchXMm) + 1;
+    rows = Math.floor((heightMm - gridEdgeMarginYMm - startY + 0.1) / gridPitchYMm) + 1;
+  }
 
   const holes = [];
   const skippedNearSeam = [];
+  const skippedNearBracket = [];
   const seamWarningPoints = [];
+  const bracketWarningPoints = [];
+  const minCustomBoundX = spec.ledsPerHole > 0 ? Math.max(25, (spec.ledSideOffsetMm || 28) + 8) : 25;
 
   for (let r = 0; r < rows; r += 1) {
     const y = roundTo(startY + r * gridPitchYMm, 2);
@@ -369,24 +605,21 @@ export function calculateDrillingGrid(spec, panelLayout) {
       if (!isCustomGrid && (x < gridEdgeMarginMm - 0.1 || x > widthMm - gridEdgeMarginMm + 0.1)) {
         continue;
       }
-      if (isCustomGrid && (x < 25 || x > widthMm - 25)) {
+      if (!isCustomGrid && (y < gridEdgeMarginYMm - 0.1 || y > heightMm - gridEdgeMarginYMm + 0.1)) {
+        continue;
+      }
+      if (isCustomGrid && (x < minCustomBoundX || x > widthMm - minCustomBoundX)) {
         continue;
       }
 
-      const nearestXSeam = panelLayout.xSeamsMm.reduce(
-        (minD, sx) => Math.min(minD, Math.abs(x - sx)),
-        Infinity
-      );
-      const nearestYSeam = panelLayout.ySeamsMm.reduce(
-        (minD, sy) => Math.min(minD, Math.abs(y - sy)),
-        Infinity
-      );
-
-      if (nearestXSeam < seamClearanceMm || nearestYSeam < seamClearanceMm) {
+      const clr = checkHoldClearance(x, y, spec, panelLayout, obstacles);
+      if (!clr.ok) {
         if (isCustomGrid) {
-          seamWarningPoints.push({ row: r + 1, col: c + 1, x, y });
+          if (clr.hitSeam) seamWarningPoints.push({ row: r + 1, col: c + 1, x, y });
+          if (clr.hitBracket) bracketWarningPoints.push({ row: r + 1, col: c + 1, x, y });
         } else {
-          skippedNearSeam.push({ row: r + 1, col: c + 1, x, y });
+          if (clr.hitSeam) skippedNearSeam.push({ row: r + 1, col: c + 1, x, y });
+          if (clr.hitBracket) skippedNearBracket.push({ row: r + 1, col: c + 1, x, y });
           continue;
         }
       }
@@ -396,7 +629,8 @@ export function calculateDrillingGrid(spec, panelLayout) {
         row: r + 1,
         col: c + 1,
         x,
-        y
+        y,
+        leds: clr.cluster.leds
       });
     }
   }
@@ -423,18 +657,16 @@ export function calculateDrillingGrid(spec, panelLayout) {
       for (let c = 0; c < cols; c += 1) {
         const kx = roundTo(startX + c * gridPitchXMm + xOffset, 2);
         if (!isCustomGrid && (kx < gridEdgeMarginMm - 0.1 || kx > widthMm - gridEdgeMarginMm + 0.1)) continue;
-        if (isCustomGrid && (kx < 25 || kx > widthMm - 25)) continue;
-        const nearestXSeam = panelLayout.xSeamsMm.reduce(
-          (minD, sx) => Math.min(minD, Math.abs(kx - sx)),
-          Infinity
-        );
-        if (!isCustomGrid && nearestXSeam < seamClearanceMm) continue;
+        if (isCustomGrid && (kx < minCustomBoundX || kx > widthMm - minCustomBoundX)) continue;
+        const clr = checkHoldClearance(kx, ky, spec, panelLayout, obstacles, { isKicker: true });
+        if (!isCustomGrid && !clr.ok) continue;
         kickerHoles.push({
           index: kickerHoles.length + 1,
           row: kr + 1,
           col: c + 1,
           x: kx,
           y: ky,
+          leds: clr.cluster.leds,
           isKicker: true
         });
       }
@@ -445,12 +677,16 @@ export function calculateDrillingGrid(spec, panelLayout) {
 
   const totalHoles = holes.length + kickerHoles.length;
   const totalLeds = totalHoles * spec.ledsPerHole;
+  const holesPerPosition = 1 + (spec.ledsPerHole >= 2 ? 2 : spec.ledsPerHole >= 1 ? 1 : 0);
 
   return {
     holes,
     kickerHoles,
     skippedNearSeam,
+    skippedNearBracket,
     seamWarningPoints,
+    bracketWarningPoints,
+    obstacles,
     gridMode: spec.gridMode,
     maxFitCols,
     maxFitRows,
@@ -464,6 +700,8 @@ export function calculateDrillingGrid(spec, panelLayout) {
     totalHoles,
     totalLeds,
     ledsPerHole: spec.ledsPerHole,
+    ledSideOffsetMm: spec.ledSideOffsetMm,
+    holesPerPosition,
     actualRows: uniqueRows + kickerRows,
     actualCols: Math.max(uniqueCols, kickerCols),
     nominalRows: rows,
@@ -829,7 +1067,7 @@ export function calculateModularFrame(spec) {
     seams.reduce((s, seam) => s + seam.boltCount, 0) +
     kickerSeams.reduce((s, seam) => s + seam.boltCount, 0);
 
-  return {
+  const modularFrameObj = {
     type: 'modular',
     modules,
     kickerModules,
@@ -846,6 +1084,8 @@ export function calculateModularFrame(spec) {
     stockPipes6m: Math.ceil((totalPipeMm * 1.03) / STANDARD_PIPE_STOCK_MM),
     totalPipeWeightKg: roundTo((totalPipeMm / 1000) * pipeKgPerM, 1)
   };
+  modularFrameObj.angleBrackets = buildFrameObstacleData(spec, modularFrameObj).angleBrackets;
+  return modularFrameObj;
 }
 
 /**
@@ -998,25 +1238,22 @@ export function calculateFixedFrame(spec, panelLayout) {
       }
     }
 
-    // Diagonal cross-members in the 4 outer corner bays of each fixed unit
-    const firstBayW = Math.max(40, allStudCenterXs[1] - allStudCenterXs[0] - pw);
-    const lastBayW = Math.max(40, allStudCenterXs[allStudCenterXs.length - 1] - allStudCenterXs[allStudCenterXs.length - 2] - pw);
-    const firstBayH = Math.max(40, (panelLayout.ySeamsMm[0] || heightMm) - pw * 1.5);
-    const topBayH = Math.max(40, heightMm - (panelLayout.ySeamsMm[panelLayout.ySeamsMm.length - 1] || 0) - pw * 1.5);
-
+    // Compact corner diagonal gusset braces (4 per fixed bay, matching clear center holds)
+    const firstBayW = allStudCenterXs.length > 1 ? Math.max(40, allStudCenterXs[1] - allStudCenterXs[0] - pw) : Math.max(40, mw - 2 * pw);
+    const braceLeg = Math.min(350, Math.max(180, Math.floor(Math.min(firstBayW, heightMm - 2 * pw) * 0.45)));
+    const braceLen = roundTo(Math.SQRT2 * braceLeg, 0);
     const corners = [
-      { x1: cursorX + pw, y1: pw, x2: cursorX + pw + firstBayW, y2: pw + firstBayH },
-      { x1: cursorX + mw - pw - lastBayW, y1: pw + firstBayH, x2: cursorX + mw - pw, y2: pw },
-      { x1: cursorX + pw, y1: heightMm - pw - topBayH, x2: cursorX + pw + firstBayW, y2: heightMm - pw },
-      { x1: cursorX + mw - pw - lastBayW, y1: heightMm - pw, x2: cursorX + mw - pw, y2: heightMm - pw - topBayH }
+      { x1: cursorX + pw, y1: pw + braceLeg, x2: cursorX + pw + braceLeg, y2: pw },
+      { x1: cursorX + mw - pw - braceLeg, y1: pw, x2: cursorX + mw - pw, y2: pw + braceLeg },
+      { x1: cursorX + pw, y1: heightMm - pw - braceLeg, x2: cursorX + pw + braceLeg, y2: heightMm - pw },
+      { x1: cursorX + mw - pw - braceLeg, y1: heightMm - pw, x2: cursorX + mw - pw, y2: heightMm - pw - braceLeg }
     ];
 
     for (const c of corners) {
-      const diagLen = roundTo(Math.hypot(c.x2 - c.x1, c.y2 - c.y1), 0);
       bayMembers.push({
         role: 'Diagonal Cross-Member',
         qty: 1,
-        cutLengthMm: diagLen,
+        cutLengthMm: braceLen,
         x1: c.x1,
         y1: c.y1,
         x2: c.x2,
@@ -1140,7 +1377,7 @@ export function calculateFixedFrame(spec, panelLayout) {
     seams.reduce((s, seam) => s + seam.boltCount, 0) +
     kickerSeams.reduce((s, seam) => s + seam.boltCount, 0);
 
-  return {
+  const fixedFrameObj = {
     type: 'fixed',
     modules,
     kickerModules,
@@ -1157,6 +1394,8 @@ export function calculateFixedFrame(spec, panelLayout) {
     stockPipes6m: Math.ceil((totalPipeMm * 1.03) / STANDARD_PIPE_STOCK_MM),
     totalPipeWeightKg: roundTo((totalPipeMm / 1000) * pipeKgPerM, 1)
   };
+  fixedFrameObj.angleBrackets = buildFrameObstacleData(spec, fixedFrameObj).angleBrackets;
+  return fixedFrameObj;
 }
 
 /**
@@ -1532,9 +1771,6 @@ function computePlywoodScrewCount(spec, frame) {
 export function calculateBlueprint(rawConfig = {}, unitPrices = {}, excludedKeys = {}, bomUnits = {}) {
   const spec = resolveConfig(rawConfig);
   const panelLayout = calculatePanelLayout(spec);
-  const drillingGrid = calculateDrillingGrid(spec, panelLayout);
-  const ledLayout = calculateLedLayout(spec, drillingGrid);
-  const angleGeometry = calculateAngleGeometry(spec);
 
   const modularSpec =
     spec.pipeProfileIdSetting === 'auto'
@@ -1549,6 +1785,9 @@ export function calculateBlueprint(rawConfig = {}, unitPrices = {}, excludedKeys
   const fixedFrame = calculateFixedFrame(fixedSpec, panelLayout);
 
   const activeFrame = spec.frameConfig === 'modular' ? modularFrame : fixedFrame;
+  const drillingGrid = calculateDrillingGrid(spec, panelLayout, activeFrame);
+  const ledLayout = calculateLedLayout(spec, drillingGrid);
+  const angleGeometry = calculateAngleGeometry(spec);
 
   const modularBom = buildBOM(
     modularSpec,

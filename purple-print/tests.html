@@ -60,13 +60,14 @@
       }
     }
 
-    // 2. Shared engine invariant: Modular vs Fixed share identical plywood & drilling outputs
+    // 2. Shared engine invariant: Modular vs Fixed share identical plywood, seam & angle geometry, while adapting hole clearances to their frame brackets
     const modBp = calculateBlueprint({ sizePreset: 'M', frameConfig: 'modular', angleDeg: 20 });
     const fixBp = calculateBlueprint({ sizePreset: 'M', frameConfig: 'fixed', angleDeg: 20 });
     assert(
-      'Shared plywood & drilling engine identical across frame configs',
+      'Shared plywood & angle engine identical across frame configs; grids clear frame L-brackets',
       modBp.panelLayout.totalStockSheets === fixBp.panelLayout.totalStockSheets &&
-        modBp.drillingGrid.totalHoles === fixBp.drillingGrid.totalHoles &&
+        modBp.drillingGrid.wallRows === fixBp.drillingGrid.wallRows &&
+        fixBp.drillingGrid.totalHoles >= modBp.drillingGrid.totalHoles &&
         modBp.angleGeometry.cableSpanMm === fixBp.angleGeometry.cableSpanMm
     );
 
@@ -158,21 +159,36 @@
       `Rows: ${modBp.drillingGrid.wallRows}, PadY: ${modBp.drillingGrid.actualStartYMm} mm, Col1: 0..${col1Nodes.length - 1}`
     );
 
-    // 7. Custom Cols x Rows grid mode for existing LED harness
-    const harnessBp = calculateBlueprint({
+    // 7. 3-hole cluster (1 T-nut + 2 flanking LEDs), 6.8" fixed pitch & L-angle clearance on L (16x12) + Custom Cols x Rows
+    const lFixValBp = calculateBlueprint({ sizePreset: 'L', frameConfig: 'fixed', angleDeg: 20 });
+    const lModValBp = calculateBlueprint({ sizePreset: 'L', frameConfig: 'modular', angleDeg: 20 });
+    const harnessBp1 = calculateBlueprint({
+      sizePreset: 'M',
+      frameConfig: 'modular',
+      angleDeg: 20,
+      advanced: { gridMode: 'custom', customGridCols: 11, customGridRows: 19, ledsPerHole: 1 }
+    });
+    const harnessBp2 = calculateBlueprint({
       sizePreset: 'M',
       frameConfig: 'modular',
       angleDeg: 20,
       advanced: { gridMode: 'custom', customGridCols: 11, customGridRows: 19 }
     });
-    const harnessVal = validateBlueprint(harnessBp);
+    const harnessVal = validateBlueprint(harnessBp2);
     assert(
-      'Custom Cols x Rows (11x19 = 209 LEDs) centered cleanly on M wall',
+      '3-hole cluster (T-nut + 2 LEDs @ ±28 mm), 6.8\" pitch & zero L-bracket overlap across L wall + Custom 11x19 harness',
       harnessVal.valid &&
-        harnessBp.drillingGrid.wallCols === 11 &&
-        harnessBp.drillingGrid.wallRows === 19 &&
-        harnessBp.ledLayout.totalLeds === 209,
-      `${harnessBp.ledLayout.totalLeds} LEDs (pad ${harnessBp.drillingGrid.actualStartXMm} / ${harnessBp.drillingGrid.actualStartYMm} mm)`
+        lFixValBp.drillingGrid.wallCols === 22 &&
+        lFixValBp.drillingGrid.wallRows === 19 &&
+        lFixValBp.frame.angleBrackets.length > 0 &&
+        validateBlueprint(lFixValBp).valid &&
+        validateBlueprint(lModValBp).valid &&
+        harnessBp1.drillingGrid.wallCols === 11 &&
+        harnessBp1.drillingGrid.wallRows === 19 &&
+        harnessBp1.ledLayout.totalLeds === 209 &&
+        harnessBp2.ledLayout.totalLeds === 418 &&
+        harnessBp2.drillingGrid.holes[0].leds.length === 2,
+      `L-Fixed ${lFixValBp.drillingGrid.totalHoles} holds (${lFixValBp.drillingGrid.totalLeds} LEDs), Custom ${harnessBp2.ledLayout.totalLeds} LEDs`
     );
 
     // 8. BOM unit switching & proportional price conversion
