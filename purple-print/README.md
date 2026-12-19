@@ -5,7 +5,7 @@ A minimal, engineering utility under `/purple-print` for generating climbing wal
 ## Architecture
 
 - `src/engine/constants.js` — Wall presets (S/M/L), pipe section profiles, angle presets, 6.8" LED hole pitch, and default INR rates.
-- `src/engine/calculator.js` — Unified calculation engine shared across Modular (`20×40×2 RHS`) and Fixed Perimeter (`40×40×2 SHS`) frames, kicker panels, plywood nesting, T-nut drilling & LED wiring grid, angle/winch/locking geometry, BOM, and frame comparison.
+- `src/engine/calculator.js` — Unified calculation engine shared across Modular (`20×40×2 RHS`) and Fixed (`8×12 ft` full-height `20×40×2 RHS` bays with 20 mm inset, 45° mitered corners, and bolted vertical center seams) frames, kicker panels, plywood nesting, T-nut drilling & LED wiring grid, angle/winch/locking geometry, BOM, and frame comparison.
 - `src/engine/validator.js` — Automated validation of dimensions, panel boundaries, drilling coordinates, and material totals.
 - `src/drawings/primitives.js` & `src/drawings/views.js` — Shared vector drawing IR for Front, Rear, Side, Panel layout, Drilling grid, and LED config views.
 - `src/drawings/svg-renderer.js` — Interactive SVG renderer with zoom, pan, fit-to-screen, and 2× PNG raster export.

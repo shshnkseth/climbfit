@@ -13,7 +13,7 @@ import {
   STANDARD_PIPE_STOCK_MM,
   STEEL_DENSITY_KG_M3,
   WALL_SIZE_PRESETS
-} from './constants.js?v=25';
+} from './constants.js?v=26';
 
 export function roundTo(value, decimals = 2) {
   const factor = 10 ** decimals;
@@ -56,7 +56,7 @@ export function resolveConfig(rawConfig = {}) {
   const heightMm = ftToMm(heightFt);
 
   const angleDeg = clampNumber(rawConfig.angleDeg ?? 20, 0, 55, 20);
-  const autoProfile = frameConfig === 'modular' ? PIPE_PROFILES['20x40x2.0'] : PIPE_PROFILES['40x40x2.0'];
+  const autoProfile = PIPE_PROFILES['20x40x2.0'];
   const pipeProfile =
     adv.pipeProfileId && adv.pipeProfileId !== 'auto' && PIPE_PROFILES[adv.pipeProfileId]
       ? PIPE_PROFILES[adv.pipeProfileId]
@@ -849,189 +849,308 @@ export function calculateModularFrame(spec) {
 }
 
 /**
- * B. Fixed perimeter frame engine: continuous rectangular welded frame.
+ * B. Fixed frame engine: full-height 8-ft (2440 mm) / finishing bays with 45° mitered outer corners
+ *    on 20 mm RHS face inset, joined at vertical center seam(s) with M12 bolts.
  */
-export function calculateFixedFrame(spec, panelLayout) {
-  const { widthMm, heightMm, studSpacingMm, pipeProfile, pipeKgPerM } = spec;
-  const pw = pipeProfile.widthMm;
-  const members = [];
-
-  // Continuous outer top & bottom horizontal rails
-  members.push({ role: 'Perimeter Top Rail', qty: 1, cutLengthMm: widthMm, x1: 0, y1: heightMm - pw / 2, x2: widthMm, y2: heightMm - pw / 2 });
-  members.push({ role: 'Perimeter Bottom Rail', qty: 1, cutLengthMm: widthMm, x1: 0, y1: pw / 2, x2: widthMm, y2: pw / 2 });
-
-  // Continuous outer vertical stiles (net between top & bottom rails)
-  const netHeight = Math.max(0, heightMm - 2 * pw);
-  members.push({ role: 'Perimeter Left Stile', qty: 1, cutLengthMm: netHeight, x1: pw / 2, y1: pw, x2: pw / 2, y2: heightMm - pw });
-  members.push({ role: 'Perimeter Right Stile', qty: 1, cutLengthMm: netHeight, x1: widthMm - pw / 2, y1: pw, x2: widthMm - pw / 2, y2: heightMm - pw });
-
-  // Internal vertical studs: must include every plywood vertical seam + subdivide bays > studSpacingMm
-  const boundaryXs = [0, ...panelLayout.xSeamsMm, widthMm];
-  const internalStudXs = [];
-  for (let i = 0; i < boundaryXs.length - 1; i += 1) {
-    const xStart = boundaryXs[i];
-    const xEnd = boundaryXs[i + 1];
-    const span = xEnd - xStart;
-    const subDivs = Math.max(1, Math.ceil(span / studSpacingMm));
-    for (let s = 1; s < subDivs; s += 1) {
-      internalStudXs.push(roundTo(xStart + (s * span) / subDivs, 1));
-    }
-    if (i < boundaryXs.length - 2) {
-      internalStudXs.push(xEnd); // seam stud
-    }
-  }
-  internalStudXs.sort((a, b) => a - b);
-
-  for (const sx of internalStudXs) {
-    members.push({
-      role: 'Vertical Support Stud',
+function buildMiteredBayMembers(bx, by, mw, mh, pw, rolePrefix = '') {
+  const pre = rolePrefix ? `${rolePrefix} ` : '';
+  return [
+    {
+      role: `${pre}Top Rail (45° Miter)`,
       qty: 1,
-      cutLengthMm: netHeight,
-      x1: sx,
-      y1: pw,
-      x2: sx,
-      y2: heightMm - pw
-    });
-  }
-
-  // Internal horizontal supports aligned at horizontal plywood seams (segmented between studs)
-  const allStudCenterXs = [pw / 2, ...internalStudXs, widthMm - pw / 2];
-  for (const sy of panelLayout.ySeamsMm) {
-    for (let b = 0; b < allStudCenterXs.length - 1; b += 1) {
-      const segLen = Math.max(0, roundTo(allStudCenterXs[b + 1] - allStudCenterXs[b] - pw, 1));
-      if (segLen > 0) {
-        members.push({
-          role: 'Horizontal Support Rail',
-          qty: 1,
-          cutLengthMm: segLen,
-          x1: allStudCenterXs[b] + pw / 2,
-          y1: sy,
-          x2: allStudCenterXs[b + 1] - pw / 2,
-          y2: sy
-        });
-      }
+      cutLengthMm: mw,
+      miterCut: true,
+      edge: 'top',
+      bayX: bx,
+      bayY: by,
+      bayW: mw,
+      bayH: mh,
+      x1: bx,
+      y1: by + mh - pw / 2,
+      x2: bx + mw,
+      y2: by + mh - pw / 2
+    },
+    {
+      role: `${pre}Bottom Rail (45° Miter)`,
+      qty: 1,
+      cutLengthMm: mw,
+      miterCut: true,
+      edge: 'bottom',
+      bayX: bx,
+      bayY: by,
+      bayW: mw,
+      bayH: mh,
+      x1: bx,
+      y1: by + pw / 2,
+      x2: bx + mw,
+      y2: by + pw / 2
+    },
+    {
+      role: `${pre}Left Stile (45° Miter)`,
+      qty: 1,
+      cutLengthMm: mh,
+      miterCut: true,
+      edge: 'left',
+      bayX: bx,
+      bayY: by,
+      bayW: mw,
+      bayH: mh,
+      x1: bx + pw / 2,
+      y1: by,
+      x2: bx + pw / 2,
+      y2: by + mh
+    },
+    {
+      role: `${pre}Right Stile (45° Miter)`,
+      qty: 1,
+      cutLengthMm: mh,
+      miterCut: true,
+      edge: 'right',
+      bayX: bx,
+      bayY: by,
+      bayW: mw,
+      bayH: mh,
+      x1: bx + mw - pw / 2,
+      y1: by,
+      x2: bx + mw - pw / 2,
+      y2: by + mh
     }
-  }
-
-  // Diagonal cross-members in the 4 outer corner bays
-  const firstBayW = allStudCenterXs[1] - allStudCenterXs[0] - pw;
-  const lastBayW = allStudCenterXs[allStudCenterXs.length - 1] - allStudCenterXs[allStudCenterXs.length - 2] - pw;
-  const firstBayH = (panelLayout.ySeamsMm[0] || heightMm) - pw * 1.5;
-  const topBayH = heightMm - (panelLayout.ySeamsMm[panelLayout.ySeamsMm.length - 1] || 0) - pw * 1.5;
-
-  const corners = [
-    { x1: pw, y1: pw, x2: pw + Math.max(100, firstBayW), y2: pw + Math.max(100, firstBayH) },
-    { x1: widthMm - pw - Math.max(100, lastBayW), y1: pw + Math.max(100, firstBayH), x2: widthMm - pw, y2: pw },
-    { x1: pw, y1: heightMm - pw - Math.max(100, topBayH), x2: pw + Math.max(100, firstBayW), y2: heightMm - pw },
-    { x1: widthMm - pw - Math.max(100, lastBayW), y1: heightMm - pw, x2: widthMm - pw, y2: heightMm - pw - Math.max(100, topBayH) }
   ];
+}
 
-  for (const c of corners) {
-    const diagLen = roundTo(Math.hypot(c.x2 - c.x1, c.y2 - c.y1), 0);
-    members.push({
-      role: 'Diagonal Cross-Member',
-      qty: 1,
-      cutLengthMm: diagLen,
-      x1: c.x1,
-      y1: c.y1,
-      x2: c.x2,
-      y2: c.y2
-    });
-  }
-
-  // Optional continuous 1-ft kicker frame (y = -kickerHeightMm to 0)
-  const kickerMembers = [];
-  const kickerCutMap = new Map();
-  if (spec.includeKicker && spec.kickerHeightMm > 0) {
-    const kh = spec.kickerHeightMm;
-    const netKickerH = Math.max(0, kh - 2 * pw);
-    kickerMembers.push(
-      { role: 'Kicker Top Rail', qty: 1, cutLengthMm: widthMm, x1: 0, y1: -pw / 2, x2: widthMm, y2: -pw / 2 },
-      { role: 'Kicker Bottom Rail', qty: 1, cutLengthMm: widthMm, x1: 0, y1: -kh + pw / 2, x2: widthMm, y2: -kh + pw / 2 },
-      { role: 'Kicker Left Stile', qty: 1, cutLengthMm: netKickerH, x1: pw / 2, y1: -kh + pw, x2: pw / 2, y2: -pw },
-      { role: 'Kicker Right Stile', qty: 1, cutLengthMm: netKickerH, x1: widthMm - pw / 2, y1: -kh + pw, x2: widthMm - pw / 2, y2: -pw }
-    );
-    for (const sx of internalStudXs) {
-      kickerMembers.push({
-        role: 'Kicker Vertical Stud',
-        qty: 1,
-        cutLengthMm: netKickerH,
-        x1: sx,
-        y1: -kh + pw,
-        x2: sx,
-        y2: -pw
-      });
-    }
-    for (const km of kickerMembers) {
-      const kKey = `${km.role}|${km.cutLengthMm}`;
-      const prev = kickerCutMap.get(kKey) || { role: km.role, cutLengthMm: km.cutLengthMm, qty: 0 };
-      prev.qty += km.qty;
-      kickerCutMap.set(kKey, prev);
-    }
-  }
-
-  // Aggregate cut list for continuous schedule
+function summarizeCutList(members) {
   const cutMap = new Map();
   for (const m of members) {
     const key = `${m.role}|${m.cutLengthMm}`;
-    const prev = cutMap.get(key) || { role: m.role, cutLengthMm: m.cutLengthMm, qty: 0 };
-    prev.qty += m.qty;
+    const prev = cutMap.get(key) || { role: m.role, cutLengthMm: m.cutLengthMm, qtyPerModule: 0 };
+    prev.qtyPerModule += m.qty;
     cutMap.set(key, prev);
   }
+  return Array.from(cutMap.values());
+}
 
-  const wallPipeMm = members.reduce((s, m) => s + m.cutLengthMm * m.qty, 0);
-  const kickerPipeMm = kickerMembers.reduce((s, m) => s + m.cutLengthMm * m.qty, 0);
-  const totalPipeMm = wallPipeMm + kickerPipeMm;
+export function calculateFixedFrame(spec, panelLayout) {
+  const { widthMm, heightMm, studSpacingMm, pipeProfile, pipeKgPerM } = spec;
+  const pw = pipeProfile.widthMm;
+  const colSpans = splitModularSpans(widthMm);
 
-  const moduleSchedules = [
-    {
-      typeKey: `${widthMm}x${heightMm}`,
-      typeLabel: `${roundTo(widthMm / MM_PER_NOMINAL_FT, 1)}×${roundTo(heightMm / MM_PER_NOMINAL_FT, 1)} ft`,
-      category: 'Continuous Welded Perimeter',
-      widthMm,
-      heightMm,
-      moduleCount: 1,
-      moduleIds: ['FRAME-1'],
-      pipeLengthPerModuleM: roundTo(wallPipeMm / 1000, 2),
-      weightPerModuleKg: roundTo((wallPipeMm / 1000) * pipeKgPerM, 1),
-      cutList: Array.from(cutMap.values()).map((c) => ({
-        role: c.role,
-        cutLengthMm: c.cutLengthMm,
-        qtyPerModule: c.qty
-      }))
+  const modules = [];
+  const members = [];
+  const seams = [];
+  const netHeight = Math.max(0, heightMm - 2 * pw);
+
+  let cursorX = 0;
+  colSpans.forEach((cSpan, cIdx) => {
+    const mw = cSpan.lengthMm;
+    const bayId = `F${cIdx + 1}`;
+    const isStandard8ft = mw === SHEET_WIDTH_MM;
+    const typeLabel = `${roundTo(mw / MM_PER_NOMINAL_FT, 1)}×${roundTo(heightMm / MM_PER_NOMINAL_FT, 1)} ft`;
+    const category = isStandard8ft ? 'Fixed 8×12 Bay (45° Miter)' : 'Fixed Finishing Bay (45° Miter)';
+
+    const bayMembers = buildMiteredBayMembers(cursorX, 0, mw, heightMm, pw);
+
+    // Internal vertical studs (aligned to bay divisions & plywood sub-seams within this fixed bay)
+    const baySeamsInside = panelLayout.xSeamsMm.filter((sx) => sx > cursorX + 1 && sx < cursorX + mw - 1);
+    const boundaryXs = [cursorX, ...baySeamsInside, cursorX + mw];
+    const bayStudXs = [];
+    for (let i = 0; i < boundaryXs.length - 1; i += 1) {
+      const xStart = boundaryXs[i];
+      const xEnd = boundaryXs[i + 1];
+      const span = xEnd - xStart;
+      const subDivs = Math.max(1, Math.ceil(span / studSpacingMm));
+      for (let s = 1; s < subDivs; s += 1) {
+        bayStudXs.push(roundTo(xStart + (s * span) / subDivs, 1));
+      }
+      if (i < boundaryXs.length - 2) {
+        bayStudXs.push(xEnd);
+      }
     }
-  ];
+    bayStudXs.sort((a, b) => a - b);
 
-  if (spec.includeKicker && kickerMembers.length > 0) {
-    moduleSchedules.push({
-      typeKey: `K_${widthMm}x${spec.kickerHeightMm}`,
-      typeLabel: `${roundTo(widthMm / MM_PER_NOMINAL_FT, 1)}×1 ft (Kicker)`,
-      category: 'Continuous Welded Kicker',
-      widthMm,
-      heightMm: spec.kickerHeightMm,
-      moduleCount: 1,
-      moduleIds: ['KICKER-1'],
-      pipeLengthPerModuleM: roundTo(kickerPipeMm / 1000, 2),
-      weightPerModuleKg: roundTo((kickerPipeMm / 1000) * pipeKgPerM, 1),
-      cutList: Array.from(kickerCutMap.values()).map((c) => ({
-        role: c.role,
-        cutLengthMm: c.cutLengthMm,
-        qtyPerModule: c.qty
-      }))
+    for (const sx of bayStudXs) {
+      bayMembers.push({
+        role: 'Vertical Support Stud',
+        qty: 1,
+        cutLengthMm: netHeight,
+        x1: sx,
+        y1: pw,
+        x2: sx,
+        y2: heightMm - pw
+      });
+    }
+
+    // Internal horizontal supports aligned at horizontal plywood seams (segmented between studs)
+    const allStudCenterXs = [cursorX + pw / 2, ...bayStudXs, cursorX + mw - pw / 2];
+    for (const sy of panelLayout.ySeamsMm) {
+      for (let b = 0; b < allStudCenterXs.length - 1; b += 1) {
+        const segLen = Math.max(0, roundTo(allStudCenterXs[b + 1] - allStudCenterXs[b] - pw, 1));
+        if (segLen > 0) {
+          bayMembers.push({
+            role: 'Horizontal Support Rail',
+            qty: 1,
+            cutLengthMm: segLen,
+            x1: allStudCenterXs[b] + pw / 2,
+            y1: sy,
+            x2: allStudCenterXs[b + 1] - pw / 2,
+            y2: sy
+          });
+        }
+      }
+    }
+
+    // Diagonal cross-members in the 4 outer corner bays of each fixed unit
+    const firstBayW = Math.max(40, allStudCenterXs[1] - allStudCenterXs[0] - pw);
+    const lastBayW = Math.max(40, allStudCenterXs[allStudCenterXs.length - 1] - allStudCenterXs[allStudCenterXs.length - 2] - pw);
+    const firstBayH = Math.max(40, (panelLayout.ySeamsMm[0] || heightMm) - pw * 1.5);
+    const topBayH = Math.max(40, heightMm - (panelLayout.ySeamsMm[panelLayout.ySeamsMm.length - 1] || 0) - pw * 1.5);
+
+    const corners = [
+      { x1: cursorX + pw, y1: pw, x2: cursorX + pw + firstBayW, y2: pw + firstBayH },
+      { x1: cursorX + mw - pw - lastBayW, y1: pw + firstBayH, x2: cursorX + mw - pw, y2: pw },
+      { x1: cursorX + pw, y1: heightMm - pw - topBayH, x2: cursorX + pw + firstBayW, y2: heightMm - pw },
+      { x1: cursorX + mw - pw - lastBayW, y1: heightMm - pw, x2: cursorX + mw - pw, y2: heightMm - pw - topBayH }
+    ];
+
+    for (const c of corners) {
+      const diagLen = roundTo(Math.hypot(c.x2 - c.x1, c.y2 - c.y1), 0);
+      bayMembers.push({
+        role: 'Diagonal Cross-Member',
+        qty: 1,
+        cutLengthMm: diagLen,
+        x1: c.x1,
+        y1: c.y1,
+        x2: c.x2,
+        y2: c.y2
+      });
+    }
+
+    const bayPipeMm = bayMembers.reduce((sum, m) => sum + m.cutLengthMm * m.qty, 0);
+    modules.push({
+      id: bayId,
+      row: 0,
+      col: cIdx,
+      x: cursorX,
+      y: 0,
+      widthMm: mw,
+      heightMm,
+      typeKey: `${mw}x${heightMm}`,
+      typeLabel,
+      category,
+      members: bayMembers,
+      pipeLengthMm: roundTo(bayPipeMm, 0),
+      pipeWeightKg: roundTo((bayPipeMm / 1000) * pipeKgPerM, 2)
+    });
+    bayMembers.forEach((m) => members.push({ ...m, moduleId: bayId }));
+
+    if (cIdx < colSpans.length - 1) {
+      seams.push({
+        orientation: 'vertical',
+        x: cursorX + mw,
+        y1: 0,
+        y2: heightMm,
+        lengthMm: heightMm,
+        boltCount: Math.max(3, Math.floor(heightMm / 400) + 1)
+      });
+    }
+
+    cursorX += mw;
+  });
+
+  // Optional 1-ft kicker sub-frames (split horizontally to align with fixed bays, 45° mitered outer corners)
+  const kickerModules = [];
+  const kickerMembers = [];
+  const kickerSeams = [];
+  if (spec.includeKicker && spec.kickerHeightMm > 0) {
+    const kh = spec.kickerHeightMm;
+    const netKickerH = Math.max(0, kh - 2 * pw);
+    let kx = 0;
+    colSpans.forEach((cSpan, cIdx) => {
+      const mw = cSpan.lengthMm;
+      const kId = `FK${cIdx + 1}`;
+      const kMembers = buildMiteredBayMembers(kx, -kh, mw, kh, pw, 'Kicker');
+      const nStuds = Math.max(0, Math.ceil(mw / studSpacingMm) - 1);
+      for (let s = 1; s <= nStuds; s += 1) {
+        const sx = roundTo(kx + (s * mw) / (nStuds + 1), 1);
+        kMembers.push({
+          role: 'Kicker Vertical Stud',
+          qty: 1,
+          cutLengthMm: netKickerH,
+          x1: sx,
+          y1: -kh + pw,
+          x2: sx,
+          y2: -pw
+        });
+      }
+      const kPipeMm = kMembers.reduce((sum, m) => sum + m.cutLengthMm * m.qty, 0);
+      kickerModules.push({
+        id: kId,
+        col: cIdx,
+        x: kx,
+        y: -kh,
+        widthMm: mw,
+        heightMm: kh,
+        typeKey: `FK_${mw}x${kh}`,
+        typeLabel: `${roundTo(mw / MM_PER_NOMINAL_FT, 1)}×1 ft (Kicker)`,
+        category: 'Fixed Kicker Bay (45° Miter)',
+        members: kMembers,
+        pipeLengthMm: roundTo(kPipeMm, 0),
+        pipeWeightKg: roundTo((kPipeMm / 1000) * pipeKgPerM, 2)
+      });
+      kMembers.forEach((m) => kickerMembers.push({ ...m, moduleId: kId }));
+      if (cIdx < colSpans.length - 1) {
+        kickerSeams.push({
+          orientation: 'vertical',
+          x: kx + mw,
+          y1: -kh,
+          y2: 0,
+          lengthMm: kh,
+          boltCount: 2
+        });
+      }
+      kx += mw;
     });
   }
 
+  // Group fabrication schedules by unique bay type (e.g. 2x 8x12 ft bays share schedule entry)
+  const scheduleMap = new Map();
+  for (const mod of [...modules, ...kickerModules]) {
+    if (!scheduleMap.has(mod.typeKey)) {
+      scheduleMap.set(mod.typeKey, {
+        typeKey: mod.typeKey,
+        typeLabel: mod.typeLabel,
+        category: mod.category,
+        widthMm: mod.widthMm,
+        heightMm: mod.heightMm,
+        moduleCount: 0,
+        moduleIds: [],
+        pipeLengthPerModuleM: roundTo(mod.pipeLengthMm / 1000, 2),
+        weightPerModuleKg: mod.pipeWeightKg,
+        cutList: summarizeCutList(mod.members)
+      });
+    }
+    const entry = scheduleMap.get(mod.typeKey);
+    entry.moduleCount += 1;
+    entry.moduleIds.push(mod.id);
+  }
+
+  const wallPipeMm = modules.reduce((s, m) => s + m.pipeLengthMm, 0);
+  const kickerPipeMm = kickerModules.reduce((s, m) => s + m.pipeLengthMm, 0);
+  const totalPipeMm = wallPipeMm + kickerPipeMm;
+  const joiningBoltsCount =
+    seams.reduce((s, seam) => s + seam.boltCount, 0) +
+    kickerSeams.reduce((s, seam) => s + seam.boltCount, 0);
+
   return {
     type: 'fixed',
-    modules: [],
-    kickerModules: [],
-    moduleSchedules,
-    seams: [],
-    kickerSeams: [],
+    modules,
+    kickerModules,
+    moduleSchedules: Array.from(scheduleMap.values()),
+    seams,
+    kickerSeams,
     members,
     kickerMembers,
-    sectionsCount: spec.includeKicker ? 2 : 1,
-    joiningBoltsCount: 0,
+    sectionsCount: modules.length + kickerModules.length,
+    joiningBoltsCount,
     kickerPipeLengthM: roundTo(kickerPipeMm / 1000, 2),
     totalPipeLengthMm: roundTo(totalPipeMm, 0),
     totalPipeLengthM: roundTo(totalPipeMm / 1000, 2),
@@ -1290,7 +1409,10 @@ export function buildBOM(
     {
       key: 'module_bolt_set',
       material: 'M12 × 110 mm Hex Bolt, Lock Nut & Washer Set',
-      note: frame.type === 'modular' ? `${frame.seams.length} bolted module seam(s)` : 'Not required (continuous welded frame)',
+      note:
+        frame.joiningBoltsCount > 0
+          ? `${frame.seams.length} bolted vertical seam(s)`
+          : 'Not required (single fixed bay)',
       qty: frame.joiningBoltsCount,
       unit: 'sets',
       weightKg: roundTo(frame.joiningBoltsCount * 0.14, 2)
@@ -1467,17 +1589,18 @@ export function calculateBlueprint(rawConfig = {}, unitPrices = {}, excludedKeys
       sectionsLabel: `${modularFrame.sectionsCount} bolted module(s)`
     },
     fixed: {
-      label: `Fixed (${fixedSpec.pipeProfile.widthMm}×${fixedSpec.pipeProfile.depthMm}×${fixedSpec.pipeProfile.thicknessMm} SHS)`,
-      pipeLabel: `${fixedSpec.pipeProfile.widthMm}×${fixedSpec.pipeProfile.depthMm}×${fixedSpec.pipeProfile.thicknessMm} mm SHS`,
+      label: `Fixed (${fixedSpec.pipeProfile.widthMm}×${fixedSpec.pipeProfile.depthMm}×${fixedSpec.pipeProfile.thicknessMm} ${fixedSpec.pipeProfile.shape === 'rect' ? 'RHS' : 'SHS'})`,
+      pipeLabel: `${fixedSpec.pipeProfile.widthMm}×${fixedSpec.pipeProfile.depthMm}×${fixedSpec.pipeProfile.thicknessMm} mm ${fixedSpec.pipeProfile.shape === 'rect' ? 'RHS' : 'SHS'}`,
       pipeLengthM: fixedFrame.totalPipeLengthM,
       stockPipes6m: fixedFrame.stockPipes6m,
       pipeWeightKg: fixedFrame.totalPipeWeightKg,
       joiningHardwareCount: fixedFrame.joiningBoltsCount,
-      connectionHardwareSummary: '0 seam bolts (continuous weld)',
+      connectionHardwareSummary:
+        fixedFrame.joiningBoltsCount > 0 ? `${fixedFrame.joiningBoltsCount} M12 seam bolts` : '0 seam bolts (single bay)',
       materialSubtotalInr: fixedBom.subtotalInr,
       grandTotalInr: fixedBom.grandTotalInr,
       sectionsCount: fixedFrame.sectionsCount,
-      sectionsLabel: '1 continuous frame'
+      sectionsLabel: `${fixedFrame.sectionsCount} fixed bay${fixedFrame.sectionsCount > 1 ? 's' : ''}`
     }
   };
 

@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=25';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=25';
-import { roundTo } from '../engine/calculator.js?v=25';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=25';
+import { DrawingScene } from './primitives.js?v=26';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=26';
+import { roundTo } from '../engine/calculator.js?v=26';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=26';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
@@ -154,16 +154,18 @@ export function buildRearView(blueprint, unit = 'mm') {
   const uLen = (mm) => formatLength(mm, unit);
   const pw = spec.pipeProfile.widthMm;
   const profileDesc = `${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm ${
-    isModular ? 'Rect Pipe' : 'Square Pipe'
+    spec.pipeProfile.shape === 'rect' ? 'Rect Pipe' : 'Square Pipe'
   }`;
 
   const scene = new DrawingScene({
     id: 'rear',
     title: isModular
       ? `Rear Frame - Modular (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm)`
-      : `Rear Frame - Fixed (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm)`,
-    subtitle: `${profileDesc} | ${uLen(pw)} inside edge | ${uLen(frame.totalPipeLengthMm)} total`,
-    scaleNote: 'Pipe sits flush inside board edges'
+      : `Rear Frame - Fixed 45° Miter (${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} mm)`,
+    subtitle: `${profileDesc} | ${uLen(pw)} inset${isModular ? '' : ' · 45° miter'} | ${uLen(frame.totalPipeLengthMm)} total`,
+    scaleNote: isModular
+      ? 'Pipe sits flush inside board edges'
+      : `${uLen(pw)} pipe inset | 45° mitered corners${frame.seams.length ? ' | Bolted vertical seam' : ''}`
   });
 
   // Plywood board backing envelope (outer edges)
@@ -174,6 +176,46 @@ export function buildRearView(blueprint, unit = 'mm') {
   });
 
   const drawPipeMember = (m, fillHex = '#d0d7de', strokeHex = '#161616') => {
+    if (m.miterCut && m.edge && m.bayW > 2 * pw && m.bayH > 2 * pw) {
+      const bx = m.bayX;
+      const by = m.bayY;
+      const bw = m.bayW;
+      const bh = m.bayH;
+      let pts = null;
+      if (m.edge === 'bottom') {
+        pts = [
+          [bx, by],
+          [bx + bw, by],
+          [bx + bw - pw, by + pw],
+          [bx + pw, by + pw]
+        ];
+      } else if (m.edge === 'top') {
+        pts = [
+          [bx + pw, by + bh - pw],
+          [bx + bw - pw, by + bh - pw],
+          [bx + bw, by + bh],
+          [bx, by + bh]
+        ];
+      } else if (m.edge === 'left') {
+        pts = [
+          [bx, by],
+          [bx + pw, by + pw],
+          [bx + pw, by + bh - pw],
+          [bx, by + bh]
+        ];
+      } else if (m.edge === 'right') {
+        pts = [
+          [bx + bw - pw, by + pw],
+          [bx + bw, by],
+          [bx + bw, by + bh],
+          [bx + bw - pw, by + bh - pw]
+        ];
+      }
+      if (pts) {
+        scene.polygon(pts, { fill: fillHex, stroke: strokeHex, width: 0.9 });
+        return;
+      }
+    }
     const isHoriz = Math.abs(m.y1 - m.y2) < 0.5;
     const isVert = Math.abs(m.x1 - m.x2) < 0.5;
     if (isHoriz) {
@@ -220,7 +262,7 @@ export function buildRearView(blueprint, unit = 'mm') {
 
   // Callout noting pipe face width sits inside the board perimeter edge
   scene.line(pw, heightMm - pw - 60, pw + 180, heightMm + 110, { stroke: '#0f62fe', width: 1.0 });
-  scene.text(pw + 195, heightMm + 115, `Pipe ${uLen(pw)} inside edge`, {
+  scene.text(pw + 195, heightMm + 115, isModular ? `Pipe ${uLen(pw)} inside edge` : `Pipe ${uLen(pw)} inset · 45° miter`, {
     color: '#0f62fe',
     size: 8.5,
     align: 'left',
@@ -229,74 +271,50 @@ export function buildRearView(blueprint, unit = 'mm') {
     mono: true
   });
 
-  if (isModular) {
-    for (const mod of frame.modules) {
-      scene.rect(mod.x + 12, mod.y + 12, mod.widthMm - 24, mod.heightMm - 24, {
-        fill: 'none',
-        stroke: '#0f62fe',
-        width: 0.9,
-        dash: '4 3'
-      });
-      const cx = mod.x + mod.widthMm / 2;
-      const cy = mod.y + mod.heightMm / 2;
-      scene.rect(cx - 280, cy - 110, 560, 220, {
-        fill: '#ffffff',
-        stroke: '#0f62fe',
-        width: 1.0
-      });
-      scene.text(cx, cy + 32, `${mod.id} (${formatDims2D(mod.widthMm, mod.heightMm, unit)})`, {
-        color: '#0f62fe',
-        size: 10,
-        align: 'center',
-        baseline: 'middle',
-        bold: true,
-        mono: true
-      });
-      scene.text(cx, cy - 42, `${uLen(mod.pipeLengthMm)} | ${mod.pipeWeightKg} kg`, {
-        color: '#525252',
-        size: 8.5,
-        align: 'center',
-        baseline: 'middle',
-        mono: true
-      });
-    }
-
-    for (const seam of frame.seams) {
-      if (seam.orientation === 'vertical') {
-        for (let i = 1; i <= seam.boltCount; i += 1) {
-          const by = seam.y1 + (i / (seam.boltCount + 1)) * seam.lengthMm;
-          scene.circle(seam.x, by, 28, { fill: '#da1e28', stroke: '#161616', width: 0.8 });
-        }
-      } else {
-        for (let i = 1; i <= seam.boltCount; i += 1) {
-          const bx = seam.x1 + (i / (seam.boltCount + 1)) * seam.lengthMm;
-          scene.circle(bx, seam.y, 28, { fill: '#da1e28', stroke: '#161616', width: 0.8 });
-        }
-      }
-    }
-  } else {
-    const cx = widthMm / 2;
-    const cy = heightMm / 2;
-    scene.rect(cx - 420, cy - 95, 840, 190, {
+  for (const mod of frame.modules) {
+    const accent = isModular ? '#0f62fe' : '#161616';
+    scene.rect(mod.x + 12, mod.y + 12, mod.widthMm - 24, mod.heightMm - 24, {
+      fill: 'none',
+      stroke: isModular ? '#0f62fe' : '#8d8d8d',
+      width: 0.9,
+      dash: '4 3'
+    });
+    const cx = mod.x + mod.widthMm / 2;
+    const cy = mod.y + mod.heightMm / 2;
+    scene.rect(cx - 320, cy - 110, 640, 220, {
       fill: '#ffffff',
-      stroke: '#161616',
+      stroke: accent,
       width: 1.0
     });
-    scene.text(cx, cy + 28, 'Single Welded Frame', {
-      color: '#161616',
+    scene.text(cx, cy + 32, `${mod.id} (${formatDims2D(mod.widthMm, mod.heightMm, unit)})`, {
+      color: accent,
       size: 10,
       align: 'center',
       baseline: 'middle',
       bold: true,
       mono: true
     });
-    scene.text(cx, cy - 38, `${uLen(frame.totalPipeLengthMm)} pipe | ${frame.totalPipeWeightKg} kg`, {
+    scene.text(cx, cy - 42, `${uLen(mod.pipeLengthMm)} | ${mod.pipeWeightKg} kg`, {
       color: '#525252',
       size: 8.5,
       align: 'center',
       baseline: 'middle',
       mono: true
     });
+  }
+
+  for (const seam of frame.seams) {
+    if (seam.orientation === 'vertical') {
+      for (let i = 1; i <= seam.boltCount; i += 1) {
+        const by = seam.y1 + (i / (seam.boltCount + 1)) * seam.lengthMm;
+        scene.circle(seam.x, by, 28, { fill: '#da1e28', stroke: '#161616', width: 0.8 });
+      }
+    } else {
+      for (let i = 1; i <= seam.boltCount; i += 1) {
+        const bx = seam.x1 + (i / (seam.boltCount + 1)) * seam.lengthMm;
+        scene.circle(bx, seam.y, 28, { fill: '#da1e28', stroke: '#161616', width: 0.8 });
+      }
+    }
   }
 
   // Cable attachment lugs & mechanical locking strut clevises on rear face
@@ -331,8 +349,8 @@ export function buildRearView(blueprint, unit = 'mm') {
   scene.dimension(0, 0, 0, heightMm, 270, `H = ${uLen(heightMm)}`);
 
   const baseYDim = spec.includeKicker ? -spec.kickerHeightMm : 0;
-  if (isModular) {
-    const bottomModules = frame.modules.filter((m) => m.row === 0);
+  const bottomModules = frame.modules.filter((m) => m.row === 0);
+  if (bottomModules.length > 0) {
     for (const m of bottomModules) {
       scene.dimension(m.x, baseYDim, m.x + m.widthMm, baseYDim, -230, `${uLen(m.widthMm)}`);
     }

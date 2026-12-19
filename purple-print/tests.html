@@ -70,14 +70,25 @@
         modBp.angleGeometry.cableSpanMm === fixBp.angleGeometry.cableSpanMm
     );
 
-    // 3. Modular uses 8-ft + 4-ft modules & >0 joining bolts; Fixed uses 1 section & 0 joining bolts
+    // 3. Modular (4 bolted modules) vs Fixed (8x12 full-height bays, 20mm RHS inset, 45° miter corners, bolted vertical seams)
+    const fixSBp = calculateBlueprint({ sizePreset: 'S', frameConfig: 'fixed', angleDeg: 20 });
+    const fixLBp = calculateBlueprint({ sizePreset: 'L', frameConfig: 'fixed', angleDeg: 20 });
     assert(
-      'Modular vs Fixed structural distinction',
+      'Modular vs Fixed structural distinction (20mm RHS inset, 45° miter corners, 8x12 bays & vertical center seam)',
       modBp.frame.sectionsCount === 4 &&
         modBp.frame.joiningBoltsCount > 0 &&
-        fixBp.frame.sectionsCount === 1 &&
-        fixBp.frame.joiningBoltsCount === 0 &&
-        modBp.frame.totalPipeLengthM > fixBp.frame.totalPipeLengthM
+        fixSBp.frame.sectionsCount === 1 &&
+        fixSBp.frame.joiningBoltsCount === 0 &&
+        fixBp.spec.pipeProfile.widthMm === 20 &&
+        fixBp.frame.sectionsCount === 2 &&
+        fixBp.frame.seams.length === 1 &&
+        fixBp.frame.seams[0].orientation === 'vertical' &&
+        fixBp.frame.joiningBoltsCount > 0 &&
+        fixLBp.frame.sectionsCount === 2 &&
+        fixLBp.frame.seams.length === 1 &&
+        fixLBp.frame.seams[0].x === 2440 &&
+        fixSBp.frame.members.filter((m) => m.miterCut).length === 4 &&
+        fixBp.frame.totalPipeLengthM > 0
     );
 
     // 4. Custom dimensions + staggered drilling grid + custom unit price + 1ft kicker

@@ -48,9 +48,9 @@ export const FRAME_CONFIGS = {
   },
   fixed: {
     id: 'fixed',
-    label: 'Fixed Perimeter Frame',
-    shortLabel: 'Fixed Perimeter',
-    summary: 'Continuous rectangular welded perimeter with vertical studs, horizontal rails, and diagonal cross-members.'
+    label: 'Fixed Frame (8×12 Bays)',
+    shortLabel: 'Fixed Frame',
+    summary: 'Full-height 8×12 ft welded bays on 20 mm RHS inset with 45° mitered outer corners, bolted at vertical seams.'
   }
 };
 
@@ -59,7 +59,7 @@ export const ANGLE_PRESETS = [5, 10, 15, 20, 25, 30];
 export const PIPE_PROFILES = {
   '20x40x2.0': {
     id: '20x40x2.0',
-    label: '20 × 40 × 2.0 mm MS RHS (Modular)',
+    label: '20 × 40 × 2.0 mm MS RHS (20 mm Inset)',
     widthMm: 20,
     depthMm: 40,
     thicknessMm: 2.0,
@@ -67,7 +67,7 @@ export const PIPE_PROFILES = {
   },
   '40x40x2.0': {
     id: '40x40x2.0',
-    label: '40 × 40 × 2.0 mm MS SHS (Fixed)',
+    label: '40 × 40 × 2.0 mm MS SHS',
     widthMm: 40,
     depthMm: 40,
     thicknessMm: 2.0,

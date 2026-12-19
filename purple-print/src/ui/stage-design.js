@@ -2,14 +2,14 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=25';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=25';
-import { buildAllViews } from '../drawings/views.js?v=25';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=25';
-import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=25';
-import { bindBackgroundBarEvents, renderBackgroundBarMarkup, renderBackgroundPrintSvg } from './stage-background.js?v=25';
-import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=25';
-import { ICONS } from './icons.js?v=25';
+} from '../engine/constants.js?v=26';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=26';
+import { buildAllViews } from '../drawings/views.js?v=26';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=26';
+import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=26';
+import { bindBackgroundBarEvents, renderBackgroundBarMarkup, renderBackgroundPrintSvg } from './stage-background.js?v=26';
+import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=26';
+import { ICONS } from './icons.js?v=26';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -138,7 +138,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
                 <span class="radio-dot"></span>
                 <span class="frame-pill__title">Fixed</span>
               </span>
-              <span class="frame-pill__spec mono">40×40×2 · Welded</span>
+              <span class="frame-pill__spec mono">20×40×2 · ${blueprint.comparison.fixed.sectionsCount} bay${blueprint.comparison.fixed.sectionsCount > 1 ? 's' : ''}</span>
             </button>
           </div>
         </div>
@@ -231,7 +231,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             <div class="field" style="grid-column: span 2;">
               <label for="adv-pipe-profile">Steel Pipe Profile</label>
               <select id="adv-pipe-profile" class="select">
-                <option value="auto" ${spec.pipeProfileIdSetting === 'auto' ? 'selected' : ''}>Auto (20×40×2 Modular / 40×40×2 Fixed)</option>
+                <option value="auto" ${spec.pipeProfileIdSetting === 'auto' ? 'selected' : ''}>Auto (20×40×2 RHS · 20 mm Inset)</option>
                 ${Object.values(PIPE_PROFILES)
                   .map(
                     (p) => `<option value="${p.id}" ${spec.pipeProfileIdSetting === p.id ? 'selected' : ''}>${p.label}</option>`
@@ -442,7 +442,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
       unit,
       docTitle: state.docTitle,
       configSummary: `${spec.sizePreset} ${formatDims2D(spec.widthMm, spec.heightMm, unit)} | ${
-        frame.type === 'modular' ? '20×40×2 RHS' : '40×40×2 SHS'
+        `${spec.pipeProfile.widthMm}×${spec.pipeProfile.depthMm}×${spec.pipeProfile.thicknessMm} ${spec.pipeProfile.shape === 'rect' ? 'RHS' : 'SHS'}`
       } | ${spec.angleDeg}°`
     });
   }

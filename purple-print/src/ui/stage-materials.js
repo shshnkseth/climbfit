@@ -1,6 +1,6 @@
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=25';
-import { formatDims2D, formatLength } from '../engine/units.js?v=25';
-import { ICONS } from './icons.js?v=25';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToPng } from '../drawings/svg-renderer.js?v=26';
+import { formatDims2D, formatLength } from '../engine/units.js?v=26';
+import { ICONS } from './icons.js?v=26';
 
 function formatInr(val) {
   return `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -173,7 +173,7 @@ export function renderMaterialsPanel(container, state, blueprint, handlers) {
                 <tr>
                   <td>Joining Hardware</td>
                   <td class="num-col ${activeIsModular ? 'highlight-cell' : ''}">${comparison.modular.joiningHardwareCount} M12 bolts</td>
-                  <td class="num-col ${!activeIsModular ? 'highlight-cell' : ''}">0 (welded)</td>
+                  <td class="num-col ${!activeIsModular ? 'highlight-cell' : ''}">${comparison.fixed.joiningHardwareCount > 0 ? `${comparison.fixed.joiningHardwareCount} M12 bolts` : '0 (single bay)'}</td>
                 </tr>
                 <tr>
                   <td>Est. Cost (Sub / Total)</td>
@@ -187,7 +187,7 @@ export function renderMaterialsPanel(container, state, blueprint, handlers) {
                 <tr>
                   <td>Sections</td>
                   <td class="num-col ${activeIsModular ? 'highlight-cell' : ''}">${comparison.modular.sectionsCount} modules</td>
-                  <td class="num-col ${!activeIsModular ? 'highlight-cell' : ''}">1 continuous</td>
+                  <td class="num-col ${!activeIsModular ? 'highlight-cell' : ''}">${comparison.fixed.sectionsCount} bay${comparison.fixed.sectionsCount > 1 ? 's' : ''}</td>
                 </tr>
               </tbody>
             </table>

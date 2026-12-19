@@ -4,8 +4,8 @@
  * Page format: A4 Landscape (841.89 x 595.28 pt), Y-up PDF user space.
  */
 
-import { buildAllViews } from './views.js?v=25';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=25';
+import { buildAllViews } from './views.js?v=26';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=26';
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -444,8 +444,8 @@ export function generateBlueprintPdfBytes(
         ['Pipe Length', `${comparison.modular.pipeLengthM} m`, `${comparison.fixed.pipeLengthM} m`],
         ['6 m Pipe Bars', `${comparison.modular.stockPipes6m}`, `${comparison.fixed.stockPipes6m}`],
         ['Pipe Weight', `${comparison.modular.pipeWeightKg} kg`, `${comparison.fixed.pipeWeightKg} kg`],
-        ['Seam Bolts', `${comparison.modular.joiningHardwareCount}`, '0'],
-        ['Sections', `${comparison.modular.sectionsCount} modules`, '1 frame'],
+        ['Seam Bolts', `${comparison.modular.joiningHardwareCount}`, `${comparison.fixed.joiningHardwareCount}`],
+        ['Sections', `${comparison.modular.sectionsCount} modules`, `${comparison.fixed.sectionsCount} bay(s)`],
         ['Material Cost', `INR ${comparison.modular.materialSubtotalInr.toLocaleString('en-IN')}`, `INR ${comparison.fixed.materialSubtotalInr.toLocaleString('en-IN')}`],
         ['Total Cost', `INR ${comparison.modular.grandTotalInr.toLocaleString('en-IN')}`, `INR ${comparison.fixed.grandTotalInr.toLocaleString('en-IN')}`]
       ],
@@ -494,7 +494,7 @@ export function generateBlueprintPdfBytes(
     drawPageChrome(p4, pageNum, totalPages, spec, 'Drilling & Cut List', docTitle);
     p4.drawSceneInBox(views.drilling, 28, 48, 386, PAGE_H - 110, 'Drilling Grid');
 
-    p4.text(428, PAGE_H - 68, `Pipe Cut List (${frame.type === 'modular' ? 'By Module' : 'Single Frame'})`, {
+    p4.text(428, PAGE_H - 68, `Pipe Cut List (${frame.type === 'modular' ? 'By Module' : 'By Fixed Bay (45 deg Miter)'})`, {
       size: 9,
       bold: true,
       color: '#6c2bd9'
