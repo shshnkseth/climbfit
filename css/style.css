@@ -1241,120 +1241,92 @@ body::before {
   position: relative;
   max-width: 860px;
   margin: var(--space-m) auto 0;
-  padding: var(--space-s) 0;
+  padding: 0.25rem 0;
 }
 
 .turnkey-v-timeline::before {
   content: '';
   position: absolute;
-  top: 15px;
-  bottom: 25px;
-  left: 28px;
-  width: 2px;
-  background: linear-gradient(to bottom, var(--accent-cyan) 0%, var(--accent-purple) 60%, var(--accent-yellow) 100%);
+  top: 22px;
+  bottom: 22px;
+  left: 16px;
+  width: 1px;
+  background: var(--border-active);
+  opacity: 0.55;
 }
 
 .turnkey-timeline-step {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-m);
+  gap: 1.1rem;
   position: relative;
-  margin-bottom: 1.75rem;
+  padding: 0.85rem 0;
+}
+
+.turnkey-timeline-step:first-child {
+  padding-top: 0;
 }
 
 .turnkey-timeline-step:last-child {
-  margin-bottom: 0;
+  padding-bottom: 0;
 }
 
 .turnkey-node {
-  width: 58px;
-  height: 58px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: var(--surface);
-  border: 2px solid var(--border-active);
+  border: 1px solid var(--border-active);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   position: relative;
   z-index: 2;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-  transition: all 0.25s ease;
+  transition: border-color 0.2s ease, color 0.2s ease;
 }
 
 .turnkey-timeline-step:hover .turnkey-node {
-  border-color: var(--accent-cyan);
-  box-shadow: 0 0 20px rgba(0, 229, 255, 0.35);
-  transform: scale(1.06);
+  border-color: var(--text);
 }
 
 .turnkey-node-num {
   font-family: var(--font-display);
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: var(--accent-cyan);
-  letter-spacing: 0.05em;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
   line-height: 1;
 }
 
-.turnkey-node-icon {
-  font-size: 1.15rem;
-  line-height: 1;
-  margin-top: 2px;
+.turnkey-timeline-step:hover .turnkey-node-num {
+  color: var(--text);
 }
 
 .turnkey-card {
   flex: 1;
-  background: rgba(255, 255, 255, 0.015);
-  border: 1px solid var(--border);
-  border-radius: var(--r-m);
-  padding: 1.25rem 1.4rem;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: all 0.25s var(--ease-out);
+  padding: 0.2rem 0 0.85rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.turnkey-timeline-step:hover .turnkey-card {
-  background: rgba(255, 255, 255, 0.035);
-  border-color: rgba(0, 229, 255, 0.3);
-  transform: translateX(4px);
-}
-
-.turnkey-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.35rem;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.turnkey-timeline-step:last-child .turnkey-card {
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
 .turnkey-step-title {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.12rem;
-  letter-spacing: -0.015em;
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
   color: var(--text);
-  margin: 0;
-}
-
-.turnkey-step-tag {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border);
-  padding: 0.15rem 0.55rem;
-  border-radius: 100px;
+  margin: 0 0 0.2rem;
 }
 
 .turnkey-card-desc {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: var(--text-muted);
-  line-height: 1.6;
+  line-height: 1.5;
   margin: 0;
 }
 
@@ -1376,8 +1348,6 @@ body::before {
 [data-theme="light"] .game-card,
 [data-theme="light"] .catalog-card,
 [data-theme="light"] .custom-solution-card,
-[data-theme="light"] .turnkey-card,
-[data-theme="light"] .turnkey-node,
 [data-theme="light"] .service-accordion-item,
 [data-theme="light"] .timeline-v-card,
 [data-theme="light"] .simple-cta-card,
@@ -1385,6 +1355,16 @@ body::before {
   background: #ffffff !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04) !important;
+}
+
+[data-theme="light"] .turnkey-node {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.16) !important;
+}
+
+[data-theme="light"] .turnkey-card {
+  background: transparent !important;
+  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
 }
 
 [data-theme="light"] .spec-item {
@@ -1622,14 +1602,11 @@ body::before {
     min-height: 320px;
   }
   .turnkey-v-timeline::before {
-    left: 22px;
+    left: 16px;
   }
   .turnkey-node {
-    width: 46px;
-    height: 46px;
-  }
-  .turnkey-node-icon {
-    font-size: 0.95rem;
+    width: 34px;
+    height: 34px;
   }
 }
 
