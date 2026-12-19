@@ -94,6 +94,8 @@ export const ICONS = {
     svgIcon('<path d="M10 3v9.5"/><polyline points="6.5 9 10 12.5 13.5 9"/><path d="M3.5 14v3h13v-3"/>', 15),
   mockup: () =>
     svgIcon('<rect x="3" y="3" width="14" height="14"/><path d="M3 13c3-4 6 2 9-3s4 1 5-1"/><circle cx="7.5" cy="7.5" r="1.1" fill="currentColor"/>', 15),
+  layers: () =>
+    svgIcon('<polygon points="10 3 17.5 7 10 11 2.5 7"/><polyline points="2.5 10.5 10 14.5 17.5 10.5"/><polyline points="2.5 14 10 18 17.5 14"/>', 15),
   compare: () =>
     svgIcon('<rect x="2.5" y="4" width="6" height="12"/><rect x="11.5" y="4" width="6" height="12"/>', 16),
   arrowRight: () =>

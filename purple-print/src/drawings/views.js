@@ -1,7 +1,7 @@
-import { DrawingScene } from './primitives.js?v=28';
-import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=28';
-import { roundTo } from '../engine/calculator.js?v=28';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=28';
+import { DrawingScene } from './primitives.js?v=29';
+import { SHEET_HEIGHT_MM, SHEET_WIDTH_MM } from '../engine/constants.js?v=29';
+import { roundTo } from '../engine/calculator.js?v=29';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=29';
 
 /**
  * 1. FRONT VIEW: Climbing surface elevation (looking from climber side).
@@ -192,6 +192,182 @@ export function buildFrontView(blueprint, unit = 'mm') {
 }
 
 /**
+ * Draw one structural steel member (supports 45° miter trapezoids on outer Fixed bay perimeters).
+ */
+function drawPipeMemberOnScene(scene, m, pw, fillHex = '#d0d7de', strokeHex = '#161616', opacity = 1) {
+  if (m.miterCut && m.edge && m.bayW > 2 * pw && m.bayH > 2 * pw) {
+    const bx = m.bayX;
+    const by = m.bayY;
+    const bw = m.bayW;
+    const bh = m.bayH;
+    let pts = null;
+    if (m.edge === 'bottom') {
+      pts = [
+        [bx, by],
+        [bx + bw, by],
+        [bx + bw - pw, by + pw],
+        [bx + pw, by + pw]
+      ];
+    } else if (m.edge === 'top') {
+      pts = [
+        [bx + pw, by + bh - pw],
+        [bx + bw - pw, by + bh - pw],
+        [bx + bw, by + bh],
+        [bx, by + bh]
+      ];
+    } else if (m.edge === 'left') {
+      pts = [
+        [bx, by],
+        [bx + pw, by + pw],
+        [bx + pw, by + bh - pw],
+        [bx, by + bh]
+      ];
+    } else if (m.edge === 'right') {
+      pts = [
+        [bx + bw - pw, by + pw],
+        [bx + bw, by],
+        [bx + bw, by + bh],
+        [bx + bw - pw, by + bh - pw]
+      ];
+    }
+    if (pts) {
+      scene.polygon(pts, { fill: fillHex, stroke: strokeHex, width: 0.9, opacity });
+      return;
+    }
+  }
+  const isHoriz = Math.abs(m.y1 - m.y2) < 0.5;
+  const isVert = Math.abs(m.x1 - m.x2) < 0.5;
+  if (isHoriz) {
+    const x = Math.min(m.x1, m.x2);
+    const w = Math.abs(m.x2 - m.x1);
+    scene.rect(x, m.y1 - pw / 2, w, pw, { fill: fillHex, stroke: strokeHex, width: 0.9, opacity });
+  } else if (isVert) {
+    const y = Math.min(m.y1, m.y2);
+    const h = Math.abs(m.y2 - m.y1);
+    scene.rect(m.x1 - pw / 2, y, pw, h, { fill: fillHex, stroke: strokeHex, width: 0.9, opacity });
+  } else {
+    scene.line(m.x1, m.y1, m.x2, m.y2, {
+      stroke: '#0043ce',
+      width: 1.5,
+      dash: '5 3',
+      opacity
+    });
+  }
+}
+
+/**
+ * Draw welded L-angle brackets with individual L1..LN labels and Bay 1 edge/inter-bracket dimension chains.
+ */
+function drawRearAngleBrackets(scene, frame, spec, unit, { showChains = true, opacity = 1 } = {}) {
+  const pw = spec.pipeProfile.widthMm;
+  const brLeg = spec.angleBracketMm ?? 40;
+  const uNum = (mm) => formatLength(mm, unit, { withUnit: false });
+  const brackets = frame.angleBrackets || [];
+
+  for (const ab of brackets) {
+    const cx = ab.cx ?? ab.x + ab.w / 2;
+    const cy = ab.cy ?? ab.y + ab.h / 2;
+    scene.rect(ab.x, ab.y, ab.w, ab.h, {
+      fill: '#a8b0bc',
+      stroke: '#161616',
+      width: 0.6,
+      opacity
+    });
+    scene.circle(cx, cy, 4.5, {
+      fill: '#ffffff',
+      stroke: '#161616',
+      width: 0.5,
+      opacity
+    });
+    if (ab.id) {
+      let lx = cx;
+      let ly = cy;
+      let align = 'center';
+      if (ab.axisGroup === 'bottom') ly = ab.y + ab.h + 22;
+      else if (ab.axisGroup === 'top') ly = ab.y - 22;
+      else if (ab.axisGroup === 'left') {
+        lx = ab.x + ab.w + 14;
+        align = 'left';
+      } else if (ab.axisGroup === 'right') {
+        lx = ab.x - 14;
+        align = 'right';
+      } else if (ab.orient === 'v') {
+        lx = cx > ab.x + ab.w / 2 ? ab.x + ab.w + 14 : ab.x - 14;
+        align = ab.x + ab.w / 2 > 0 ? 'center' : 'left';
+      } else {
+        ly = cy + ab.h / 2 + 18;
+      }
+      scene.text(lx, ly, ab.id, {
+        color: '#007d79',
+        size: 4.6,
+        align,
+        baseline: 'middle',
+        bold: true,
+        mono: true
+      });
+    }
+  }
+
+  if (!showChains || !brackets.length) return;
+  const firstBay = frame.modules[0];
+  if (!firstBay) return;
+
+  // Horizontal chain on Bay 1 Bottom Rail: Left Edge -> L1 -> L2 -> ... -> Right Edge
+  const botBrackets = brackets
+    .filter((b) => b.modId === firstBay.id && b.axisGroup === 'bottom')
+    .sort((a, b) => a.cx - b.cx);
+  if (botBrackets.length > 0) {
+    const chainY = firstBay.y + pw + brLeg + 72;
+    const pts = [firstBay.x, ...botBrackets.map((b) => b.cx), firstBay.x + firstBay.widthMm];
+    scene.line(firstBay.x, chainY, firstBay.x + firstBay.widthMm, chainY, { stroke: '#007d79', width: 0.75 });
+    for (const px of pts) {
+      scene.line(px, firstBay.y + pw + brLeg + 4, px, chainY + 18, { stroke: '#007d79', width: 0.55, dash: '2 2' });
+      scene.circle(px, chainY, 4, { fill: '#007d79', stroke: '#007d79', width: 0.4 });
+    }
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const midX = (pts[i] + pts[i + 1]) / 2;
+      const d = roundTo(pts[i + 1] - pts[i], 1);
+      const tag = i === 0 ? `Edge→${botBrackets[0].id}: ${uNum(d)}` : i === pts.length - 2 ? `→Edge: ${uNum(d)}` : `${uNum(d)}`;
+      scene.text(midX, chainY + 26, tag, {
+        color: '#007d79',
+        size: 5.4,
+        align: 'center',
+        baseline: 'bottom',
+        bold: true,
+        mono: true
+      });
+    }
+  }
+
+  // Vertical chain on Bay 1 Left Stile: Bottom Edge -> Lv1 -> Lv2 -> ... -> Top Edge
+  const leftBrackets = brackets
+    .filter((b) => b.modId === firstBay.id && b.axisGroup === 'left')
+    .sort((a, b) => a.cy - b.cy);
+  if (leftBrackets.length > 0) {
+    const chainX = firstBay.x + pw + brLeg + 95;
+    const yPts = [firstBay.y, ...leftBrackets.map((b) => b.cy), firstBay.y + firstBay.heightMm];
+    scene.line(chainX, firstBay.y, chainX, firstBay.y + firstBay.heightMm, { stroke: '#007d79', width: 0.75 });
+    for (const py of yPts) {
+      scene.line(firstBay.x + pw + brLeg + 4, py, chainX + 18, py, { stroke: '#007d79', width: 0.55, dash: '2 2' });
+      scene.circle(chainX, py, 4, { fill: '#007d79', stroke: '#007d79', width: 0.4 });
+    }
+    for (let i = 0; i < yPts.length - 1; i += 1) {
+      const midY = (yPts[i] + yPts[i + 1]) / 2;
+      const d = roundTo(yPts[i + 1] - yPts[i], 1);
+      const tag = i === 0 ? `Edge→${leftBrackets[0].id}: ${uNum(d)}` : i === yPts.length - 2 ? `→Top: ${uNum(d)}` : `${uNum(d)}`;
+      scene.text(chainX + 20, midY, tag, {
+        color: '#007d79',
+        size: 5.4,
+        align: 'left',
+        baseline: 'middle',
+        bold: true,
+        mono: true
+      });
+    }
+  }
+}
+
+/**
  * 2. REAR VIEW: Structural steel frame (Modular vs Fixed Perimeter).
  */
 export function buildRearView(blueprint, unit = 'mm') {
@@ -257,85 +433,14 @@ export function buildRearView(blueprint, unit = 'mm') {
     width: 1.4
   });
 
-  const drawPipeMember = (m, fillHex = '#d0d7de', strokeHex = '#161616') => {
-    if (m.miterCut && m.edge && m.bayW > 2 * pw && m.bayH > 2 * pw) {
-      const bx = m.bayX;
-      const by = m.bayY;
-      const bw = m.bayW;
-      const bh = m.bayH;
-      let pts = null;
-      if (m.edge === 'bottom') {
-        pts = [
-          [bx, by],
-          [bx + bw, by],
-          [bx + bw - pw, by + pw],
-          [bx + pw, by + pw]
-        ];
-      } else if (m.edge === 'top') {
-        pts = [
-          [bx + pw, by + bh - pw],
-          [bx + bw - pw, by + bh - pw],
-          [bx + bw, by + bh],
-          [bx, by + bh]
-        ];
-      } else if (m.edge === 'left') {
-        pts = [
-          [bx, by],
-          [bx + pw, by + pw],
-          [bx + pw, by + bh - pw],
-          [bx, by + bh]
-        ];
-      } else if (m.edge === 'right') {
-        pts = [
-          [bx + bw - pw, by + pw],
-          [bx + bw, by],
-          [bx + bw, by + bh],
-          [bx + bw - pw, by + bh - pw]
-        ];
-      }
-      if (pts) {
-        scene.polygon(pts, { fill: fillHex, stroke: strokeHex, width: 0.9 });
-        return;
-      }
-    }
-    const isHoriz = Math.abs(m.y1 - m.y2) < 0.5;
-    const isVert = Math.abs(m.x1 - m.x2) < 0.5;
-    if (isHoriz) {
-      const x = Math.min(m.x1, m.x2);
-      const w = Math.abs(m.x2 - m.x1);
-      scene.rect(x, m.y1 - pw / 2, w, pw, { fill: fillHex, stroke: strokeHex, width: 0.9 });
-    } else if (isVert) {
-      const y = Math.min(m.y1, m.y2);
-      const h = Math.abs(m.y2 - m.y1);
-      scene.rect(m.x1 - pw / 2, y, pw, h, { fill: fillHex, stroke: strokeHex, width: 0.9 });
-    } else {
-      scene.line(m.x1, m.y1, m.x2, m.y2, {
-        stroke: '#0043ce',
-        width: 1.5,
-        dash: '5 3'
-      });
-    }
-  };
-
   // Draw true-scale structural steel members inside board edges
   for (const m of frame.members) {
     const isOuter = m.role.includes('Top Rail') || m.role.includes('Bottom Rail') || m.role.includes('Stile');
-    drawPipeMember(m, isOuter ? '#c6ced8' : '#e0e4ea', '#161616');
+    drawPipeMemberOnScene(scene, m, pw, isOuter ? '#c6ced8' : '#e0e4ea', '#161616');
   }
 
-  // Draw welded L-angle plywood/wall mounting brackets inside frame rails/studs
-  for (const ab of frame.angleBrackets || []) {
-    scene.rect(ab.x, ab.y, ab.w, ab.h, {
-      fill: '#a8b0bc',
-      stroke: '#161616',
-      width: 0.6
-    });
-    scene.circle(ab.x + ab.w / 2, ab.y + ab.h / 2, 5, {
-      fill: '#ffffff',
-      stroke: '#161616',
-      width: 0.5
-    });
-  }
+  // Draw labeled welded L-angle brackets (L1..LN) + edge & inter-bracket spacing chains
+  drawRearAngleBrackets(scene, frame, spec, unit, { showChains: true });
 
   // Draw optional 1-ft kicker steel frame below y = 0 (flush inside kicker edges)
   if (spec.includeKicker && frame.kickerMembers?.length) {
@@ -345,7 +450,7 @@ export function buildRearView(blueprint, unit = 'mm') {
       width: 1.3
     });
     for (const km of frame.kickerMembers) {
-      drawPipeMember(km, '#c6ced8', '#161616');
+      drawPipeMemberOnScene(scene, km, pw, '#c6ced8', '#161616');
     }
     for (const ks of frame.kickerSeams || []) {
       for (let i = 1; i <= ks.boltCount; i += 1) {
@@ -1422,13 +1527,302 @@ export function buildLedConfigView(blueprint, unit = 'mm') {
   return scene;
 }
 
-export function buildAllViews(blueprint, unit = 'mm') {
+export const DEFAULT_OVERLAY_LAYERS = {
+  panels: true,
+  rear: true,
+  front: true,
+  drilling: true,
+  led: true
+};
+
+/**
+ * 7. COMPOSITE OVERLAY VIEW: Superimposes toggleable 1:1 orthographic layers
+ *    (Panel Layout, Rear Frame & Bolts/L-Brackets, Front Face, Drilling Grid, LED Cables)
+ *    for direct collision & routing inspection.
+ */
+export function buildOverlayView(blueprint, unit = 'mm', layers = DEFAULT_OVERLAY_LAYERS) {
+  const { spec, panelLayout, frame, drillingGrid, ledLayout, angleGeometry } = blueprint;
+  const { widthMm, heightMm, hingeHeightMm } = spec;
+  const L = { ...DEFAULT_OVERLAY_LAYERS, ...(layers || {}) };
+  const uLen = (mm) => formatLength(mm, unit);
+  const uNum = (mm) => formatLength(mm, unit, { withUnit: false });
+  const pw = spec.pipeProfile.widthMm;
+  const brLeg = spec.angleBracketMm ?? 40;
+  const ledOff = spec.ledSideOffsetMm || 28;
+  const isModular = frame.type === 'modular';
+  const isParallel = ledLayout.wiringMode === 'parallel';
+
+  const activeLabels = [
+    L.panels && 'Panels',
+    L.rear && 'Rear Frame',
+    L.front && 'Front',
+    L.drilling && 'Drilling',
+    L.led && 'LED Cables'
+  ].filter(Boolean);
+
+  // Inspect whether any vertical/horizontal cable paths intersect seam bolts or vertical/horizontal steel members
+  const chain = ledLayout.seriesChain || [];
+  let cableSeamCrossings = 0;
+  if (!isParallel) {
+    for (let i = 0; i < chain.length - 1; i += 1) {
+      const a = chain[i];
+      const b = chain[i + 1];
+      if (panelLayout.xSeamsMm.some((sx) => (a.x < sx && b.x > sx) || (b.x < sx && a.x > sx))) cableSeamCrossings += 1;
+      if (panelLayout.ySeamsMm.some((sy) => (a.y < sy && b.y > sy) || (b.y < sy && a.y > sy))) cableSeamCrossings += 1;
+    }
+  } else {
+    cableSeamCrossings = (ledLayout.parallelBranches || []).length * panelLayout.xSeamsMm.length;
+  }
+
+  const scene = new DrawingScene({
+    id: 'overlay',
+    title: `Overlay Inspector (${activeLabels.join(' + ') || 'No Layers'})`,
+    subtitle: `${formatDims2D(widthMm, heightMm, unit)} | ${drillingGrid.totalHoles} holds (${drillingGrid.totalLeds} LEDs) | ${frame.joiningBoltsCount} seam bolts | ${(frame.angleBrackets || []).length} L-brackets`,
+    scaleNote: `Seam cable crossings: ${cableSeamCrossings} | 3-hole cluster ±${uLen(ledOff)} · Pipe+Brk clear ${uLen(pw + brLeg)}`
+  });
+
+  // Base envelope outline
+  scene.rect(0, 0, widthMm, heightMm, { fill: '#ffffff', stroke: '#161616', width: 1.5 });
+  if (spec.includeKicker && spec.kickerHeightMm > 0) {
+    scene.rect(0, -spec.kickerHeightMm, widthMm, spec.kickerHeightMm, {
+      fill: '#ffffff',
+      stroke: '#161616',
+      width: 1.2
+    });
+  }
+
+  // LAYER 1: Panel Layout (translucent sheet fills + seams + IDs)
+  if (L.panels) {
+    for (const p of panelLayout.panels) {
+      scene.rect(p.x, p.y, p.widthMm, p.heightMm, {
+        fill: p.isFullSheet ? '#edf5ff' : '#fff8e1',
+        stroke: '#525252',
+        width: 1.1,
+        dash: '6 4',
+        opacity: 0.38
+      });
+      scene.text(p.x + 85, p.y + p.heightMm - 95, `${p.id} (${formatDims2D(p.widthMm, p.heightMm, unit)})`, {
+        color: '#525252',
+        size: 7.2,
+        align: 'left',
+        bold: true,
+        mono: true
+      });
+    }
+    for (const kp of panelLayout.kickerPanels || []) {
+      scene.rect(kp.x, kp.y, kp.widthMm, kp.heightMm, {
+        fill: '#fff8e1',
+        stroke: '#525252',
+        width: 1.0,
+        dash: '6 4',
+        opacity: 0.38
+      });
+    }
+    for (const sx of panelLayout.xSeamsMm) {
+      scene.line(sx, 0, sx, heightMm, { stroke: '#da1e28', width: 1.1, dash: '6 4', opacity: 0.65 });
+    }
+    for (const sy of panelLayout.ySeamsMm) {
+      scene.line(0, sy, widthMm, sy, { stroke: '#da1e28', width: 1.1, dash: '6 4', opacity: 0.65 });
+    }
+  }
+
+  // LAYER 2: Rear Frame (steel pipes, 45° miters, L-angle brackets + labels, M12 seam bolts)
+  if (L.rear) {
+    for (const m of frame.members) {
+      const isOuter = m.role.includes('Top Rail') || m.role.includes('Bottom Rail') || m.role.includes('Stile');
+      drawPipeMemberOnScene(scene, m, pw, isOuter ? '#c6ced8' : '#e0e4ea', '#161616', 0.72);
+    }
+    for (const km of frame.kickerMembers || []) {
+      drawPipeMemberOnScene(scene, km, pw, '#c6ced8', '#161616', 0.72);
+    }
+    drawRearAngleBrackets(scene, frame, spec, unit, { showChains: !L.drilling, opacity: 0.85 });
+
+    for (const seam of [...(frame.seams || []), ...(frame.kickerSeams || [])]) {
+      if (seam.orientation === 'vertical') {
+        for (let i = 1; i <= seam.boltCount; i += 1) {
+          const by = seam.y1 + (i / (seam.boltCount + 1)) * seam.lengthMm;
+          scene.circle(seam.x, by, 26, { fill: '#da1e28', stroke: '#161616', width: 0.8, opacity: 0.9 });
+        }
+      } else {
+        for (let i = 1; i <= seam.boltCount; i += 1) {
+          const bx = seam.x1 + (i / (seam.boltCount + 1)) * seam.lengthMm;
+          scene.circle(bx, seam.y, 26, { fill: '#da1e28', stroke: '#161616', width: 0.8, opacity: 0.9 });
+        }
+      }
+    }
+
+    const attachY = roundTo(heightMm * spec.cableAttachRatio, 0);
+    const lockY = roundTo(heightMm * spec.lockWallRatio, 0);
+    const lugXs = widthMm > 3660 ? [widthMm * 0.25, widthMm * 0.75] : [widthMm * 0.5];
+    for (const lx of lugXs) {
+      scene.rect(lx - 55, attachY - 36, 110, 72, { fill: '#fff1f1', stroke: '#da1e28', width: 1.1, opacity: 0.8 });
+      scene.rect(lx - 48, lockY - 32, 96, 64, { fill: '#edf5ff', stroke: '#0f62fe', width: 1.1, opacity: 0.8 });
+    }
+  }
+
+  // LAYER 3: Front Face (hinge axis, kickboard hinge supports, face envelope dims)
+  if (L.front) {
+    scene.line(-150, 0, widthMm + 150, 0, { stroke: '#da1e28', width: 1.0, dash: '8 4 2 4', opacity: 0.75 });
+    if (!spec.includeKicker) {
+      scene.line(-220, -hingeHeightMm, widthMm + 220, -hingeHeightMm, { stroke: '#525252', width: 1.2, opacity: 0.7 });
+      const hingeCount = Math.max(2, Math.ceil(widthMm / 1220));
+      for (let i = 0; i < hingeCount; i += 1) {
+        const hx = i === 0 ? 120 : i === hingeCount - 1 ? widthMm - 120 : (i * widthMm) / (hingeCount - 1);
+        scene.rect(hx - 40, -hingeHeightMm, 80, hingeHeightMm, { fill: '#e0e0e0', stroke: '#525252', width: 0.9, opacity: 0.55 });
+        scene.circle(hx, 0, 22, { fill: '#ffffff', stroke: '#161616', width: 1.1, opacity: 0.8 });
+      }
+    }
+    scene.dimension(0, heightMm, widthMm, heightMm, 295, `W = ${uLen(widthMm)}`);
+    scene.dimension(0, 0, 0, heightMm, 330, `FACE L = ${uLen(heightMm)}`);
+    scene.dimension(
+      widthMm,
+      0,
+      widthMm,
+      heightMm,
+      -250,
+      `PROJ. H = ${uLen(angleGeometry.wallTopHeightMm - hingeHeightMm)} @ ${spec.angleDeg}°`
+    );
+  }
+
+  // LAYER 4: Drilling Grid (6.8" grid lines, L-bracket keep-out zones, 3-hole clusters, omitted × marks)
+  if (L.drilling) {
+    const obs = drillingGrid.obstacles;
+    if (obs) {
+      for (const [xMin, xMax] of obs.xZones) {
+        scene.rect(xMin, 0, Math.max(0, xMax - xMin), heightMm, { fill: '#fff8e1', stroke: 'none', opacity: 0.28 });
+      }
+      for (const [yMin, yMax] of obs.yZones) {
+        scene.rect(0, yMin, widthMm, Math.max(0, yMax - yMin), { fill: '#fff8e1', stroke: 'none', opacity: 0.28 });
+      }
+    }
+    const xs = [...new Set(drillingGrid.holes.map((h) => h.x))].sort((a, b) => a - b);
+    const ys = [...new Set(drillingGrid.holes.map((h) => h.y))].sort((a, b) => a - b);
+    const gridBotY = spec.includeKicker ? -spec.kickerHeightMm : 0;
+    for (const x of xs) scene.line(x, gridBotY, x, heightMm, { stroke: '#a6c8ff', width: 0.6, opacity: 0.55 });
+    for (const y of ys) scene.line(0, y, widthMm, y, { stroke: '#a6c8ff', width: 0.6, opacity: 0.55 });
+
+    for (const h of [...drillingGrid.holes, ...(drillingGrid.kickerHoles || [])]) {
+      if (spec.ledsPerHole >= 2) {
+        scene.line(h.x - ledOff, h.y, h.x + ledOff, h.y, { stroke: '#8a3ffc', width: 0.6, opacity: 0.7 });
+        scene.circle(h.x - ledOff, h.y, 7.5, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.8 });
+        scene.circle(h.x + ledOff, h.y, 7.5, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.8 });
+      } else if (spec.ledsPerHole === 1) {
+        scene.circle(h.x - ledOff, h.y, 7.5, { fill: '#e5d0ff', stroke: '#8a3ffc', width: 0.8 });
+      }
+      scene.circle(h.x, h.y, 13.5, { fill: '#0f62fe', stroke: '#002d9c', width: 0.85, opacity: 0.9 });
+    }
+    for (const sk of [...(drillingGrid.skippedNearBracket || []), ...(drillingGrid.skippedNearSeam || [])]) {
+      scene.line(sk.x - 12, sk.y - 12, sk.x + 12, sk.y + 12, { stroke: '#da1e28', width: 0.7, opacity: 0.45 });
+      scene.line(sk.x - 12, sk.y + 12, sk.x + 12, sk.y - 12, { stroke: '#da1e28', width: 0.7, opacity: 0.45 });
+    }
+    if (xs.length >= 2) {
+      scene.dimension(xs[0], heightMm, roundTo(xs[0] + spec.gridPitchXMm, 2), heightMm, 175, `c/c ${uLen(spec.gridPitchXMm)}`, {
+        color: '#8a3ffc'
+      });
+    }
+    if (xs.length) {
+      scene.dimension(0, heightMm, xs[0], heightMm, 95, `PadL ${uNum(xs[0])}`);
+      scene.dimension(xs[xs.length - 1], heightMm, widthMm, heightMm, 95, `PadR ${uNum(widthMm - xs[xs.length - 1])}`);
+    }
+    if (ys.length) {
+      scene.dimension(0, 0, 0, ys[0], 110, `PadB ${uNum(ys[0])}`);
+      scene.dimension(0, ys[ys.length - 1], 0, heightMm, 110, `PadT ${uNum(heightMm - ys[ys.length - 1])}`);
+    }
+  }
+
+  // LAYER 5: LED Cables & Power Tap Overlay (drawn over LED bores so overlaps with seam bolts / pipes are clear)
+  if (L.led) {
+    const cableOffsetX = spec.ledsPerHole >= 1 ? -ledOff : 0;
+    const minY = spec.includeKicker ? -spec.kickerHeightMm : 0;
+
+    if (!isParallel) {
+      for (let i = 0; i < chain.length - 1; i += 1) {
+        const a = chain[i];
+        const b = chain[i + 1];
+        const sameCol = a.col === b.col;
+        const ax = a.x + cableOffsetX;
+        const bx = b.x + cableOffsetX;
+        scene.line(ax, a.y, bx, b.y, {
+          stroke: sameCol ? '#0f62fe' : '#da1e28',
+          width: sameCol ? 1.5 : 1.25,
+          dash: sameCol ? null : '5 3',
+          opacity: 0.9
+        });
+        const dx = bx - ax;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 1 && (!sameCol || i % 4 === 1)) {
+          drawFlowArrow(scene, (ax + bx) / 2, (a.y + b.y) / 2, dx / dist, dy / dist, 38, sameCol ? '#0f62fe' : '#da1e28');
+        }
+      }
+      // Power bus + drops
+      const pwrBusY = minY - 175;
+      scene.line(0, pwrBusY, widthMm, pwrBusY, { stroke: '#da1e28', width: 1.8 });
+      scene.line(0, pwrBusY - 45, widthMm, pwrBusY - 45, { stroke: '#161616', width: 1.8 });
+      const tapStep = Math.max(1, Math.floor(chain.length / ledLayout.powerInjectionCount));
+      for (let t = 0; t < chain.length; t += tapStep) {
+        const nx = chain[t].x + cableOffsetX;
+        scene.line(nx, pwrBusY, nx, minY, { stroke: '#da1e28', width: 0.9, dash: '3 3' });
+        scene.circle(nx, pwrBusY, 14, { fill: '#da1e28', stroke: '#161616', width: 0.6 });
+      }
+      for (let i = 0; i < chain.length; i += 1) {
+        const n = chain[i];
+        const isStart = i === 0;
+        const isEnd = i === chain.length - 1;
+        const nx = n.x + cableOffsetX;
+        if (isStart || isEnd) {
+          scene.circle(nx, n.y, 26, {
+            fill: isStart ? '#defbe6' : '#fff1f1',
+            stroke: isStart ? '#198038' : '#da1e28',
+            width: 1.5
+          });
+        }
+        if (spec.ledsPerHole >= 2) {
+          // Inter-LED jumper between LED1 and LED2 under the hold
+          scene.line(n.x - ledOff, n.y, n.x + ledOff, n.y, { stroke: '#8a3ffc', width: 0.9, opacity: 0.8 });
+        }
+      }
+    } else {
+      const busX = -260;
+      const branches = ledLayout.parallelBranches || [];
+      const topBusY = branches.length ? branches[branches.length - 1].y : heightMm;
+      const botBusY = branches.length ? branches[0].y : minY;
+      scene.line(busX, botBusY - 80, busX, topBusY + 60, { stroke: '#0f62fe', width: 2.0 });
+      for (const br of branches) {
+        if (!br.nodes.length) continue;
+        const first = br.nodes[0];
+        const last = br.nodes[br.nodes.length - 1];
+        scene.line(busX, br.y, last.x, last.y, { stroke: '#0f62fe', width: 1.3, opacity: 0.88 });
+        drawFlowArrow(scene, (busX + first.x) / 2, br.y, 1, 0, 34, '#0f62fe');
+      }
+    }
+  }
+
+  const baseBotY = spec.includeKicker ? -spec.kickerHeightMm : -hingeHeightMm;
+  scene.text(
+    widthMm / 2,
+    baseBotY - 295,
+    `OVERLAY (${activeLabels.join(' · ') || 'None'}) | ${isModular ? 'Modular' : 'Fixed'} ${uLen(pw)} pipe + ${uLen(brLeg)} L-brk | Seam Crossings: ${cableSeamCrossings} | Holds: ${drillingGrid.totalHoles} | Bolts: ${frame.joiningBoltsCount}`,
+    {
+      color: '#525252',
+      size: 7.4,
+      align: 'center',
+      baseline: 'middle',
+      mono: true
+    }
+  );
+
+  return scene;
+}
+
+export function buildAllViews(blueprint, unit = 'mm', overlayLayers = null) {
   return {
     front: buildFrontView(blueprint, unit),
     rear: buildRearView(blueprint, unit),
     side: buildSideView(blueprint, unit),
     panels: buildPanelLayoutView(blueprint, unit),
     drilling: buildDrillingGridView(blueprint, unit),
-    led: buildLedConfigView(blueprint, unit)
+    led: buildLedConfigView(blueprint, unit),
+    overlay: buildOverlayView(blueprint, unit, overlayLayers || DEFAULT_OVERLAY_LAYERS)
   };
 }

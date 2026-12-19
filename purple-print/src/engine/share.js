@@ -1,5 +1,5 @@
-import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=28';
-import { normalizeUnit } from './units.js?v=28';
+import { DEFAULT_ADVANCED_PARAMS, FRAME_CONFIGS, PIPE_PROFILES, WALL_SIZE_PRESETS } from './constants.js?v=29';
+import { normalizeUnit } from './units.js?v=29';
 
 const ADV_PARAM_MAP = [
   ['pp', 'pipeProfileId', 'str'],
@@ -37,6 +37,14 @@ export function buildShareUrl(state, baseHref = window.location.href) {
   }
   if (state.blueprintTab && state.blueprintTab !== 'front') {
     params.set('v', state.blueprintTab);
+  }
+  if (state.overlayLayers) {
+    const enabled = Object.entries(state.overlayLayers)
+      .filter(([, on]) => Boolean(on))
+      .map(([k]) => k);
+    if (enabled.length < 5) {
+      params.set('ov', enabled.join(','));
+    }
   }
   if (cfg.includeKicker) {
     params.set('k', '1');
@@ -113,8 +121,19 @@ export function parseShareSearch(searchStr) {
   }
 
   const v = params.get('v');
-  const validTabs = ['front', 'rear', 'side', 'panels', 'drilling', 'led', 'background', 'materials'];
+  const validTabs = ['front', 'rear', 'side', 'panels', 'drilling', 'led', 'overlay', 'background', 'materials'];
   const blueprintTab = validTabs.includes(v) ? v : null;
+  let overlayLayers = null;
+  if (params.has('ov')) {
+    const active = new Set((params.get('ov') || '').split(',').filter(Boolean));
+    overlayLayers = {
+      panels: active.has('panels'),
+      rear: active.has('rear'),
+      front: active.has('front'),
+      drilling: active.has('drilling'),
+      led: active.has('led')
+    };
+  }
   const unit = params.has('u') ? normalizeUnit(params.get('u')) : null;
   const rawTitle = params.get('t');
   const docTitle = rawTitle ? rawTitle.trim().slice(0, 48) : null;
@@ -125,6 +144,7 @@ export function parseShareSearch(searchStr) {
     advPatch,
     unit,
     blueprintTab,
+    overlayLayers,
     docTitle
   };
 }

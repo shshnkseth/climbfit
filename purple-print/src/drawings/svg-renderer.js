@@ -85,7 +85,10 @@ function mapThemeColor(color, isDark) {
     '#fff1f1': '#3b1c20',
     '#defbe6': '#183824',
     '#da1e28': '#fa4d56',
-    '#198038': '#42be65'
+    '#198038': '#42be65',
+    '#007d79': '#08bdba',
+    '#8a3ffc': '#be95ff',
+    '#e5d0ff': '#3b245e'
   };
   return darkMap[lower] || color;
 }

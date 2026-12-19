@@ -4,8 +4,8 @@
  * Page format: A4 Landscape (841.89 x 595.28 pt), Y-up PDF user space.
  */
 
-import { buildAllViews } from './views.js?v=28';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=28';
+import { buildAllViews } from './views.js?v=29';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=29';
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -729,7 +729,8 @@ export function downloadSingleTabPdf(
   validation,
   unit = 'mm',
   tabId = 'front',
-  docTitle = 'purple-print'
+  docTitle = 'purple-print',
+  overlayLayers = null
 ) {
   const { spec } = blueprint;
   let bytes;
@@ -738,7 +739,7 @@ export function downloadSingleTabPdf(
     const sheetId = tabId === 'materials' ? 'bom' : tabId;
     bytes = generateBlueprintPdfBytes(blueprint, validation, unit, [sheetId], docTitle);
   } else {
-    const views = buildAllViews(blueprint, unit);
+    const views = buildAllViews(blueprint, unit, overlayLayers);
     const scene = views[tabId] || views.front;
     const p = new PdfPageCanvas();
     const heading = (scene.meta?.title || `${tabId} view`).toUpperCase();

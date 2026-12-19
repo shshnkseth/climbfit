@@ -1,12 +1,12 @@
-import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=28';
-import { calculateBlueprint, convertBomUnitPrice } from './engine/calculator.js?v=28';
-import { parseShareSearch, buildShareUrl } from './engine/share.js?v=28';
-import { validateBlueprint } from './engine/validator.js?v=28';
-import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=28';
-import { ICONS } from './ui/icons.js?v=28';
-import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=28';
-import { DEFAULT_BG_PRINT } from './ui/stage-background.js?v=28';
-import { renderDesignStage } from './ui/stage-design.js?v=28';
+import { DEFAULT_ADVANCED_PARAMS, DEFAULT_UNIT_PRICES_INR } from './engine/constants.js?v=29';
+import { calculateBlueprint, convertBomUnitPrice } from './engine/calculator.js?v=29';
+import { parseShareSearch, buildShareUrl } from './engine/share.js?v=29';
+import { validateBlueprint } from './engine/validator.js?v=29';
+import { PDF_SHEET_DEFS } from './drawings/pdf-exporter.js?v=29';
+import { ICONS } from './ui/icons.js?v=29';
+import { bindPdfPickerEvents, renderPdfPickerMarkup } from './ui/pdf-picker.js?v=29';
+import { DEFAULT_BG_PRINT } from './ui/stage-background.js?v=29';
+import { renderDesignStage } from './ui/stage-design.js?v=29';
 
 const STORAGE_KEYS = {
   unitPrices: 'wallspec_unit_prices_inr_v1',
@@ -111,6 +111,13 @@ const state = {
   bomUnits: savedBomUnits,
   excludedBomItems: savedExcludedBom,
   pdfSheets: initialPdfSheets.length ? initialPdfSheets : defaultSheetIds,
+  overlayLayers: sharedFromUrl.overlayLayers || {
+    panels: true,
+    rear: true,
+    front: true,
+    drilling: true,
+    led: true
+  },
   backgroundPrint: { ...DEFAULT_BG_PRINT, ...(savedBgPrint || {}) }
 };
 
@@ -237,6 +244,17 @@ function renderHeaderExports(blueprint, validation) {
 const handlers = {
   setBlueprintTab(tabId) {
     state.blueprintTab = tabId;
+    render();
+  },
+  toggleOverlayLayer(layerKey) {
+    state.overlayLayers = {
+      ...state.overlayLayers,
+      [layerKey]: !state.overlayLayers[layerKey]
+    };
+    render();
+  },
+  setOverlayLayers(nextLayers) {
+    state.overlayLayers = { ...state.overlayLayers, ...nextLayers };
     render();
   },
   setUnit(unit) {

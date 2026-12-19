@@ -2,14 +2,14 @@ import {
   ANGLE_PRESETS,
   PIPE_PROFILES,
   WALL_SIZE_PRESETS
-} from '../engine/constants.js?v=28';
-import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=28';
-import { buildAllViews } from '../drawings/views.js?v=28';
-import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=28';
-import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=28';
-import { bindBackgroundBarEvents, renderBackgroundBarMarkup, renderBackgroundPrintSvg } from './stage-background.js?v=28';
-import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=28';
-import { ICONS } from './icons.js?v=28';
+} from '../engine/constants.js?v=29';
+import { formatCoordPair, formatDims2D, formatLength } from '../engine/units.js?v=29';
+import { buildAllViews } from '../drawings/views.js?v=29';
+import { BASE_SVG_H, BASE_SVG_W, exportSvgToJpg, exportSvgToPng, renderSceneToSvg } from '../drawings/svg-renderer.js?v=29';
+import { downloadSingleTabPdf } from '../drawings/pdf-exporter.js?v=29';
+import { bindBackgroundBarEvents, renderBackgroundBarMarkup, renderBackgroundPrintSvg } from './stage-background.js?v=29';
+import { exportMaterialsSummaryPng, renderMaterialsPanel } from './stage-materials.js?v=29';
+import { ICONS } from './icons.js?v=29';
 
 const VIEW_TABS = [
   { id: 'front', label: 'Front', icon: 'front' },
@@ -18,8 +18,17 @@ const VIEW_TABS = [
   { id: 'panels', label: 'Panel layout', icon: 'panels' },
   { id: 'drilling', label: 'Drilling grid', icon: 'drilling' },
   { id: 'led', label: 'LED config', icon: 'led' },
+  { id: 'overlay', label: 'Overlay', icon: 'layers' },
   { id: 'background', label: 'Background print', icon: 'mockup' },
   { id: 'materials', label: 'Materials', icon: 'bom' }
+];
+
+const OVERLAY_LAYER_DEFS = [
+  { key: 'panels', label: 'Panel Layout', color: '#525252' },
+  { key: 'rear', label: 'Rear Frame & L-Brackets', color: '#da1e28' },
+  { key: 'front', label: 'Front Face & Hinges', color: '#161616' },
+  { key: 'drilling', label: 'Drilling Grid (3-Hole)', color: '#8a3ffc' },
+  { key: 'led', label: 'LED Cables & Bus', color: '#0f62fe' }
 ];
 
 export function renderDesignStage(container, state, blueprint, validation, handlers) {
@@ -28,9 +37,16 @@ export function renderDesignStage(container, state, blueprint, validation, handl
   const uLen = (mm) => formatLength(mm, unit);
 
   const activeTab = VIEW_TABS.some((t) => t.id === state.blueprintTab) ? state.blueprintTab : 'front';
+  const overlayLayers = state.overlayLayers || {
+    panels: true,
+    rear: true,
+    front: true,
+    drilling: true,
+    led: true
+  };
   const isMaterials = activeTab === 'materials';
   const isBackground = activeTab === 'background';
-  const scenes = !isMaterials && !isBackground ? buildAllViews(blueprint, unit) : null;
+  const scenes = !isMaterials && !isBackground ? buildAllViews(blueprint, unit, overlayLayers) : null;
   const activeScene = scenes ? scenes[activeTab] : null;
 
   const prevDetails = container.querySelector('#advanced-params-details');
@@ -418,6 +434,36 @@ export function renderDesignStage(container, state, blueprint, validation, handl
             : ''
         }
 
+        ${
+          activeTab === 'overlay'
+            ? `
+              <div class="overlay-layer-bar" role="group" aria-label="Superimposed drawing layers">
+                <div class="overlay-layer-chips">
+                  ${OVERLAY_LAYER_DEFS.map(
+                    (l) => `
+                      <button
+                        type="button"
+                        class="layer-chip ${overlayLayers[l.key] ? 'is-on' : ''}"
+                        data-overlay-layer="${l.key}"
+                        aria-pressed="${overlayLayers[l.key] ? 'true' : 'false'}"
+                        title="Toggle ${l.label} overlay"
+                      >
+                        <span class="layer-dot" style="background:${l.color};"></span>
+                        <span>${l.label}</span>
+                      </button>
+                    `
+                  ).join('')}
+                </div>
+                <div class="overlay-layer-chips">
+                  <button type="button" class="btn btn--ghost btn--sm" data-overlay-preset="all">All</button>
+                  <button type="button" class="btn btn--ghost btn--sm" data-overlay-preset="cables">Cables vs Frame</button>
+                  <button type="button" class="btn btn--ghost btn--sm" data-overlay-preset="drilling">Holes vs Frame</button>
+                </div>
+              </div>
+            `
+            : ''
+        }
+
         ${isBackground ? renderBackgroundBarMarkup(state.backgroundPrint, blueprint, unit) : ''}
 
         ${
@@ -628,6 +674,25 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     });
   });
 
+  container.querySelectorAll('[data-overlay-layer]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      handlers.toggleOverlayLayer(btn.dataset.overlayLayer);
+    });
+  });
+
+  container.querySelectorAll('[data-overlay-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = btn.dataset.overlayPreset;
+      if (p === 'cables') {
+        handlers.setOverlayLayers({ panels: true, rear: true, front: false, drilling: true, led: true });
+      } else if (p === 'drilling') {
+        handlers.setOverlayLayers({ panels: true, rear: true, front: false, drilling: true, led: false });
+      } else {
+        handlers.setOverlayLayers({ panels: true, rear: true, front: true, drilling: true, led: true });
+      }
+    });
+  });
+
   container.querySelectorAll('[data-grid-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mode = btn.dataset.gridMode;
@@ -745,7 +810,7 @@ export function renderDesignStage(container, state, blueprint, validation, handl
     try {
       const latest = handlers.getLatest();
       const pdfTab = activeTab === 'background' ? 'front' : activeTab;
-      const fn = downloadSingleTabPdf(latest.blueprint, latest.validation, state.unit, pdfTab, state.docTitle);
+      const fn = downloadSingleTabPdf(latest.blueprint, latest.validation, state.unit, pdfTab, state.docTitle, state.overlayLayers);
       showTabDlStatus(`Saved ${fn}`);
     } catch {
       showTabDlStatus('PDF failed');
@@ -804,10 +869,26 @@ function renderDetailPopover(tabId, blueprint, unit) {
   }
 
   if (tabId === 'rear') {
+    const brackets = frame.angleBrackets || [];
+    const firstBot = brackets.find((b) => b.axisGroup === 'bottom');
+    const firstLeft = brackets.find((b) => b.axisGroup === 'left');
     return `
       <details class="toolbar-details">
-        <summary class="btn btn--ghost btn--sm">Cut Schedule ▾</summary>
-        <div class="toolbar-popover" style="width:300px;">
+        <summary class="btn btn--ghost btn--sm">Cut &amp; L-Brackets ▾</summary>
+        <div class="toolbar-popover" style="width:320px;">
+          <div style="margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid var(--border-subtle); font-size:11px;">
+            <div style="font-weight:600; margin-bottom:3px; color:#007d79;">L-Angle Brackets (${brackets.length} pcs · ${brackets[0]?.id || 'L1'}..${brackets[brackets.length - 1]?.id || 'L1'})</div>
+            ${
+              firstBot
+                ? `<div class="spec-row" style="font-family:var(--font-mono);"><span>Horiz Edge → 1st / Pitch</span><span>${uLen(firstBot.edgeDistMm)} / ${uLen(firstBot.spacingMm)}</span></div>`
+                : ''
+            }
+            ${
+              firstLeft
+                ? `<div class="spec-row" style="font-family:var(--font-mono);"><span>Vert Edge → 1st / Pitch</span><span>${uLen(firstLeft.edgeDistMm)} / ${uLen(firstLeft.spacingMm)}</span></div>`
+                : ''
+            }
+          </div>
           ${frame.moduleSchedules
             .map(
               (s) => `

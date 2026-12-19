@@ -19,7 +19,7 @@
   <script type="module">
     import { calculateBlueprint, convertBomUnitPrice } from './src/engine/calculator.js';
     import { validateBlueprint } from './src/engine/validator.js';
-    import { buildAllViews } from './src/drawings/views.js';
+    import { buildAllViews, buildOverlayView } from './src/drawings/views.js';
     import { generateBlueprintPdfBytes } from './src/drawings/pdf-exporter.js';
 
     const logEl = document.getElementById('log');
@@ -52,8 +52,8 @@
 
           const views = buildAllViews(bp);
           assert(
-            `Matrix ${sizePreset}/${frameConfig}/${angleDeg}° 6 drawing scenes`,
-            Object.keys(views).length === 6 &&
+            `Matrix ${sizePreset}/${frameConfig}/${angleDeg}° 7 drawing scenes (incl. Overlay)`,
+            Object.keys(views).length === 7 &&
               Object.values(views).every((sc) => sc.items.length > 5 && Number.isFinite(sc.bounds.minX))
           );
         }
@@ -210,6 +210,23 @@
         sqftPlyItem.unit === 'sq ft' &&
         sqftPlyItem.unitPriceInr === 100,
       `Steel: ${kgPipeItem.qty} kg @ ₹${kgPipeItem.unitPriceInr}, Ply: ${sqftPlyItem.qty} sq ft @ ₹${sqftPlyItem.unitPriceInr}`
+    );
+
+    // 9. Labeled L-angle brackets (edge + inter-bracket spacing) & Composite Overlay layer toggles
+    const rearL = buildAllViews(lFixValBp).rear;
+    const bracketLabelsCount = rearL.items.filter((i) => i.kind === 'text' && /^L\d+$/.test(i.content)).length;
+    const ovAll = buildOverlayView(lFixValBp, 'mm', { panels: true, rear: true, front: true, drilling: true, led: true });
+    const ovSubset = buildOverlayView(lFixValBp, 'mm', { panels: false, rear: true, front: false, drilling: false, led: false });
+    assert(
+      'L-bracket L1..LN labels + edge/pitch chain dims & toggleable Composite Overlay scenes',
+      lFixValBp.frame.angleBrackets[0].id === 'L1' &&
+        lFixValBp.frame.angleBrackets[0].edgeDistMm > 0 &&
+        lFixValBp.frame.angleBrackets[0].spacingMm > 0 &&
+        bracketLabelsCount === lFixValBp.frame.angleBrackets.length &&
+        ovAll.items.length > ovSubset.items.length &&
+        ovSubset.meta.title.includes('Rear Frame') &&
+        !ovSubset.meta.title.includes('Panels'),
+      `${bracketLabelsCount} L-brackets labeled, Overlay items ${ovSubset.items.length}..${ovAll.items.length}`
     );
 
     summaryEl.innerHTML = `<span class="${passed === total ? 'pass' : 'fail'}">${passed} / ${total} checks passed</span>`;

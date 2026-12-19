@@ -1703,7 +1703,8 @@ body {
   flex-wrap: wrap;
 }
 
-.led-mode-bar {
+.led-mode-bar,
+.overlay-layer-bar {
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
   padding: 6px 14px;
@@ -1712,6 +1713,42 @@ body {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.overlay-layer-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.layer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+
+.layer-chip.is-on {
+  border-color: var(--accent);
+  background: var(--bg-elevated, var(--bg-surface));
+  color: var(--text-primary);
+}
+
+.layer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
 }
 
 .led-mode-switch {

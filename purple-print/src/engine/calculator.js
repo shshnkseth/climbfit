@@ -13,7 +13,7 @@ import {
   STANDARD_PIPE_STOCK_MM,
   STEEL_DENSITY_KG_M3,
   WALL_SIZE_PRESETS
-} from './constants.js?v=28';
+} from './constants.js?v=29';
 
 export function roundTo(value, decimals = 2) {
   const factor = 10 ** decimals;
@@ -348,6 +348,16 @@ export function buildFrameObstacleData(spec, frame) {
   const diags = [];
   const angleBrackets = [];
 
+  const pushBracket = (b) => {
+    const id = `L${angleBrackets.length + 1}`;
+    angleBrackets.push({
+      ...b,
+      id,
+      cx: roundTo(b.x + b.w / 2, 1),
+      cy: roundTo(b.y + b.h / 2, 1)
+    });
+  };
+
   if (frame?.modules?.length) {
     for (const mod of frame.modules) {
       xZones.push([mod.x, mod.x + pw + bracketLeg]);
@@ -358,17 +368,65 @@ export function buildFrameObstacleData(spec, frame) {
       if (bracketLeg > 0) {
         const horizSpan = Math.max(0, mod.widthMm - 2 * pw);
         const hCount = Math.max(2, Math.round(horizSpan / 550));
+        const hStep = roundTo(horizSpan / (hCount + 1), 1);
         for (let i = 1; i <= hCount; i += 1) {
-          const bx = roundTo(mod.x + pw + (i * horizSpan) / (hCount + 1) - bracketWidth / 2, 1);
-          angleBrackets.push({ x: bx, y: mod.y + pw, w: bracketWidth, h: bracketLeg, orient: 'h' });
-          angleBrackets.push({ x: bx, y: mod.y + mod.heightMm - pw - bracketLeg, w: bracketWidth, h: bracketLeg, orient: 'h' });
+          const cxOffset = roundTo(pw + i * hStep, 1);
+          const bx = roundTo(mod.x + cxOffset - bracketWidth / 2, 1);
+          pushBracket({
+            x: bx,
+            y: mod.y + pw,
+            w: bracketWidth,
+            h: bracketLeg,
+            orient: 'h',
+            axisGroup: 'bottom',
+            modId: mod.id,
+            edgeDistMm: roundTo(pw + hStep, 1),
+            spacingMm: hStep,
+            indexInGroup: i
+          });
+          pushBracket({
+            x: bx,
+            y: mod.y + mod.heightMm - pw - bracketLeg,
+            w: bracketWidth,
+            h: bracketLeg,
+            orient: 'h',
+            axisGroup: 'top',
+            modId: mod.id,
+            edgeDistMm: roundTo(pw + hStep, 1),
+            spacingMm: hStep,
+            indexInGroup: i
+          });
         }
         const vertSpan = Math.max(0, mod.heightMm - 2 * pw);
         const vCount = Math.max(2, Math.round(vertSpan / 550));
+        const vStep = roundTo(vertSpan / (vCount + 1), 1);
         for (let i = 1; i <= vCount; i += 1) {
-          const by = roundTo(mod.y + pw + (i * vertSpan) / (vCount + 1) - bracketWidth / 2, 1);
-          angleBrackets.push({ x: mod.x + pw, y: by, w: bracketLeg, h: bracketWidth, orient: 'v' });
-          angleBrackets.push({ x: mod.x + mod.widthMm - pw - bracketLeg, y: by, w: bracketLeg, h: bracketWidth, orient: 'v' });
+          const cyOffset = roundTo(pw + i * vStep, 1);
+          const by = roundTo(mod.y + cyOffset - bracketWidth / 2, 1);
+          pushBracket({
+            x: mod.x + pw,
+            y: by,
+            w: bracketLeg,
+            h: bracketWidth,
+            orient: 'v',
+            axisGroup: 'left',
+            modId: mod.id,
+            edgeDistMm: roundTo(pw + vStep, 1),
+            spacingMm: vStep,
+            indexInGroup: i
+          });
+          pushBracket({
+            x: mod.x + mod.widthMm - pw - bracketLeg,
+            y: by,
+            w: bracketLeg,
+            h: bracketWidth,
+            orient: 'v',
+            axisGroup: 'right',
+            modId: mod.id,
+            edgeDistMm: roundTo(pw + vStep, 1),
+            spacingMm: vStep,
+            indexInGroup: i
+          });
         }
       }
     }
@@ -391,15 +449,21 @@ export function buildFrameObstacleData(spec, frame) {
           const yLo = Math.min(m.y1, m.y2);
           const span = Math.abs(m.y2 - m.y1);
           const cnt = Math.max(2, Math.round(span / 550));
+          const step = roundTo(span / (cnt + 1), 1);
           for (let i = 1; i <= cnt; i += 1) {
-            const by = roundTo(yLo + (i * span) / (cnt + 1) - bracketWidth / 2, 1);
+            const by = roundTo(yLo + i * step - bracketWidth / 2, 1);
             const sideRight = i % 2 === 1;
-            angleBrackets.push({
+            pushBracket({
               x: sideRight ? m.x1 + pw / 2 : m.x1 - pw / 2 - bracketLeg,
               y: by,
               w: bracketLeg,
               h: bracketWidth,
-              orient: 'v'
+              orient: 'v',
+              axisGroup: 'stud',
+              modId: m.moduleId || null,
+              edgeDistMm: roundTo(pw + step, 1),
+              spacingMm: step,
+              indexInGroup: i
             });
           }
         }
@@ -410,12 +474,17 @@ export function buildFrameObstacleData(spec, frame) {
           const span = Math.abs(m.x2 - m.x1);
           const bx = roundTo(xLo + span / 2 - bracketWidth / 2, 1);
           const sideUp = Math.round(xLo) % 2 === 0;
-          angleBrackets.push({
+          pushBracket({
             x: bx,
             y: sideUp ? m.y1 + pw / 2 : m.y1 - pw / 2 - bracketLeg,
             w: bracketWidth,
             h: bracketLeg,
-            orient: 'h'
+            orient: 'h',
+            axisGroup: 'rail',
+            modId: m.moduleId || null,
+            edgeDistMm: roundTo((pw + span) / 2, 1),
+            spacingMm: roundTo(span, 1),
+            indexInGroup: 1
           });
         }
       } else {
